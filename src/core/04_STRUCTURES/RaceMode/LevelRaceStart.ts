@@ -1,13 +1,12 @@
 import { createTimer } from 'Utils/mapUtils'
 import { Timer } from 'w3ts'
-import { getUdgLevels } from '../../../../globals'
 import { ChangeTerrainType } from '../../07_TRIGGERS/Modify_terrain_Functions/Modify_terrain_functions'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import type { Level } from '../Level/Level'
 import { burningTileOriginals, clearBurningTile, setBurningTile } from '../TerrainType/TerrainBurn/BurningTiles'
 import { computeBurnZone, computeStartZone, forEachNeighbour, makeKindOf } from '../TerrainType/TerrainBurn/BurnZone'
 import { tileIndexTx, tileIndexTy, tileToWorldCenter } from '../Visibility/TileCoordinates'
-import { getRaceModeDeathTerrain, getRaceModeStartSound, raceMode } from './RaceMode'
+import { getRaceModeDeathTerrain, getRaceModeStartSound, isRaceModeActive } from './RaceMode'
 
 /** As many rings of slide as seconds counted down: the farthest ring becomes slide again at each second */
 const COUNTDOWN = 5
@@ -66,9 +65,6 @@ export class LevelRaceStart {
 
     constructor(private readonly level: Level) {}
 
-    /** In the 'all' level progression only: never in 'allied' nor 'solo' */
-    static isActiveFor = () => raceMode.enabled && getUdgLevels().getLevelProgression() === 'all'
-
     /** The death tiles laid and the countdown started at once: a level start, a team revival */
     begin = () => {
         if (this.prepare()) {
@@ -83,7 +79,7 @@ export class LevelRaceStart {
     prepare = (): boolean => {
         this.stop()
 
-        if (!LevelRaceStart.isActiveFor()) {
+        if (!isRaceModeActive()) {
             return false
         }
 

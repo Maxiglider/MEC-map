@@ -1,9 +1,10 @@
 import { MemoryHandler } from 'Utils/MemoryHandler'
-import { createEvent, runInTrigger } from 'Utils/mapUtils'
+import { createEvent, createTimer, runInTrigger } from 'Utils/mapUtils'
 import { arrayPush } from 'core/01_libraries/Basic_functions'
 import { Constants } from 'core/01_libraries/Constants'
 import { IsHero } from 'core/04_STRUCTURES/Escaper/Escaper_functions'
 import { sameLevelProgression } from 'core/04_STRUCTURES/Level/LevelProgression'
+import { getRaceModeAutoreviveDelay, isRaceAutoreviveActive } from 'core/04_STRUCTURES/RaceMode/RaceMode'
 import { isDeathTerrain } from 'core/04_STRUCTURES/TerrainType/TerrainType'
 import { getUdgEscapers, getUdgTerrainTypes, globals } from '../../../../globals'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
@@ -40,6 +41,53 @@ const initReviveTrigManager = () => {
 
 export const reviveTrigManager = initReviveTrigManager()
 
+const onAfkHeroDeath = (n: number) => {
+    if (AfkMode.isAfk[n]) {
+        DestroyTextTag(AfkMode.afkModeTextTags[n])
+    } else {
+        PauseTimer(AfkMode.afkModeTimers[n])
+    }
+
+    if (AfkMode.AreAllAliveHeroesAfk()) {
+        AfkMode.KillAllAfkHeroesInAShortTime()
+    }
+}
+
+/**
+ * The race mode in coop: the hero revives by itself where it died, as if another hero had saved it, out of the death
+ * terrain it died on. No power circle, no life lost, no team revival: it never counts among the dead heroes. On a timer
+ * started on every machine at once, so every machine revives it at the same moment.
+ */
+const raceAutorevive = (hero: unit, n: number) => {
+    const timer = createTimer(getRaceModeAutoreviveDelay(), false, () => {
+        timer.destroy()
+
+        const escaper = getUdgEscapers().get(n)
+        const hero2 = escaper?.getHero()
+
+        // revived meanwhile (a level change, a command), or another hero now
+        if (!escaper || !hero2 || GetHandleId(hero) !== GetHandleId(hero2) || IsUnitAliveBJ(hero2)) {
+            return
+        }
+
+        runInTrigger(() => {
+            // the race mode turned off meanwhile: the usual coop revive, by another hero
+            if (!isRaceAutoreviveActive()) {
+                globals.coopModeActive && globals.coopCircles && escaper.enableTrigCoopRevive()
+                return
+            }
+
+            const terrainTypeUnderHero = getUdgTerrainTypes().getTerrainType(escaper.getHeroX(), escaper.getHeroY())
+
+            if (terrainTypeUnderHero && isDeathTerrain(terrainTypeUnderHero)) {
+                DeplacementHeroHorsDeathPath.DeplacementHeroHorsDeathPath(hero2)
+            }
+
+            escaper.coopReviveHero()
+        })
+    })
+}
+
 export const InitTrig_A_hero_dies_check_if_all_dead_and_sounds = () => {
     createEvent({
         events: [t => TriggerRegisterAnyUnitEventBJ(t, EVENT_PLAYER_UNIT_DEATH)],
@@ -48,6 +96,13 @@ export const InitTrig_A_hero_dies_check_if_all_dead_and_sounds = () => {
             () => {
                 const hero = Natives.UGetTriggerUnit()
                 const n = GetUnitUserData(hero)
+
+                if (isRaceAutoreviveActive()) {
+                    onAfkHeroDeath(n)
+                    raceAutorevive(hero, n)
+                    return
+                }
+
                 let nbAlive = 0
                 let nbAliveWithoutAr = 0
                 let last = false
@@ -107,15 +162,7 @@ export const InitTrig_A_hero_dies_check_if_all_dead_and_sounds = () => {
                     }
                 }
 
-                if (AfkMode.isAfk[n]) {
-                    DestroyTextTag(AfkMode.afkModeTextTags[n])
-                } else {
-                    PauseTimer(AfkMode.afkModeTimers[n])
-                }
-
-                if (AfkMode.AreAllAliveHeroesAfk()) {
-                    AfkMode.KillAllAfkHeroesInAShortTime()
-                }
+                onAfkHeroDeath(n)
 
                 if (last) {
                     TriggerSleepAction(3)

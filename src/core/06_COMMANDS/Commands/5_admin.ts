@@ -26,10 +26,13 @@ import {
     setContactChunkTierSizes,
 } from '../../04_STRUCTURES/Monster/ContactChunks'
 import {
+    getRaceModeAutoreviveDelay,
     getRaceModeDeathTerrain,
     getRaceModeStartSound,
+    RACE_DEFAULT_AUTOREVIVE_DELAY,
     RACE_DEFAULT_START_SOUND,
     raceMode,
+    setRaceModeAutoreviveDelay,
     setRaceModeDeathTerrain,
     setRaceModeEnabled,
     setRaceModeStartSound,
@@ -111,12 +114,12 @@ export const initExecuteCommandMax = () => {
         },
     })
 
-    //-setRaceMode(setrm) [<boolean> | enabled|deathTerrain|startSound [<value>]]   --> the race mode (saved by -smic)
+    //-setRaceMode(setrm) [<boolean> | enabled|deathTerrain|startSound|autoreviveDelay [<value>]]   --> the race mode (saved by -smic)
     registerCommand({
         name: 'setRaceMode',
         alias: ['setrm'],
         group,
-        argDescription: '[<boolean> | enabled|deathTerrain|startSound [<value>]]',
+        argDescription: '[<boolean> | enabled|deathTerrain|startSound|autoreviveDelay [<value>]]',
         description:
             'Race mode: at each level start and each team revival, in the all level progression only (never allied nor solo), the slide tiles touching the start and leading into the level, and the slide tiles up to 4 tiles beyond, become a death terrain. Each second the farthest of them become slide again, counted down from 5 to "Go!" at the start: every hero sets off at once. ' +
             'enabled <boolean> (or just <boolean>): off by default, off at once. ' +
@@ -124,7 +127,10 @@ export const initExecuteCommandMax = () => {
             'startSound <soundFile>|default: the sound at "Go!", ' +
             RACE_DEFAULT_START_SOUND +
             ' by default. ' +
-            'Without a param, tells every setting; with a setting alone, tells that one. Applies from the next level start or team revival. Saved by -smic, deathTerrain and startSound only when set',
+            'autoreviveDelay <time>|default: in coop, no revive by another hero, a dead hero revives by itself that many seconds after its death, where it died, as if saved (' +
+            RACE_DEFAULT_AUTOREVIVE_DELAY +
+            ' s by default); no life is lost. ' +
+            'Without a param, tells every setting; with a setting alone, tells that one. Applies from the next level start or team revival. Saved by -smic, every setting but enabled only when set',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             const p = escaper.getPlayer()
 
@@ -147,6 +153,15 @@ export const initExecuteCommandMax = () => {
                     'Race mode start sound: ' + (raceMode.startSound ?? 'default (' + RACE_DEFAULT_START_SOUND + ')')
                 )
 
+            const tellAutoreviveDelay = () =>
+                Text.P(
+                    p,
+                    'Race mode autorevive delay (coop): ' +
+                        (raceMode.autoreviveDelay !== undefined
+                            ? R2S(raceMode.autoreviveDelay) + ' s'
+                            : 'default (' + R2S(RACE_DEFAULT_AUTOREVIVE_DELAY) + ' s)')
+                )
+
             const setEnabled = (value: string) => {
                 if (!IsBoolString(value)) {
                     return USAGE
@@ -163,6 +178,7 @@ export const initExecuteCommandMax = () => {
                 tellEnabled()
                 tellDeathTerrain()
                 tellStartSound()
+                tellAutoreviveDelay()
                 return true
             }
 
@@ -205,6 +221,18 @@ export const initExecuteCommandMax = () => {
                     }
                     setRaceModeStartSound(param2 === 'default' ? undefined : param2)
                     Text.mkP(p, 'race mode start sound: ' + getRaceModeStartSound())
+                    return true
+
+                case 'autoreviveDelay':
+                    if (nbParam === 1) {
+                        tellAutoreviveDelay()
+                        return true
+                    }
+                    if (param2 !== 'default' && !(S2R(param2) > 0 || param2 === '0')) {
+                        return USAGE
+                    }
+                    setRaceModeAutoreviveDelay(param2 === 'default' ? undefined : S2R(param2))
+                    Text.mkP(p, 'race mode autorevive delay (coop): ' + R2S(getRaceModeAutoreviveDelay()) + ' s')
                     return true
             }
 

@@ -1,4 +1,4 @@
-import { getUdgLevels, getUdgTerrainTypes } from '../../../../globals'
+import { getUdgLevels, getUdgTerrainTypes, globals } from '../../../../globals'
 import { ReplaceBackslahsesInLinks } from '../../01_libraries/Basic_functions'
 import type { TerrainTypeDeath } from '../TerrainType/TerrainTypeDeath'
 
@@ -6,12 +6,42 @@ import type { TerrainTypeDeath } from '../TerrainType/TerrainTypeDeath'
  * The race mode: at each level start and each team revival, the slide leaving the start is death for a few seconds,
  * counted down at the start, so that every hero sets off at once (see LevelRaceStart). Saved by -smic.
  */
-export const raceMode: { enabled: boolean; deathTerrain?: TerrainTypeDeath; startSound?: string } = {
+export const raceMode: {
+    enabled: boolean
+    deathTerrain?: TerrainTypeDeath
+    startSound?: string
+    autoreviveDelay?: number
+} = {
     enabled: false,
     /** undefined: the first death terrain registered, and -smic saves nothing for it */
     deathTerrain: undefined,
     /** The sound at "Go!". undefined: the engine's own (RACE_DEFAULT_START_SOUND), and -smic saves nothing for it */
     startSound: undefined,
+    /**
+     * In coop, how long after its death a hero revives by itself, as if another one had saved it. undefined: the
+     * engine's own (RACE_DEFAULT_AUTOREVIVE_DELAY), and -smic saves nothing for it
+     */
+    autoreviveDelay: undefined,
+}
+
+export const RACE_DEFAULT_AUTOREVIVE_DELAY = 1
+
+/** Played in the all level progression only, never allied nor solo */
+export const isRaceModeActive = () => raceMode.enabled && getUdgLevels().getLevelProgression() === 'all'
+
+/** The race mode in coop: no revive by another hero, every dead hero revives by itself */
+export const isRaceAutoreviveActive = () => isRaceModeActive() && globals.coopModeActive
+
+export const getRaceModeAutoreviveDelay = () => raceMode.autoreviveDelay ?? RACE_DEFAULT_AUTOREVIVE_DELAY
+
+/** undefined: back to the engine's own. false when the delay is negative */
+export const setRaceModeAutoreviveDelay = (delay: number | undefined): boolean => {
+    if (delay !== undefined && delay < 0) {
+        return false
+    }
+
+    raceMode.autoreviveDelay = delay
+    return true
 }
 
 export const RACE_DEFAULT_START_SOUND = 'Sound\\Interface\\GameFound.wav'
@@ -86,7 +116,9 @@ export const setRaceModeDeathTerrain = (label: string | undefined): boolean => {
 }
 
 export const raceModeToJson = () => {
-    const json: { enabled: boolean; deathTerrain?: string; startSound?: string } = { enabled: raceMode.enabled }
+    const json: { enabled: boolean; deathTerrain?: string; startSound?: string; autoreviveDelay?: number } = {
+        enabled: raceMode.enabled,
+    }
 
     // not set: nothing saved, a map keeps following the engine's own choice
     if (raceMode.deathTerrain !== undefined) {
@@ -97,6 +129,10 @@ export const raceModeToJson = () => {
         json.startSound = raceMode.startSound
     }
 
+    if (raceMode.autoreviveDelay !== undefined) {
+        json.autoreviveDelay = raceMode.autoreviveDelay
+    }
+
     return json
 }
 
@@ -105,12 +141,13 @@ export const raceModeToJson = () => {
  * terrain types just loaded: so call it after them.
  */
 export const raceModeFromJson = (
-    json: { enabled?: boolean; deathTerrain?: string; startSound?: string } | undefined
+    json: { enabled?: boolean; deathTerrain?: string; startSound?: string; autoreviveDelay?: number } | undefined
 ) => {
     if (json) {
         raceMode.enabled = !!json.enabled
         setRaceModeDeathTerrain(json.deathTerrain)
         setRaceModeStartSound(json.startSound)
+        setRaceModeAutoreviveDelay(json.autoreviveDelay)
     } else if (raceMode.deathTerrain && !setRaceModeDeathTerrain(raceMode.deathTerrain.label)) {
         raceMode.deathTerrain = undefined
     }

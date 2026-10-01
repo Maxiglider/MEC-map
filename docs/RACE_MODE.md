@@ -4,9 +4,9 @@ The race mode makes every hero set off at once: at each level start and each tea
 
 ## Settings
 
-`raceMode` (`src/core/04_STRUCTURES/RaceMode/RaceMode.ts`) is `{ enabled, deathTerrain, startSound }`. `deathTerrain` is a `TerrainTypeDeath` or `undefined`, meaning the first death or burn terrain registered (the lowest id in the terrain type array, the same on every machine). A burn terrain is accepted: it does not spread from the race tiles (see below). A terrain that was set and then removed falls back to the default.
+`raceMode` (`src/core/04_STRUCTURES/RaceMode/RaceMode.ts`) is `{ enabled, deathTerrain, startSound, autoreviveDelay }`. `deathTerrain` is a `TerrainTypeDeath` or `undefined`, meaning the first death or burn terrain registered (the lowest id in the terrain type array, the same on every machine). A burn terrain is accepted: it does not spread from the race tiles (see below). A terrain that was set and then removed falls back to the default.
 
-`-smic` saves it as `gameData.raceMode = { enabled, deathTerrain?: <label>, startSound? }`. It is loaded right after the terrain types, so the label is found among them. `deathTerrain` and `startSound` are saved only when set: unset, a map follows the engine's default. An older save without `raceMode` keeps the current setting.
+`-smic` saves it as `gameData.raceMode = { enabled, deathTerrain?: <label>, startSound?, autoreviveDelay? }`. It is loaded right after the terrain types, so the label is found among them. `deathTerrain`, `startSound` and `autoreviveDelay` are saved only when set: unset, a map follows the engine's default. An older save without `raceMode` keeps the current setting.
 
 ## Which tiles
 
@@ -19,14 +19,20 @@ Every tile of the 5 rings takes the death terrain. Then, once a second, the fart
 
 ## When
 
-| Moment                                       | What happens                                                                              |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `goToLevel` / `goToNextLevel`                | `begin()`: tiles and countdown at once                                                    |
-| team revival (`loseALifeAndRes`)             | `begin()`, once per level, after the fires are reset                                      |
-| game start                                   | `prepare()` with level 0's activation, `startCountdown()` once the last hero has appeared |
-| level ended or destroyed, `-setRaceMode off` | `stop()`: every tile still held gets its slide back, the text tag goes                    |
+| Moment                                       | What happens                                                                                       |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `goToLevel` / `goToNextLevel`                | `begin()`: tiles and countdown at once                                                             |
+| team revival (`loseALifeAndRes`)             | `begin()`, once per level, after the fires are reset. Never in coop, where no team revival happens |
+| game start                                   | `prepare()` with level 0's activation, `startCountdown()` once the last hero has appeared          |
+| level ended or destroyed, `-setRaceMode off` | `stop()`: every tile still held gets its slide back, the text tag goes                             |
 
 The race mode starts in the `all` level progression only, never in `allied` nor `solo`. A single hero's revival (`-revive`, autorevive) does not start it. A maker refreshing levels (`reloadAllLevels`, a `-smic` reload) does not start it either.
+
+## Revival in coop
+
+In coop (`globals.coopModeActive`), while the race mode is played, no hero revives another: no power circle, no revive by standing where a hero died. A dead hero revives by itself `autoreviveDelay` seconds after its death (1 s by default), as if another hero had saved it (`coopReviveHero`): where it died, moved out of the death terrain it died on, with the coop freeze, sound and invulnerability. It never counts among the dead heroes, so no life is lost and the team is never revived at the start: the countdown only comes back at a level start. The race mode turned off before the delay ends, the hero gets the usual power circle instead.
+
+The revival runs on a timer started by the death event, the same on every machine (`raceAutorevive` in `A_hero_dies_check_if_all_dead_and_sounds.ts`).
 
 ## Tiles shared with the fire
 
@@ -34,10 +40,11 @@ The tiles held are marked in `BurningTiles`, as the fire's are. So a fire does n
 
 ## Command
 
-`-setRaceMode(setrm) [<boolean> | enabled|deathTerrain|startSound [<value>]]`. Without a param, it tells every setting; with a setting alone, that one. `default` gives a setting back to the engine's own, which `-smic` then saves nothing for.
+`-setRaceMode(setrm) [<boolean> | enabled|deathTerrain|startSound|autoreviveDelay [<value>]]`. Without a param, it tells every setting; with a setting alone, that one. `default` gives a setting back to the engine's own, which `-smic` then saves nothing for.
 
-| Setting                                     | What it does                                                 |
-| ------------------------------------------- | ------------------------------------------------------------ |
-| `enabled <boolean>`, or `<boolean>` alone   | Off by default. Off, the countdowns going on stop at once    |
-| `deathTerrain <deathTerrainLabel>\|default` | A death or burn terrain. Default: the first one registered   |
-| `startSound <soundFile>\|default`           | The sound at `Go!`. Default: `Sound\Interface\GameFound.wav` |
+| Setting                                     | What it does                                                               |
+| ------------------------------------------- | -------------------------------------------------------------------------- |
+| `enabled <boolean>`, or `<boolean>` alone   | Off by default. Off, the countdowns going on stop at once                  |
+| `deathTerrain <deathTerrainLabel>\|default` | A death or burn terrain. Default: the first one registered                 |
+| `startSound <soundFile>\|default`           | The sound at `Go!`. Default: `Sound\Interface\GameFound.wav`               |
+| `autoreviveDelay <time>\|default`           | In coop, how long after its death a hero revives by itself. Default: `1` s |
