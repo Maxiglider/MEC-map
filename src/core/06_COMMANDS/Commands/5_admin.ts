@@ -30,12 +30,26 @@ import {
     getRaceModeDeathTerrain,
     getRaceModeStartSound,
     RACE_DEFAULT_AUTOREVIVE_DELAY,
+    RACE_DEFAULT_SKILL_COOLDOWN,
+    RACE_DEFAULT_SKILL_READY_AURA_MODEL,
+    RACE_DEFAULT_SKILL_READY_SOUND,
+    RACE_DEFAULT_SKILL_SHELL_CAN_PIERCE,
+    RACE_DEFAULT_SKILL_SHELL_LIFE_TIME,
+    RACE_DEFAULT_SKILL_SHELL_SPEED,
     RACE_DEFAULT_START_SOUND,
+    RACE_MIN_SKILL_SHELL_SPEED,
     raceMode,
     setRaceModeAutoreviveDelay,
     setRaceModeDeathTerrain,
     setRaceModeEnabled,
     setRaceModeStartSound,
+    setRaceSkillCooldown,
+    setRaceSkillMonster,
+    setRaceSkillReadyAuraModel,
+    setRaceSkillReadySound,
+    setRaceSkillShellCanPierce,
+    setRaceSkillShellLifeTime,
+    setRaceSkillShellSpeed,
 } from '../../04_STRUCTURES/RaceMode/RaceMode'
 import { HorizontalRegionDirection } from '../../04_STRUCTURES/Region/HorizontalRectangleRegion'
 import { MakeMECRegionMode } from '../../05_MAKE_STRUCTURES/Make_create_region/MakeMECRegion'
@@ -114,12 +128,12 @@ export const initExecuteCommandMax = () => {
         },
     })
 
-    //-setRaceMode(setrm) [<boolean> | enabled|deathTerrain|startSound|autoreviveDelay [<value>]]   --> the race mode (saved by -smic)
+    //-setRaceMode(setrm) [<boolean> | <setting> [<value>]]   --> the race mode and its skills (saved by -smic)
     registerCommand({
         name: 'setRaceMode',
         alias: ['setrm'],
         group,
-        argDescription: '[<boolean> | enabled|deathTerrain|startSound|autoreviveDelay [<value>]]',
+        argDescription: '[<boolean> | <setting> [<value>]]',
         description:
             'Race mode: at each level start and each team revival, in the all level progression only (never allied nor solo), the slide tiles touching the start and leading into the level, and the slide tiles up to 4 tiles beyond, become a death terrain. Each second the farthest of them become slide again, counted down from 5 to "Go!" at the start: every hero sets off at once. ' +
             'enabled <boolean> (or just <boolean>): off by default, off at once. ' +
@@ -130,6 +144,27 @@ export const initExecuteCommandMax = () => {
             'autoreviveDelay <time>|default: in coop, no revive by another hero, a dead hero revives by itself that many seconds after its death, where it died, as if saved (' +
             RACE_DEFAULT_AUTOREVIVE_DELAY +
             ' s by default); no life is lost. ' +
+            'Skills, thrown while sliding, numpad 0 for the banana, numpad 1 for the shell, one cooldown for both, started at "Go!": ' +
+            'skillBananaMonster <monsterLabel>|default: the immobile monster laid behind the hero, none by default (no banana). It goes once it has killed. ' +
+            'skillShellMonster <monsterLabel>|default: the monster thrown in front of the hero, none by default (no shell). ' +
+            'skillShellSpeed <ratio>|default: the speed of a shell as a ratio of the hero slide speed, at least ' +
+            RACE_MIN_SKILL_SHELL_SPEED +
+            ', ' +
+            RACE_DEFAULT_SKILL_SHELL_SPEED +
+            ' by default. ' +
+            'skillShellLifeTime <time>|default: in seconds, ' +
+            RACE_DEFAULT_SKILL_SHELL_LIFE_TIME +
+            ' by default. ' +
+            'skillShellCanPierce <boolean>|default: whether a shell carries on after killing a hero, off by default. ' +
+            'skillCooldown <time>|default: in seconds, ' +
+            RACE_DEFAULT_SKILL_COOLDOWN +
+            ' by default. ' +
+            'skillReadyAuraModel <model>|default: seen at the feet of a hero whose skills are ready, by its player only, ' +
+            RACE_DEFAULT_SKILL_READY_AURA_MODEL +
+            ' by default. ' +
+            'skillReadySound <soundFile>|none|default: heard by its player alone when the skills get ready while the hero slides, ' +
+            RACE_DEFAULT_SKILL_READY_SOUND +
+            ' by default. ' +
             'Without a param, tells every setting; with a setting alone, tells that one. Applies from the next level start or team revival. Saved by -smic, every setting but enabled only when set',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             const p = escaper.getPlayer()
@@ -162,6 +197,113 @@ export const initExecuteCommandMax = () => {
                             : 'default (' + R2S(RACE_DEFAULT_AUTOREVIVE_DELAY) + ' s)')
                 )
 
+            const isTime = (value: string) => S2R(value) > 0 || value === '0'
+
+            const defaultOr = (value: string | undefined, defaultValue: string) =>
+                value !== undefined ? value : 'default (' + defaultValue + ')'
+
+            const skillSettings: { [setting: string]: () => string } = {
+                skillBananaMonster: () =>
+                    raceMode.skillBananaMonster ? raceMode.skillBananaMonster.label : 'default (none: no banana)',
+                skillShellMonster: () =>
+                    raceMode.skillShellMonster ? raceMode.skillShellMonster.label : 'default (none: no shell)',
+                skillShellSpeed: () =>
+                    defaultOr(
+                        raceMode.skillShellSpeed !== undefined ? String(raceMode.skillShellSpeed) : undefined,
+                        String(RACE_DEFAULT_SKILL_SHELL_SPEED)
+                    ),
+                skillShellLifeTime: () =>
+                    defaultOr(
+                        raceMode.skillShellLifeTime !== undefined
+                            ? String(raceMode.skillShellLifeTime) + ' s'
+                            : undefined,
+                        String(RACE_DEFAULT_SKILL_SHELL_LIFE_TIME) + ' s'
+                    ),
+                skillShellCanPierce: () =>
+                    defaultOr(
+                        raceMode.skillShellCanPierce !== undefined
+                            ? raceMode.skillShellCanPierce
+                                ? 'on'
+                                : 'off'
+                            : undefined,
+                        RACE_DEFAULT_SKILL_SHELL_CAN_PIERCE ? 'on' : 'off'
+                    ),
+                skillCooldown: () =>
+                    defaultOr(
+                        raceMode.skillCooldown !== undefined ? String(raceMode.skillCooldown) + ' s' : undefined,
+                        String(RACE_DEFAULT_SKILL_COOLDOWN) + ' s'
+                    ),
+                skillReadyAuraModel: () => defaultOr(raceMode.skillReadyAuraModel, RACE_DEFAULT_SKILL_READY_AURA_MODEL),
+                skillReadySound: () =>
+                    raceMode.skillReadySound === ''
+                        ? 'none'
+                        : defaultOr(raceMode.skillReadySound, RACE_DEFAULT_SKILL_READY_SOUND),
+            }
+
+            const tellSkillSetting = (setting: string) =>
+                Text.P(p, 'Race mode ' + setting + ': ' + skillSettings[setting]())
+
+            /** USAGE, an error told, or done */
+            const setSkillSetting = (setting: string, value: string): true | typeof USAGE => {
+                const isDefault = value === 'default'
+
+                switch (setting) {
+                    case 'skillBananaMonster':
+                    case 'skillShellMonster':
+                        if (
+                            !setRaceSkillMonster(
+                                setting === 'skillBananaMonster' ? 'banana' : 'shell',
+                                isDefault ? undefined : value
+                            )
+                        ) {
+                            Text.erP(p, 'unknown monster type "' + value + '"')
+                            return true
+                        }
+                        break
+
+                    case 'skillShellSpeed':
+                        if (!isDefault && !setRaceSkillShellSpeed(S2R(value))) {
+                            Text.erP(p, 'the shell speed ratio must be at least ' + R2S(RACE_MIN_SKILL_SHELL_SPEED))
+                            return true
+                        }
+                        isDefault && setRaceSkillShellSpeed(undefined)
+                        break
+
+                    case 'skillShellLifeTime':
+                        if (!isDefault && !setRaceSkillShellLifeTime(S2R(value))) {
+                            Text.erP(p, 'the shell life time must be above 0')
+                            return true
+                        }
+                        isDefault && setRaceSkillShellLifeTime(undefined)
+                        break
+
+                    case 'skillShellCanPierce':
+                        if (!isDefault && !IsBoolString(value)) {
+                            return USAGE
+                        }
+                        setRaceSkillShellCanPierce(isDefault ? undefined : S2B(value))
+                        break
+
+                    case 'skillCooldown':
+                        if (!isDefault && !isTime(value)) {
+                            return USAGE
+                        }
+                        setRaceSkillCooldown(isDefault ? undefined : S2R(value))
+                        break
+
+                    case 'skillReadyAuraModel':
+                        setRaceSkillReadyAuraModel(isDefault ? undefined : value)
+                        break
+
+                    case 'skillReadySound':
+                        setRaceSkillReadySound(isDefault ? undefined : value === 'none' ? '' : value)
+                        break
+                }
+
+                Text.mkP(p, 'race mode ' + setting + ': ' + skillSettings[setting]())
+                return true
+            }
+
             const setEnabled = (value: string) => {
                 if (!IsBoolString(value)) {
                     return USAGE
@@ -179,6 +321,18 @@ export const initExecuteCommandMax = () => {
                 tellDeathTerrain()
                 tellStartSound()
                 tellAutoreviveDelay()
+                for (const setting of [
+                    'skillBananaMonster',
+                    'skillShellMonster',
+                    'skillShellSpeed',
+                    'skillShellLifeTime',
+                    'skillShellCanPierce',
+                    'skillCooldown',
+                    'skillReadyAuraModel',
+                    'skillReadySound',
+                ]) {
+                    tellSkillSetting(setting)
+                }
                 return true
             }
 
@@ -234,6 +388,14 @@ export const initExecuteCommandMax = () => {
                     setRaceModeAutoreviveDelay(param2 === 'default' ? undefined : S2R(param2))
                     Text.mkP(p, 'race mode autorevive delay (coop): ' + R2S(getRaceModeAutoreviveDelay()) + ' s')
                     return true
+            }
+
+            if (skillSettings[param1]) {
+                if (nbParam === 1) {
+                    tellSkillSetting(param1)
+                    return true
+                }
+                return setSkillSetting(param1, param2)
             }
 
             return USAGE

@@ -1,0 +1,439 @@
+import { Constants } from 'core/01_libraries/Constants'
+import { createEvent, createTimer } from 'Utils/mapUtils'
+import { Timer } from 'w3ts'
+import { getUdgEscapers, getUdgLevels, registerSpawnedMonster, unregisterSpawnedMonster } from '../../../../globals'
+import { Natives } from '../../wc3_natives_unsecured/Natives'
+import { CasterShot } from '../Caster/CasterShot'
+import type { Escaper } from '../Escaper/Escaper'
+import { forgetSpawnedUnitInChunks, registerSpawnedUnitInChunks } from '../Monster/ContactChunks'
+import { NewImmobileMonster } from '../Monster/Monster_functions'
+import type { MonsterType } from '../Monster/MonsterType'
+import {
+    getRaceSkillBananaMonster,
+    getRaceSkillCooldown,
+    getRaceSkillReadyAuraModel,
+    getRaceSkillReadySound,
+    getRaceSkillShellCanPierce,
+    getRaceSkillShellLifeTime,
+    getRaceSkillShellMonster,
+    getRaceSkillShellSpeed,
+    isRaceModeActive,
+} from './RaceMode'
+import { clearOnKillHandler, setOnKillHandler } from './RaceSkillKills'
+import { playRaceSound } from './RaceSounds'
+
+/**
+ * The skills of the race mode, Mario Kart style: a banana laid behind the hero, a shell thrown in front of it. One
+ * cooldown for both, started at the "Go!" of each race start and again at each use. Ready, an aura shows at the feet
+ * of the hero, to its player alone. Only while the hero slides, alive.
+ *
+ * A key press reaches every machine on the same turn. A hero every machine sees at the same place throws there and
+ * then. A hero sliding as an effect is only where its own machine sees it: that machine tells every machine where it
+ * is, how it looks and how fast it slides, and the skill is thrown when that packet comes back, on the same turn
+ * everywhere - with the ground the hero covered meanwhile, read on a game clock every machine agrees on.
+ *
+ * No immunity: a hero can die of its own banana or shell. Both die where they have killed, unless a shell pierces, and their body goes BODY_DURATION later.
+ */
+
+type RaceSkill = 'banana' | 'shell'
+
+const SKILL_IDS: { [skill: string]: number } = { banana: 0, shell: 1 }
+const SKILLS: RaceSkill[] = ['banana', 'shell']
+
+const SKILL_PREFIX = 'MEC_RSK'
+const FIELD_SEPARATOR = '|'
+
+/** Past the reach of the monster and the hero, so that throwing never kills the thrower */
+const SAFETY_MARGIN = 16
+const AURA_PERIOD = 0.02
+/** How long the body of a banana or a shell that killed stays before it goes */
+const BODY_DURATION = 2
+const CLOCK_DURATION = 1000000
+
+type SkillState = {
+    isReady: boolean
+    cooldownTimer?: Timer
+    /** On every machine, with an empty model but for its player: the handle is game state */
+    aura?: effect
+}
+
+const states: SkillState[] = []
+
+/** A banana or a shell of a level, removed with its race */
+type SkillObject = { destroy: (this: void) => void }
+
+const objectsByLevelId: { [levelId: number]: SkillObject[] | undefined } = {}
+
+/** A game timer, the same on every machine at a given turn, unlike os.clock */
+let clock: timer | undefined
+
+const getClockTime = () => (clock ? TimerGetElapsed(clock) : 0)
+
+const getState = (escaperId: number) => {
+    let state = states[escaperId]
+
+    if (!state) {
+        state = { isReady: false }
+        states[escaperId] = state
+    }
+
+    return state
+}
+
+const destroyAura = (state: SkillState) => {
+    if (state.aura) {
+        DestroyEffect(state.aura)
+        state.aura = undefined
+    }
+}
+
+const resetState = (state: SkillState) => {
+    state.cooldownTimer?.destroy()
+    state.cooldownTimer = undefined
+    state.isReady = false
+    destroyAura(state)
+}
+
+/** Not ready, every cooldown stopped: a race being prepared, or the race mode off */
+export const resetRaceSkills = () => {
+    for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
+        states[i] && resetState(states[i])
+    }
+}
+
+const setReady = (escaperId: number) => {
+    const escaper = getUdgEscapers().get(escaperId)
+    const state = getState(escaperId)
+
+    state.cooldownTimer?.destroy()
+    state.cooldownTimer = undefined
+
+    if (!escaper) {
+        return
+    }
+
+    state.isReady = true
+
+    const isLocal = GetLocalPlayer() === escaper.getPlayer()
+    state.aura = AddSpecialEffect(isLocal ? getRaceSkillReadyAuraModel() : '', escaper.getHeroX(), escaper.getHeroY())
+
+    const readySound = getRaceSkillReadySound()
+
+    if (readySound !== '' && escaper.isAlive() && escaper.isSliding()) {
+        playRaceSound(readySound, escaper.getPlayer())
+    }
+}
+
+const startCooldown = (escaperId: number) => {
+    const state = getState(escaperId)
+
+    resetState(state)
+    state.cooldownTimer = createTimer(getRaceSkillCooldown(), false, () => setReady(escaperId))
+}
+
+/** The race starts: every hero waits for its skills */
+export const startRaceSkillCooldowns = () => {
+    for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
+        getUdgEscapers().get(i) && startCooldown(i)
+    }
+}
+
+const addObject = (levelId: number, object: SkillObject) => {
+    let objects = objectsByLevelId[levelId]
+
+    if (!objects) {
+        objects = []
+        objectsByLevelId[levelId] = objects
+    }
+
+    objects.push(object)
+}
+
+/** The bananas and shells of a level go: its race ends or starts again */
+export const clearRaceSkillObjectsOfLevel = (levelId: number) => {
+    const objects = objectsByLevelId[levelId]
+
+    if (!objects) {
+        return
+    }
+
+    objectsByLevelId[levelId] = undefined
+
+    for (const object of objects) {
+        object.destroy()
+    }
+}
+
+const getMonsterOf = (skill: RaceSkill) =>
+    skill === 'banana' ? getRaceSkillBananaMonster() : getRaceSkillShellMonster()
+
+/** Read from synced state only: asked on every machine on the same turn, they all answer alike */
+const canUseSkill = (escaper: Escaper | null, skill: RaceSkill): escaper is Escaper =>
+    !!escaper &&
+    isRaceModeActive() &&
+    !!states[escaper.getId()]?.isReady &&
+    !!escaper.getHero() &&
+    !!escaper.isAlive() &&
+    escaper.isSliding() &&
+    !!getMonsterOf(skill)
+
+/** Far enough from the hero for the monster not to touch it */
+const getSafeDistance = (monsterType: MonsterType, escaper: Escaper) =>
+    monsterType.getImmolationRadius() + escaper.getHeroCollisionSize() + SAFETY_MARGIN
+
+/** Behind where the hero slides to, which is where it looks, or the other way round on a mirror slide */
+const throwBanana = (
+    escaper: Escaper,
+    monsterType: MonsterType,
+    x: number,
+    y: number,
+    facing: number,
+    slideSpeed: number
+) => {
+    const angle = slideSpeed >= 0 ? facing + 180 : facing
+    const distance = getSafeDistance(monsterType, escaper)
+    const bananaX = x + distance * CosBJ(angle)
+    const bananaY = y + distance * SinBJ(angle)
+    const banana = NewImmobileMonster(monsterType, bananaX, bananaY, angle + 180)
+
+    registerSpawnedMonster(banana, monsterType)
+    registerSpawnedUnitInChunks(
+        banana,
+        monsterType.getImmolationRadius(),
+        bananaX,
+        bananaY,
+        bananaX,
+        bananaY,
+        'raceBanana'
+    )
+
+    let isDestroyed = false
+    let bodyTimer: Timer | undefined
+
+    const destroy = () => {
+        if (isDestroyed) {
+            return
+        }
+
+        isDestroyed = true
+        bodyTimer?.destroy()
+        clearOnKillHandler(banana)
+        unregisterSpawnedMonster(banana)
+        forgetSpawnedUnitInChunks(banana)
+        RemoveUnit(banana)
+    }
+
+    // dies at once, so that it kills nobody else, and goes a while later - the contact that killed may still be
+    // walking the chunks it is forgotten from
+    setOnKillHandler(banana, () => {
+        clearOnKillHandler(banana)
+        KillUnit(banana)
+        bodyTimer = createTimer(BODY_DURATION, false, destroy)
+    })
+
+    addObject(getUdgLevels().getCurrentLevel(escaper).getId(), { destroy })
+}
+
+/**
+ * Where the hero looks, faster than it slides - and never slower than its slide terrain, even almost stopped or on a
+ * mirror slide. Thrown further by the ground the hero covered since it pressed the key, which an async hero did.
+ */
+const throwShell = (
+    escaper: Escaper,
+    monsterType: MonsterType,
+    x: number,
+    y: number,
+    facing: number,
+    slideSpeed: number,
+    slideSpeedBase: number,
+    elapsed: number
+) => {
+    const heroSpeed = RMaxBJ(RAbsBJ(slideSpeed), RAbsBJ(slideSpeedBase)) || Constants.HERO_SLIDE_SPEED
+    const shellSpeed = heroSpeed * getRaceSkillShellSpeed()
+    const distance = getSafeDistance(monsterType, escaper) + RMaxBJ(slideSpeed, 0) * elapsed
+    const shell = new CasterShot(
+        monsterType,
+        x + distance * CosBJ(facing),
+        y + distance * SinBJ(facing),
+        facing,
+        shellSpeed,
+        shellSpeed * getRaceSkillShellLifeTime()
+    )
+    const shellUnit = shell.unite
+
+    shell.onDestroy = () => clearOnKillHandler(shellUnit)
+
+    let bodyTimer: Timer | undefined
+
+    const destroy = () => {
+        bodyTimer?.destroy()
+        bodyTimer = undefined
+        shell.destroy()
+    }
+
+    // as a banana: dies where it killed, and goes a while later
+    if (!getRaceSkillShellCanPierce()) {
+        setOnKillHandler(shellUnit, () => {
+            clearOnKillHandler(shellUnit)
+            shell.die()
+            bodyTimer = createTimer(BODY_DURATION, false, destroy)
+        })
+    }
+
+    addObject(getUdgLevels().getCurrentLevel(escaper).getId(), { destroy })
+}
+
+/** On every machine on the same turn, from synced values: the skill is used and the cooldown starts again */
+const useSkill = (
+    escaper: Escaper,
+    skill: RaceSkill,
+    x: number,
+    y: number,
+    facing: number,
+    slideSpeed: number,
+    slideSpeedBase: number,
+    elapsed: number
+) => {
+    const monsterType = getMonsterOf(skill)
+
+    if (!monsterType) {
+        return
+    }
+
+    startCooldown(escaper.getId())
+
+    if (skill === 'banana') {
+        throwBanana(escaper, monsterType, x, y, facing, slideSpeed)
+    } else {
+        throwShell(escaper, monsterType, x, y, facing, slideSpeed, slideSpeedBase, elapsed)
+    }
+}
+
+const onSkillKey = (p: player, skill: RaceSkill) => {
+    const escaper = getUdgEscapers().get(GetPlayerId(p))
+
+    if (!canUseSkill(escaper, skill)) {
+        return
+    }
+
+    if (!escaper.isHeroAsEffect()) {
+        useSkill(
+            escaper,
+            skill,
+            escaper.getHeroX(),
+            escaper.getHeroY(),
+            escaper.getHeroFacing(),
+            escaper.getSlideSpeed(),
+            escaper.getSlideSpeedBase(),
+            0
+        )
+        return
+    }
+
+    // only its own machine knows where the effect is and how fast it slides
+    if (GetLocalPlayer() === p) {
+        BlzSendSyncData(
+            SKILL_PREFIX,
+            string.format(
+                `%d${FIELD_SEPARATOR}%d${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.2f` +
+                    `${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.3f`,
+                escaper.getId(),
+                SKILL_IDS[skill],
+                escaper.getHeroX(),
+                escaper.getHeroY(),
+                escaper.getHeroFacing(),
+                escaper.getSlideSpeed(),
+                escaper.getSlideSpeedBase(),
+                getClockTime()
+            )
+        )
+    }
+}
+
+const onSkillPacket = (data: string) => {
+    const fields: number[] = []
+
+    for (const [field] of string.gmatch(data, `[^${FIELD_SEPARATOR}]+`)) {
+        fields[fields.length] = tonumber(field) ?? 0
+    }
+
+    if (fields.length < 8) {
+        return
+    }
+
+    const escaper = getUdgEscapers().get(fields[0])
+    const skill = SKILLS[fields[1]]
+
+    // asked again: the hero may have stopped sliding or died meanwhile, or a packet of a key pressed twice used it
+    if (!skill || !canUseSkill(escaper, skill)) {
+        return
+    }
+
+    useSkill(
+        escaper,
+        skill,
+        fields[2],
+        fields[3],
+        fields[4],
+        fields[5],
+        fields[6],
+        RMaxBJ(getClockTime() - fields[7], 0)
+    )
+}
+
+/** The aura follows the hero, the effect of a hero sliding async included, and hides while it is dead */
+const moveAuras = () => {
+    if (!isRaceModeActive()) {
+        resetRaceSkills()
+        return
+    }
+
+    for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
+        const aura = states[i]?.aura
+        const escaper = aura && getUdgEscapers().get(i)
+
+        if (!aura || !escaper) {
+            continue
+        }
+
+        BlzSetSpecialEffectPosition(aura, escaper.getHeroX(), escaper.getHeroY(), escaper.getHeroZ())
+        BlzSetSpecialEffectAlpha(aura, escaper.isAlive() ? 255 : 0)
+    }
+}
+
+export const initRaceSkills = () => {
+    clock = CreateTimer()
+    TimerStart(clock, CLOCK_DURATION, false, () => {})
+
+    for (const skill of SKILLS) {
+        createEvent({
+            events: [
+                t => {
+                    for (let i = 0; i < Constants.NB_PLAYERS_MAX; i++) {
+                        BlzTriggerRegisterPlayerKeyEvent(
+                            t,
+                            Natives.UPlayer(i),
+                            skill === 'banana' ? OSKEY_NUMPAD0 : OSKEY_NUMPAD1,
+                            0,
+                            true
+                        )
+                    }
+                },
+            ],
+            actions: [() => onSkillKey(Natives.UGetTriggerPlayer(), skill)],
+        })
+    }
+
+    createEvent({
+        events: [
+            t => {
+                for (let i = 0; i < Constants.NB_PLAYERS_MAX; i++) {
+                    BlzTriggerRegisterPlayerSyncEvent(t, Natives.UPlayer(i), SKILL_PREFIX, false)
+                }
+            },
+        ],
+        actions: [() => onSkillPacket(Natives.UBlzGetTriggerSyncData())],
+    })
+
+    createTimer(AURA_PERIOD, true, moveAuras)
+}

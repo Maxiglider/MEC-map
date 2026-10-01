@@ -155,9 +155,6 @@ export class LoadMapFromCache {
                     getUdgTerrainTypes().newFromJson(gameData.terrainTypesMec)
                 }
 
-                //race mode, after the terrain types its death terrain is found among
-                raceModeFromJson(gameData.raceMode)
-
                 //visibility types, before the levels whose tiles reference them by label
                 if (gameData.visibilityTypes) {
                     getUdgVisibilityTypes().newFromJson(gameData.visibilityTypes)
@@ -172,6 +169,9 @@ export class LoadMapFromCache {
                 if (gameData.casterTypes) {
                     getUdgCasterTypes().newFromJson(gameData.casterTypes)
                 }
+
+                //race mode, after the terrain types and the monster types its settings are found among
+                raceModeFromJson(gameData.raceMode)
 
                 //door and key types, before the levels whose key and door pairs use them
                 if (gameData.doorTypes) {

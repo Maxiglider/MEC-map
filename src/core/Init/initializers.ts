@@ -8,6 +8,7 @@ import { initContactChunks } from '../04_STRUCTURES/Monster/ContactChunks'
 import { init_LongDistanceMoveOrder_garbageCollector } from '../04_STRUCTURES/Monster/LongDistanceMoveOrder'
 import { initMonsterSimplePatrol } from '../04_STRUCTURES/Monster/MonsterSimplePatrol'
 import { init_TrigMonstersClickableSetLife } from '../04_STRUCTURES/Monster/trig_Monsters_clickable_set_life'
+import { initRaceSkills } from '../04_STRUCTURES/RaceMode/RaceSkills'
 import { init_MECRegions } from '../04_STRUCTURES/Region/MECRegion'
 import { initTrig_Autorevive } from '../06_COMMANDS/Helpers/Autorevive'
 import { initCachedPlayerNames } from '../06_COMMANDS/Helpers/Command_functions'
@@ -47,6 +48,7 @@ export const initializers = () => {
     initContactChunks() // before any monster unit exists: each of them registers itself as it appears
     initAsyncHeroSync() // the channel a contact is told through, ready before any hero can touch one
     initMortarSplash() // what a mortar shell does to a hero sliding as an effect, told through that channel
+    initRaceSkills() // the banana and shell keys of the race mode, and the packet an async hero throws them through
     initContactCheck() // what finds the contacts of every hero, the immolation being gone
     initAsyncSlideInput() // the local cursor and click an async slide is steered with
     init_StartAndEnd()

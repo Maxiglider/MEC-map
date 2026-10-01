@@ -15,6 +15,8 @@ export class CasterShot {
     nbTeleportationsRestantes: number
     unite: unit
     private trig: Timer
+    /** Told once, whether the shot reached the end of its range or was destroyed before */
+    onDestroy?: () => void
 
     constructor(monsterType: MonsterType, Xdep: number, Ydep: number, angle: number, speed: number, portee: number) {
         this.x = Xdep
@@ -54,12 +56,26 @@ export class CasterShot {
         })
     }
 
+    isDestroyed = () => !this.unite
+
+    /** Stops where it is and dies there, its body staying until destroy */
+    die = () => {
+        this.trig?.destroy()
+        ;(this.trig as any) = null
+        this.unite && KillUnit(this.unite)
+    }
+
     destroy = () => {
+        if (!this.unite) {
+            return
+        }
+
+        this.onDestroy?.()
         unregisterSpawnedMonster(this.unite)
         forgetSpawnedUnitInChunks(this.unite)
         RemoveUnit(this.unite)
         ;(this.unite as any) = null
-        this.trig.destroy()
+        this.trig?.destroy()
         ;(this.trig as any) = null
     }
 }

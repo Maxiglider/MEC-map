@@ -6,6 +6,7 @@ import { createEvent } from 'Utils/mapUtils'
 import { Ascii2String } from 'core/01_libraries/Ascii'
 import { Constants } from 'core/01_libraries/Constants'
 import { Monster } from 'core/04_STRUCTURES/Monster/Monster'
+import { onUnitKilledHero } from 'core/04_STRUCTURES/RaceMode/RaceSkillKills'
 import { hooks } from 'core/API/GeneralHooks'
 import { setDeathCause } from 'core/Log/DeathCause'
 import { getUdgEscapers, getUdgTerrainSaves, udg_monsters, udg_spawned_monsters } from '../../../../globals'
@@ -66,6 +67,13 @@ const InitTrig_InvisUnit_is_getting_damage = () => {
                 targetEscaper.coopReviveHero()
             }
 
+            return
+        }
+
+        // A dead monster touches nobody, as the contact check already reads it. Asked again here for a contact told
+        // by the machine of an async hero, which may come after the monster died: a banana or a shell of the race
+        // mode dies as it kills, and two heroes touching it on the same turn would both die of it
+        if (!IsUnitAliveBJ(touchedUnit)) {
             return
         }
 
@@ -274,6 +282,8 @@ const touchMonster = (escaper: Escaper, killingUnit: unit, damage: number): bool
 
             setDeathCause(escaper.getId(), describeContactDeath(escaper, killingUnit, monster))
             escaper.kill()
+            // a banana or a shell of the race mode goes once it has killed
+            onUnitKilledHero(killingUnit)
         }
 
         //effet de tuation du héros par le monstre, suivant le type du monstre

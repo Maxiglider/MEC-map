@@ -7,6 +7,8 @@ import { burningTileOriginals, clearBurningTile, setBurningTile } from '../Terra
 import { computeBurnZone, computeStartZone, forEachNeighbour, makeKindOf } from '../TerrainType/TerrainBurn/BurnZone'
 import { tileIndexTx, tileIndexTy, tileToWorldCenter } from '../Visibility/TileCoordinates'
 import { getRaceModeDeathTerrain, getRaceModeStartSound, isRaceModeActive } from './RaceMode'
+import { clearRaceSkillObjectsOfLevel, resetRaceSkills, startRaceSkillCooldowns } from './RaceSkills'
+import { playRaceSound } from './RaceSounds'
 
 /** As many rings of slide as seconds counted down: the farthest ring becomes slide again at each second */
 const COUNTDOWN = 5
@@ -20,28 +22,6 @@ const FONT_SIZE = 24
 const CHAR_WIDTH = 26
 /** How far under the top of the start rect the text stands */
 const MARGIN_UNDER_TOP = 96
-
-/** By file: the start sound can change during the game */
-const sounds: { [soundFile: string]: sound | undefined } = {}
-
-/** Heard by every player wherever their camera is. Made once per file and played again, rather than one per second */
-const playSound = (soundFile: string) => {
-    let sd = sounds[soundFile]
-
-    if (!sd) {
-        sd = CreateSound(soundFile, false, false, false, 10, 10, '')
-
-        if (!sd) {
-            return
-        }
-
-        SetSoundVolume(sd, 127)
-        sounds[soundFile] = sd
-    }
-
-    StopSound(sd, false, false)
-    StartSound(sd)
-}
 
 /**
  * The countdown of a level's race start: the slide tiles touching its start zone and leading into the level, and the
@@ -62,14 +42,15 @@ export class LevelRaceStart {
     private timer: Timer | undefined
     private goTimer: Timer | undefined
     private textTag: texttag | undefined
+    /** Prepared in the race mode, the skills waiting for the race to start */
+    private areSkillsPending = false
 
     constructor(private readonly level: Level) {}
 
     /** The death tiles laid and the countdown started at once: a level start, a team revival */
     begin = () => {
-        if (this.prepare()) {
-            this.startCountdown()
-        }
+        this.prepare()
+        this.startCountdown()
     }
 
     /**
@@ -82,6 +63,10 @@ export class LevelRaceStart {
         if (!isRaceModeActive()) {
             return false
         }
+
+        // the skills wait for the "Go!", or for startCountdown when there is nothing to count down
+        resetRaceSkills()
+        this.areSkillsPending = true
 
         const deathTerrain = getRaceModeDeathTerrain()
         const start = this.level.getStart()
@@ -143,15 +128,21 @@ export class LevelRaceStart {
         return hasTiles
     }
 
-    /** Counts down from the tiles prepare laid; nothing when it laid none */
+    /** Counts down from the tiles prepare laid; with none, the race - and the cooldown of its skills - starts at once */
     startCountdown = () => {
-        if (this.rings.length === 0 || this.timer) {
+        if (this.timer) {
+            return
+        }
+
+        if (this.rings.length === 0) {
+            // nothing laid - no death terrain, no slide at the start: the race starts at once
+            this.startSkills()
             return
         }
 
         this.tick = 0
         this.showText(String(COUNTDOWN), 255, 0, 0)
-        playSound(TICK_SOUND)
+        playRaceSound(TICK_SOUND)
         this.timer = createTimer(COUNTDOWN_PERIOD, true, () => this.onTick())
     }
 
@@ -163,21 +154,33 @@ export class LevelRaceStart {
 
         if (this.rings.length > 0) {
             this.showText(String(COUNTDOWN - this.tick), 255, 0, 0)
-            playSound(TICK_SOUND)
+            playRaceSound(TICK_SOUND)
             return
         }
 
         this.timer?.destroy()
         this.timer = undefined
         this.showText('Go!', 0, 255, 0)
-        playSound(getRaceModeStartSound())
+        playRaceSound(getRaceModeStartSound())
         this.goTimer = createTimer(GO_DISPLAY_TIME, false, () => this.destroyText())
+        this.startSkills()
+    }
+
+    /** The cooldown of the skills starts with the race, once per prepare */
+    private startSkills = () => {
+        if (this.areSkillsPending) {
+            this.areSkillsPending = false
+            startRaceSkillCooldowns()
+        }
     }
 
     /** Every tile still taken gets its slide back, the countdown and its text gone */
     stop = () => {
         this.timer?.destroy()
         this.timer = undefined
+        this.areSkillsPending = false
+        // the bananas and shells of the level go with its race: at its end, at a team revival
+        clearRaceSkillObjectsOfLevel(this.level.getId())
 
         for (const ring of this.rings) {
             this.giveSlideBack(ring)

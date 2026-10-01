@@ -1,5 +1,6 @@
-import { getUdgLevels, getUdgTerrainTypes, globals } from '../../../../globals'
+import { getUdgLevels, getUdgMonsterTypes, getUdgTerrainTypes, globals } from '../../../../globals'
 import { ReplaceBackslahsesInLinks } from '../../01_libraries/Basic_functions'
+import type { MonsterType } from '../Monster/MonsterType'
 import type { TerrainTypeDeath } from '../TerrainType/TerrainTypeDeath'
 
 /**
@@ -11,6 +12,14 @@ export const raceMode: {
     deathTerrain?: TerrainTypeDeath
     startSound?: string
     autoreviveDelay?: number
+    skillBananaMonster?: MonsterType
+    skillShellMonster?: MonsterType
+    skillShellSpeed?: number
+    skillShellLifeTime?: number
+    skillShellCanPierce?: boolean
+    skillCooldown?: number
+    skillReadyAuraModel?: string
+    skillReadySound?: string
 } = {
     enabled: false,
     /** undefined: the first death terrain registered, and -smic saves nothing for it */
@@ -22,6 +31,107 @@ export const raceMode: {
      * engine's own (RACE_DEFAULT_AUTOREVIVE_DELAY), and -smic saves nothing for it
      */
     autoreviveDelay: undefined,
+    /**
+     * The skills, Mario Kart style (see RaceSkills): every setting undefined is the engine's own, which -smic saves
+     * nothing for. A skill whose monster is undefined cannot be used.
+     */
+    skillBananaMonster: undefined,
+    skillShellMonster: undefined,
+    /** The speed of a shell, as a ratio of the speed its hero slides at */
+    skillShellSpeed: undefined,
+    /** In seconds */
+    skillShellLifeTime: undefined,
+    /** Whether a shell carries on after killing a hero */
+    skillShellCanPierce: undefined,
+    /** In seconds, the one cooldown of both skills */
+    skillCooldown: undefined,
+    /** Seen at the feet of a hero whose skills are ready, by its player only */
+    skillReadyAuraModel: undefined,
+    /** Heard by its player alone when the skills get ready while the hero slides. '': none */
+    skillReadySound: undefined,
+}
+
+export const RACE_DEFAULT_SKILL_SHELL_SPEED = 1.5
+export const RACE_MIN_SKILL_SHELL_SPEED = 1.1
+export const RACE_DEFAULT_SKILL_SHELL_LIFE_TIME = 3
+export const RACE_DEFAULT_SKILL_SHELL_CAN_PIERCE = false
+export const RACE_DEFAULT_SKILL_COOLDOWN = 20
+export const RACE_DEFAULT_SKILL_READY_AURA_MODEL = 'Abilities\\Spells\\Other\\GeneralAuraTarget\\GeneralAuraTarget.mdl'
+export const RACE_DEFAULT_SKILL_READY_SOUND = 'Sound\\Interface\\ItemReceived.wav'
+
+/** A monster type still registered: one removed since it was set is undefined */
+const registeredMonsterType = (monsterType: MonsterType | undefined) =>
+    monsterType && getUdgMonsterTypes().getByLabel(monsterType.label) === monsterType ? monsterType : undefined
+
+export const getRaceSkillBananaMonster = () => registeredMonsterType(raceMode.skillBananaMonster)
+export const getRaceSkillShellMonster = () => registeredMonsterType(raceMode.skillShellMonster)
+export const getRaceSkillShellSpeed = () => raceMode.skillShellSpeed ?? RACE_DEFAULT_SKILL_SHELL_SPEED
+export const getRaceSkillShellLifeTime = () => raceMode.skillShellLifeTime ?? RACE_DEFAULT_SKILL_SHELL_LIFE_TIME
+export const getRaceSkillShellCanPierce = () => raceMode.skillShellCanPierce ?? RACE_DEFAULT_SKILL_SHELL_CAN_PIERCE
+export const getRaceSkillCooldown = () => raceMode.skillCooldown ?? RACE_DEFAULT_SKILL_COOLDOWN
+export const getRaceSkillReadyAuraModel = () => raceMode.skillReadyAuraModel ?? RACE_DEFAULT_SKILL_READY_AURA_MODEL
+/** '' for none */
+export const getRaceSkillReadySound = () => raceMode.skillReadySound ?? RACE_DEFAULT_SKILL_READY_SOUND
+
+/** false when the label is no monster type. undefined: none, the skill cannot be used */
+export const setRaceSkillMonster = (skill: 'banana' | 'shell', label: string | undefined): boolean => {
+    const monsterType = label === undefined ? undefined : (getUdgMonsterTypes().getByLabel(label) ?? undefined)
+
+    if (label !== undefined && !monsterType) {
+        return false
+    }
+
+    if (skill === 'banana') {
+        raceMode.skillBananaMonster = monsterType
+    } else {
+        raceMode.skillShellMonster = monsterType
+    }
+
+    return true
+}
+
+/** false under RACE_MIN_SKILL_SHELL_SPEED */
+export const setRaceSkillShellSpeed = (ratio: number | undefined): boolean => {
+    if (ratio !== undefined && ratio < RACE_MIN_SKILL_SHELL_SPEED) {
+        return false
+    }
+
+    raceMode.skillShellSpeed = ratio
+    return true
+}
+
+/** false when not above 0 */
+export const setRaceSkillShellLifeTime = (lifeTime: number | undefined): boolean => {
+    if (lifeTime !== undefined && lifeTime <= 0) {
+        return false
+    }
+
+    raceMode.skillShellLifeTime = lifeTime
+    return true
+}
+
+export const setRaceSkillShellCanPierce = (canPierce: boolean | undefined) => {
+    raceMode.skillShellCanPierce = canPierce
+}
+
+/** false when negative. Applies from the next cooldown */
+export const setRaceSkillCooldown = (cooldown: number | undefined): boolean => {
+    if (cooldown !== undefined && cooldown < 0) {
+        return false
+    }
+
+    raceMode.skillCooldown = cooldown
+    return true
+}
+
+/** Applies from the next time the skills get ready */
+export const setRaceSkillReadyAuraModel = (model: string | undefined) => {
+    raceMode.skillReadyAuraModel = model === undefined ? undefined : ReplaceBackslahsesInLinks(model)
+}
+
+/** '': none */
+export const setRaceSkillReadySound = (soundFile: string | undefined) => {
+    raceMode.skillReadySound = soundFile === undefined ? undefined : ReplaceBackslahsesInLinks(soundFile)
 }
 
 export const RACE_DEFAULT_AUTOREVIVE_DELAY = 1
@@ -115,40 +225,69 @@ export const setRaceModeDeathTerrain = (label: string | undefined): boolean => {
     return true
 }
 
+type RaceModeJson = {
+    enabled?: boolean
+    deathTerrain?: string
+    startSound?: string
+    autoreviveDelay?: number
+    skillBananaMonster?: string
+    skillShellMonster?: string
+    skillShellSpeed?: number
+    skillShellLifeTime?: number
+    skillShellCanPierce?: boolean
+    skillCooldown?: number
+    skillReadyAuraModel?: string
+    skillReadySound?: string
+}
+
 export const raceModeToJson = () => {
-    const json: { enabled: boolean; deathTerrain?: string; startSound?: string; autoreviveDelay?: number } = {
+    // a setting not set is not saved: a map keeps following the engine's own choice
+    const json: RaceModeJson = {
         enabled: raceMode.enabled,
-    }
-
-    // not set: nothing saved, a map keeps following the engine's own choice
-    if (raceMode.deathTerrain !== undefined) {
-        json.deathTerrain = raceMode.deathTerrain.label
-    }
-
-    if (raceMode.startSound !== undefined) {
-        json.startSound = raceMode.startSound
-    }
-
-    if (raceMode.autoreviveDelay !== undefined) {
-        json.autoreviveDelay = raceMode.autoreviveDelay
+        deathTerrain: raceMode.deathTerrain?.label,
+        startSound: raceMode.startSound,
+        autoreviveDelay: raceMode.autoreviveDelay,
+        skillBananaMonster: raceMode.skillBananaMonster?.label,
+        skillShellMonster: raceMode.skillShellMonster?.label,
+        skillShellSpeed: raceMode.skillShellSpeed,
+        skillShellLifeTime: raceMode.skillShellLifeTime,
+        skillShellCanPierce: raceMode.skillShellCanPierce,
+        skillCooldown: raceMode.skillCooldown,
+        skillReadyAuraModel: raceMode.skillReadyAuraModel,
+        skillReadySound: raceMode.skillReadySound,
     }
 
     return json
 }
 
 /**
- * From a -smic. A save made before the race mode keeps the setting, its death terrain found again by label among the
- * terrain types just loaded: so call it after them.
+ * From a -smic. A save made before the race mode keeps the settings, its death terrain and its monsters found again
+ * by label among the types just loaded: so call it after the terrain types and the monster types.
  */
-export const raceModeFromJson = (
-    json: { enabled?: boolean; deathTerrain?: string; startSound?: string; autoreviveDelay?: number } | undefined
-) => {
+export const raceModeFromJson = (json: RaceModeJson | undefined) => {
     if (json) {
         raceMode.enabled = !!json.enabled
         setRaceModeDeathTerrain(json.deathTerrain)
         setRaceModeStartSound(json.startSound)
         setRaceModeAutoreviveDelay(json.autoreviveDelay)
-    } else if (raceMode.deathTerrain && !setRaceModeDeathTerrain(raceMode.deathTerrain.label)) {
+        setRaceSkillMonster('banana', json.skillBananaMonster) || setRaceSkillMonster('banana', undefined)
+        setRaceSkillMonster('shell', json.skillShellMonster) || setRaceSkillMonster('shell', undefined)
+        setRaceSkillShellSpeed(json.skillShellSpeed)
+        setRaceSkillShellLifeTime(json.skillShellLifeTime)
+        setRaceSkillShellCanPierce(json.skillShellCanPierce)
+        setRaceSkillCooldown(json.skillCooldown)
+        setRaceSkillReadyAuraModel(json.skillReadyAuraModel)
+        setRaceSkillReadySound(json.skillReadySound)
+        return
+    }
+
+    if (raceMode.deathTerrain && !setRaceModeDeathTerrain(raceMode.deathTerrain.label)) {
         raceMode.deathTerrain = undefined
     }
+
+    const banana = raceMode.skillBananaMonster
+    const shell = raceMode.skillShellMonster
+
+    banana && !setRaceSkillMonster('banana', banana.label) && setRaceSkillMonster('banana', undefined)
+    shell && !setRaceSkillMonster('shell', shell.label) && setRaceSkillMonster('shell', undefined)
 }
