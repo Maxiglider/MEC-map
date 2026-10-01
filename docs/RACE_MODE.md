@@ -15,7 +15,7 @@ The race mode makes every hero set off at once: at each level start and each tea
 1. Ring 0: the slide tiles of the level that touch its start zone (the start rect and the walk ground linked to it) by a side. The previous level's ground is not the level's, so the slide that arrives at the start is left alone.
 2. Rings 1 to 4: the slide tiles of the level that touch the previous ring by a side.
 
-Every tile of the 5 rings takes the death terrain. Then, once a second, the farthest ring gets its slide back. The text tag at the top middle of the start rect shows `5`, `4` … `1` in red, each with `BattleNetTick.wav`, then `Go!` in green with the start sound (`-setRaceModeStartSound`, `GameFound.wav` by default) when the last ring is slide again. `Go!` stays for 2 s. The sounds are not spatial: every player hears them.
+Every tile of the 5 rings takes the death terrain. Then, once a second, the farthest ring gets its slide back. The text tag at the top middle of the start rect shows `5`, `4` … `1` in red, each with `BattleNetTick.wav`, then `Go!` in green with the start sound (`-setRaceMode startSound`, `GameFound.wav` by default) when the last ring is slide again. `Go!` stays for 2 s. The sounds are not spatial: every player hears them.
 
 ## When
 
@@ -32,12 +32,12 @@ The race mode starts in the `all` level progression only, never in `allied` nor 
 
 The tiles held are marked in `BurningTiles`, as the fire's are. So a fire does not take them and never reads them as its sources: the fire reads the slide under them, so a burn terrain used by the race mode does not spread, whatever the order the fires and the race start are set in, a terrain save reloading the sources included. The `-smic` export, a terrain save's capture and a level's tile flood all read the slide each tile really is. A tile a fire already holds when the countdown starts is left to the fire, even when its burn terrain is the race's: the race only gives back the tiles it took itself. A tile painted over during the countdown keeps its new terrain.
 
-## Commands
+## Command
 
-Without a param, each one tells the current setting. `default` gives the setting back to the engine's own, which `-smic` then saves nothing for.
+`-setRaceMode(setrm) [<boolean> | enabled|deathTerrain|startSound [<value>]]`. Without a param, it tells every setting; with a setting alone, that one. `default` gives a setting back to the engine's own, which `-smic` then saves nothing for.
 
-| Command                                                   | Alias     | What it does                                                 |
-| --------------------------------------------------------- | --------- | ------------------------------------------------------------ |
-| `-setRaceMode [<boolean>]`                                | `setrm`   | Off by default. Off, the countdowns going on stop at once    |
-| `-setRaceModeDeathTerrain [<deathTerrainLabel>\|default]` | `setrmdt` | A death or burn terrain. Default: the first one registered   |
-| `-setRaceModeStartSound [<soundFile>\|default]`           | `setrmss` | The sound at `Go!`. Default: `Sound\Interface\GameFound.wav` |
+| Setting                                     | What it does                                                 |
+| ------------------------------------------- | ------------------------------------------------------------ |
+| `enabled <boolean>`, or `<boolean>` alone   | Off by default. Off, the countdowns going on stop at once    |
+| `deathTerrain <deathTerrainLabel>\|default` | A death or burn terrain. Default: the first one registered   |
+| `startSound <soundFile>\|default`           | The sound at `Go!`. Default: `Sound\Interface\GameFound.wav` |

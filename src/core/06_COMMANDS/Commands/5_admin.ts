@@ -111,91 +111,104 @@ export const initExecuteCommandMax = () => {
         },
     })
 
-    //-setRaceMode(setrm) [<boolean>]   --> a death countdown at each level start and team revival (saved by -smic)
+    //-setRaceMode(setrm) [<boolean> | enabled|deathTerrain|startSound [<value>]]   --> the race mode (saved by -smic)
     registerCommand({
         name: 'setRaceMode',
         alias: ['setrm'],
         group,
-        argDescription: '[<boolean>]',
+        argDescription: '[<boolean> | enabled|deathTerrain|startSound [<value>]]',
         description:
-            'Race mode (off by default): at each level start and each team revival, in the all level progression only (never allied nor solo), the slide tiles touching the start and leading into the level, and the slide tiles up to 4 tiles beyond, become the race mode death terrain (-setRaceModeDeathTerrain). Each second the farthest of them become slide again, counted down from 5 to "Go!" at the start: every hero sets off at once. Applies from the next level start or team revival, off at once. Without a param, tells the current setting. Saved by -smic',
-        cb: ({ nbParam, param1 }, escaper) => {
-            if (nbParam === 0) {
-                Text.P(escaper.getPlayer(), 'Race mode is ' + (raceMode.enabled ? 'on' : 'off'))
-                return true
-            }
-            if (nbParam !== 1 || !IsBoolString(param1)) {
-                return USAGE
-            }
-            setRaceModeEnabled(S2B(param1))
-            Text.mkP(escaper.getPlayer(), 'race mode ' + (raceMode.enabled ? 'on' : 'off'))
-            if (raceMode.enabled && !getRaceModeDeathTerrain()) {
-                Text.erP(escaper.getPlayer(), 'no death terrain registered: the race mode has nothing to lay')
-            }
-            return true
-        },
-    })
+            'Race mode: at each level start and each team revival, in the all level progression only (never allied nor solo), the slide tiles touching the start and leading into the level, and the slide tiles up to 4 tiles beyond, become a death terrain. Each second the farthest of them become slide again, counted down from 5 to "Go!" at the start: every hero sets off at once. ' +
+            'enabled <boolean> (or just <boolean>): off by default, off at once. ' +
+            'deathTerrain <deathTerrainLabel>|default: a death or burn terrain (a burn terrain laid there does not spread), the first one registered by default. ' +
+            'startSound <soundFile>|default: the sound at "Go!", ' +
+            RACE_DEFAULT_START_SOUND +
+            ' by default. ' +
+            'Without a param, tells every setting; with a setting alone, tells that one. Applies from the next level start or team revival. Saved by -smic, deathTerrain and startSound only when set',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            const p = escaper.getPlayer()
 
-    //-setRaceModeDeathTerrain(setrmdt) [<deathTerrainLabel>|default]   --> the death terrain of the race mode (saved by -smic)
-    registerCommand({
-        name: 'setRaceModeDeathTerrain',
-        alias: ['setrmdt'],
-        group,
-        argDescription: '[<deathTerrainLabel>|default]',
-        description:
-            'The death terrain the race mode lays at the start (-setRaceMode). A death or burn terrain: a burn terrain laid there does not spread. default: the first death or burn terrain registered. Applies from the next level start or team revival. Without a param, tells the current setting. Saved by -smic',
-        cb: ({ nbParam, param1 }, escaper) => {
-            if (nbParam === 0) {
+            const tellEnabled = () => Text.P(p, 'Race mode is ' + (raceMode.enabled ? 'on' : 'off'))
+
+            const tellDeathTerrain = () => {
                 const used = getRaceModeDeathTerrain()
                 Text.P(
-                    escaper.getPlayer(),
+                    p,
                     'Race mode death terrain: ' +
                         (raceMode.deathTerrain && raceMode.deathTerrain === used
                             ? used.label
                             : 'default (the first death terrain registered: ' + (used ? used.label : 'none yet') + ')')
                 )
-                return true
             }
-            if (nbParam !== 1) {
-                return USAGE
-            }
-            if (!setRaceModeDeathTerrain(param1 === 'default' ? undefined : param1)) {
-                Text.erP(escaper.getPlayer(), 'unknown death or burn terrain "' + param1 + '"')
-                return true
-            }
-            Text.mkP(
-                escaper.getPlayer(),
-                'race mode death terrain: ' +
-                    (raceMode.deathTerrain ? raceMode.deathTerrain.label : 'the first registered')
-            )
-            return true
-        },
-    })
 
-    //-setRaceModeStartSound(setrmss) [<soundFile>|default]   --> the sound at "Go!" (saved by -smic when set)
-    registerCommand({
-        name: 'setRaceModeStartSound',
-        alias: ['setrmss'],
-        group,
-        argDescription: '[<soundFile>|default]',
-        description:
-            'The sound every player hears at "Go!", when the race mode countdown ends (-setRaceMode). default: the engine\'s own, ' +
-            RACE_DEFAULT_START_SOUND +
-            '. Without a param, tells the current setting. Saved by -smic when set: a map that never set it saves nothing for it',
-        cb: ({ nbParam, param1 }, escaper) => {
-            if (nbParam === 0) {
+            const tellStartSound = () =>
                 Text.P(
-                    escaper.getPlayer(),
+                    p,
                     'Race mode start sound: ' + (raceMode.startSound ?? 'default (' + RACE_DEFAULT_START_SOUND + ')')
                 )
+
+            const setEnabled = (value: string) => {
+                if (!IsBoolString(value)) {
+                    return USAGE
+                }
+                setRaceModeEnabled(S2B(value))
+                Text.mkP(p, 'race mode ' + (raceMode.enabled ? 'on' : 'off'))
+                if (raceMode.enabled && !getRaceModeDeathTerrain()) {
+                    Text.erP(p, 'no death terrain registered: the race mode has nothing to lay')
+                }
                 return true
             }
-            if (nbParam !== 1) {
+
+            if (nbParam === 0) {
+                tellEnabled()
+                tellDeathTerrain()
+                tellStartSound()
+                return true
+            }
+
+            if (nbParam === 1 && IsBoolString(param1)) {
+                return setEnabled(param1)
+            }
+
+            if (nbParam > 2) {
                 return USAGE
             }
-            setRaceModeStartSound(param1 === 'default' ? undefined : param1)
-            Text.mkP(escaper.getPlayer(), 'race mode start sound: ' + getRaceModeStartSound())
-            return true
+
+            switch (param1) {
+                case 'enabled':
+                    if (nbParam === 1) {
+                        tellEnabled()
+                        return true
+                    }
+                    return setEnabled(param2)
+
+                case 'deathTerrain':
+                    if (nbParam === 1) {
+                        tellDeathTerrain()
+                        return true
+                    }
+                    if (!setRaceModeDeathTerrain(param2 === 'default' ? undefined : param2)) {
+                        Text.erP(p, 'unknown death or burn terrain "' + param2 + '"')
+                        return true
+                    }
+                    Text.mkP(
+                        p,
+                        'race mode death terrain: ' +
+                            (raceMode.deathTerrain ? raceMode.deathTerrain.label : 'the first registered')
+                    )
+                    return true
+
+                case 'startSound':
+                    if (nbParam === 1) {
+                        tellStartSound()
+                        return true
+                    }
+                    setRaceModeStartSound(param2 === 'default' ? undefined : param2)
+                    Text.mkP(p, 'race mode start sound: ' + getRaceModeStartSound())
+                    return true
+            }
+
+            return USAGE
         },
     })
 
