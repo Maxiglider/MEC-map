@@ -26,6 +26,7 @@ import { MonsterSpawnArray } from '../MonsterSpawn/MonsterSpawnArray'
 import { CircleMobArray } from '../Monster_properties/CircleMobArray'
 import { ClearMobArray } from '../Monster_properties/ClearMobArray'
 import { PortalMobArray } from '../Monster_properties/PortalMobArray'
+import { LevelRaceStart } from '../RaceMode/LevelRaceStart'
 import { RegionArray } from '../Region/RegionArray'
 import { LevelTerrainBurns } from '../TerrainType/TerrainBurn/LevelTerrainBurns'
 import { VisibilityTileArray } from '../Visibility/VisibilityTileArray'
@@ -83,6 +84,7 @@ export class Level {
     regions: RegionArray
     keyAndDoors: KeyAndDoorArray
     terrainBurns: LevelTerrainBurns
+    raceStart: LevelRaceStart
 
     //hooks
     public hooks_onStart = new MecHookArray<(level: Level) => void>()
@@ -103,6 +105,7 @@ export class Level {
         this.regions = new RegionArray(this)
         this.keyAndDoors = new KeyAndDoorArray(this)
         this.terrainBurns = new LevelTerrainBurns(this)
+        this.raceStart = new LevelRaceStart(this)
         this.livesEarnedAtBeginning = 1
         this.isActivatedB = false
         this.startMessage = ''
@@ -159,6 +162,7 @@ export class Level {
             this.regions.activate(false)
             this.keyAndDoors.activate(false)
             this.removeTempTerrainTypes()
+            this.raceStart.stop()
             this.terrainBurns.activate(false)
             getUdgEscapers().deleteSpecificActionsForLevel(this)
             this.setDebugRegionsVisible('off')
@@ -271,6 +275,7 @@ export class Level {
         this.keyAndDoors.destroy()
         this.destroyDebugRegions()
         this.removeTempTerrainTypes()
+        this.raceStart.stop()
         this.terrainBurns.activate(false)
     }
 

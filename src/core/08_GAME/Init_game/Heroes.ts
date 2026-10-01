@@ -3,7 +3,7 @@ import { IPoint, createPoint } from 'Utils/Point'
 import { createEvent, createTimer, runInTrigger } from 'Utils/mapUtils'
 import { Constants } from 'core/01_libraries/Constants'
 import { udg_doubleHeroesEnabled } from 'core/Double_heroes/double_heroes_config'
-import { getUdgEscapers, globals } from '../../../../globals'
+import { getUdgEscapers, getUdgLevels, globals } from '../../../../globals'
 
 const startPositions: location[] = []
 const startPositionsRandomized: location[] = []
@@ -225,6 +225,9 @@ const spawnHeroesNow = () => {
         ;(startPositionsRandomized[n] as any) = null
         TriggerSleepAction(TIME_BETWEEN_EACH_HERO_SPAWN)
     }
+
+    // the race start's death tiles were laid with level 0: the countdown starts once the last hero is there
+    getUdgLevels().get(0)?.raceStart.startCountdown()
 
     //call EnableTrigger(gg_trg_anticheat_teleport_and_revive)
     //AnticheatTeleport_justRevived = true

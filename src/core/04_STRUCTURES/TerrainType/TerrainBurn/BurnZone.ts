@@ -37,7 +37,7 @@ const isTileInMap = (tileIndex: number) => {
 }
 
 /** Walk and slide are the ground a level is made of, the one its heroes can be on */
-const makeKindOf = () => {
+export const makeKindOf = () => {
     const kinds: { [terrainTypeId: number]: TerrainTypeKind | undefined } = {}
 
     for (const [_, terrainType] of pairs(getUdgTerrainTypes().getAll())) {
@@ -47,7 +47,7 @@ const makeKindOf = () => {
     return (tileIndex: number) => kinds[getTileTerrainTypeId(tileIndex)]
 }
 
-type KindOf = (tileIndex: number) => TerrainTypeKind | undefined
+export type KindOf = (tileIndex: number) => TerrainTypeKind | undefined
 
 /**
  * The seeds, and every tile linked to them by a side whose kind the flood spreads to, never entering a blocked tile.
@@ -115,7 +115,7 @@ const tilesOfRect = (rect: Start): number[] => {
 }
 
 /** Where a level starts: the walk tiles of its start rect, and every walk tile linked to them */
-const computeStartZone = (start: Start, kindOf: KindOf) => flood(tilesOfRect(start), kindOf, isWalk)
+export const computeStartZone = (start: Start, kindOf: KindOf) => flood(tilesOfRect(start), kindOf, isWalk)
 
 /** A start zone and every walk or slide tile linked to it, never entering the start zone of the level after */
 const floodLevel = (startZone: BurnZone, nextStartZone: BurnZone | undefined, kindOf: KindOf) =>

@@ -17,6 +17,7 @@ import {
     keyForDoorTypes,
     keyForDoorTypesFromJson,
 } from '../../04_STRUCTURES/KeyAndDoor/KeyAndDoorTypes'
+import { raceModeFromJson } from '../../04_STRUCTURES/RaceMode/RaceMode'
 import { VisibilityCompositor } from '../../04_STRUCTURES/Visibility/VisibilityCompositor'
 import {
     initCasterTypes,
@@ -153,6 +154,9 @@ export class LoadMapFromCache {
                 if (gameData.terrainTypesMec) {
                     getUdgTerrainTypes().newFromJson(gameData.terrainTypesMec)
                 }
+
+                //race mode, after the terrain types its death terrain is found among
+                raceModeFromJson(gameData.raceMode)
 
                 //visibility types, before the levels whose tiles reference them by label
                 if (gameData.visibilityTypes) {

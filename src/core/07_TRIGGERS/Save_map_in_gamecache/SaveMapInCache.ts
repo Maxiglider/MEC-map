@@ -13,6 +13,7 @@ import {
 import { jsonEncode } from '../../01_libraries/Basic_functions'
 import { Text } from '../../01_libraries/Text'
 import { doorTypes, keyForDoorTypes } from '../../04_STRUCTURES/KeyAndDoor/KeyAndDoorTypes'
+import { raceModeToJson } from '../../04_STRUCTURES/RaceMode/RaceMode'
 import { Gravity } from '../Slide_and_CheckTerrain_triggers/Gravity'
 import { PushTerrainDataIntoJson } from './Save_terrain'
 
@@ -58,6 +59,9 @@ export class SaveMapInCache {
         //terrain config
         jsonGameData.terrainTypesMec = getUdgTerrainTypes().toJson()
         Text.A('MEC terrain configuration saved')
+
+        //race mode, its death terrain by label
+        jsonGameData.raceMode = raceModeToJson()
 
         //visibility types, before the levels whose tiles reference them by label
         jsonGameData.visibilityTypes = getUdgVisibilityTypes().toJson()

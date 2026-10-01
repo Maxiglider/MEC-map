@@ -1,7 +1,8 @@
 import { tileIndexOf, tileIndexTx, tileIndexTy, tileToWorldCenter, worldToTile } from '../../Visibility/TileCoordinates'
 
 /**
- * The slide tiles the fire has reached, whatever level or burn type it came from, with the terrain type they had.
+ * The slide tiles the fire has reached, whatever level or burn type it came from, with the terrain type they had -
+ * and the ones a race start's countdown holds (RaceMode/LevelRaceStart), which no fire may take either.
  * Shared by every running fire, so that two of them never take the same tile, and so that whatever reads the terrain
  * for good - a level's tiles, the -smic export, a terrain save's capture - reads the slide a tile really is.
  *

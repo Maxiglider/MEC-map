@@ -38,7 +38,8 @@ export const loseALifeAndRes = (escaperIds: number[]) => {
             arrayPush(clonedEscaperIds, i)
         }
 
-        // the checkpoint gives the level back as it started: the fires too, once per level, in the escapers' order
+        // the checkpoint gives the level back as it started: the fires and the race start too, once per level, in the
+        // escapers' order
         const levelIdsReset: { [levelId: number]: boolean | undefined } = {}
 
         for (const i of clonedEscaperIds) {
@@ -48,6 +49,7 @@ export const loseALifeAndRes = (escaperIds: number[]) => {
             if (level && !levelIdsReset[level.getId()]) {
                 levelIdsReset[level.getId()] = true
                 level.terrainBurns.reset()
+                level.raceStart.begin()
             }
         }
 

@@ -165,6 +165,7 @@ export class LevelArray extends BaseArray<Level> {
         }
 
         this.data[this.currentLevel].activate(true)
+        this.data[this.currentLevel].raceStart.begin()
         this.data[this.currentLevel].checkpointReviveHeroes(escaper, finished)
 
         // Revive already moves camera
@@ -203,6 +204,7 @@ export class LevelArray extends BaseArray<Level> {
         }
 
         this.data[this.currentLevel].activate(true)
+        this.data[this.currentLevel].raceStart.begin()
         this.data[this.currentLevel].checkpointReviveHeroes(escaper, finished)
 
         // Revive already moves camera
