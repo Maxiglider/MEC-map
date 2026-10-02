@@ -14,6 +14,7 @@ const ABILITY_100_LIFE = FourCC('ABV3')
 const ABILITY_1000_LIFE = FourCC('ABV4')
 const ABILITY_10000_LIFE = FourCC('ABV5')
 const ABILITY_FORME_CORBEAU = FourCC('Amrf')
+const WANDER_SKILL = FourCC('Awan')
 
 export const UnitAddRemoveLifeAbility = (u: unit, lifeAbility: number) => {
     UnitAddAbility(u, lifeAbility)
@@ -98,6 +99,9 @@ export const NewImmobileMonsterForPlayer = (
     // setting the field later on one that never moves changes nothing.
     const sightRadius = mt.getSightRadius()
     BlzSetUnitRealField(monster, UNIT_RF_SIGHT_RADIUS, sightRadius > 0 ? sightRadius : -999999999999999)
+
+    // Remove wander ability
+    UnitRemoveAbility(monster, WANDER_SKILL)
 
     if (mt.isClickable()) {
         SetUnitMaxLife(monster, mt.getMaxLife())
