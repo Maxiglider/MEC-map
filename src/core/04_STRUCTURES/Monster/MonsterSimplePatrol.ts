@@ -89,6 +89,10 @@ export class MonsterSimplePatrol extends Monster {
         this.u && GroupAddUnit(simplePatrolMobs, this.u)
     }
 
+    forEachPatrolSegment(cb: (this: void, x1: number, y1: number, x2: number, y2: number) => void) {
+        cb(this.x1, this.y1, this.x2, this.y2)
+    }
+
     protected hasMovePoints() {
         return true
     }

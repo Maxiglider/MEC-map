@@ -1,4 +1,5 @@
 import { createEvent } from '../../../Utils/mapUtils'
+import { DrawLine } from '../../01_libraries/Draw_lines'
 import { Text } from '../../01_libraries/Text'
 import { Monster } from '../../04_STRUCTURES/Monster/Monster'
 import { MONSTER_NEAR_DIFF_MAX } from '../../04_STRUCTURES/Monster/MonsterArray'
@@ -10,6 +11,9 @@ import { MakeMoveMonsterAction } from '../MakeLastActions/MakeMoveMonsterAction'
 const GHOST_ALPHA = 102
 const ABILITY_LOCUST = FourCC('Aloc')
 const ABILITY_FORME_CORBEAU = FourCC('Amrf')
+/** The copy of its patrol under the mouse: as the red lines of -debugRegions, in yellow */
+const PATROL_LINE_COLOR = 'yellow'
+const PATROL_LINE_WIDTH = 2
 
 /**
  * -moveMonster: a first click picks a monster of the making level, which freezes where it stands; a second one is
@@ -20,6 +24,9 @@ const ABILITY_FORME_CORBEAU = FourCC('Amrf')
  * facing the same way, seen only by the maker. It is a unit, and units are the same on every machine: it is made
  * and moved on all of them, moved by the mouse of the maker as the game carries it to everybody - only its
  * transparency is told apart, which nothing of the game reads.
+ *
+ * A monster that patrols has a copy of its patrol following the mouse with its ghost, in yellow: where its legs will
+ * be once moved. Lines made and moved on every machine as the ghost is, and seen by the maker only.
  */
 export class MakeMoveMonster extends Make {
     private monster: Monster | null = null
@@ -27,6 +34,9 @@ export class MakeMoveMonster extends Make {
     private frozenY = 0
     private ghost: unit | null = null
     private tMouseMove: trigger | null = null
+    /** The legs of its patrol as they are, and the yellow copy drawn of each, shifted with the mouse */
+    private patrolSegments: number[][] = []
+    private patrolLines: lightning[] = []
 
     constructor(maker: unit) {
         super(maker, 'monsterMove')
@@ -110,6 +120,7 @@ export class MakeMoveMonster extends Make {
         SetUnitVertexColor(ghost, 255, 255, 255, GetLocalPlayer() === this.makerOwner ? GHOST_ALPHA : 0)
 
         this.ghost = ghost
+        this.createPatrolLines()
 
         // the mouse of the maker travels to every machine while this event is listened to, and only then
         this.tMouseMove = createEvent({
@@ -129,6 +140,33 @@ export class MakeMoveMonster extends Make {
 
         SetUnitX(this.ghost, x)
         SetUnitY(this.ghost, y)
+        this.placePatrolLines(x, y)
+    }
+
+    private createPatrolLines = () => {
+        const isMaker = GetLocalPlayer() === this.makerOwner
+
+        this.monster?.forEachPatrolSegment((x1, y1, x2, y2) => {
+            const line = DrawLine(x1, y1, x2, y2, PATROL_LINE_COLOR, PATROL_LINE_WIDTH)
+            if (line) {
+                !isMaker && SetLightningColor(line, 1, 1, 1, 0)
+                this.patrolSegments.push([x1, y1, x2, y2])
+                this.patrolLines.push(line)
+            }
+        })
+
+        this.placePatrolLines(this.orderX, this.orderY)
+    }
+
+    /** Shifted by as much as the monster would be, the ghost standing at x, y */
+    private placePatrolLines = (x: number, y: number) => {
+        const dx = x - this.frozenX
+        const dy = y - this.frozenY
+
+        for (let i = 0; i < this.patrolLines.length; i++) {
+            const [x1, y1, x2, y2] = this.patrolSegments[i]
+            MoveLightning(this.patrolLines[i], false, x1 + dx, y1 + dy, x2 + dx, y2 + dy)
+        }
     }
 
     /** The ghost and the mouse let go of; the monster is the caller's business */
@@ -137,6 +175,11 @@ export class MakeMoveMonster extends Make {
         this.tMouseMove = null
         this.ghost && RemoveUnit(this.ghost)
         this.ghost = null
+        for (const line of this.patrolLines) {
+            DestroyLightning(line)
+        }
+        this.patrolLines = []
+        this.patrolSegments = []
         this.monster = null
     }
 

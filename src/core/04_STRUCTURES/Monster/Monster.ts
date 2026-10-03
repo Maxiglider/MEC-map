@@ -224,6 +224,12 @@ export abstract class Monster {
         return true
     }
 
+    /**
+     * The legs of its patrol, as -debugRegions draws them, each told to cb from one end to the other. None for a kind
+     * that does not patrol.
+     */
+    forEachPatrolSegment(_cb: (this: void, x1: number, y1: number, x2: number, y2: number) => void) {}
+
     /** Stopped where it is, its planned moves with it, while -moveMonster holds it */
     freeze() {
         this.u && PauseUnit(this.u, true)

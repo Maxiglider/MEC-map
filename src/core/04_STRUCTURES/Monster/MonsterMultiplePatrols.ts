@@ -245,6 +245,14 @@ export class MonsterMultiplePatrols extends Monster {
         requestContactChunksRebuild()
     }
 
+    /** Every leg, and the one back from the last point to the first */
+    forEachPatrolSegment(cb: (this: void, x1: number, y1: number, x2: number, y2: number) => void) {
+        for (let i = 0; i < this.x.length; i++) {
+            const next = i + 1 > this.x.length - 1 ? 0 : i + 1
+            cb(this.x[i], this.y[i], this.x[next], this.y[next])
+        }
+    }
+
     protected hasMovePoints() {
         return true
     }

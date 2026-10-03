@@ -18,8 +18,6 @@ import type { Escaper } from '../Escaper/Escaper'
 import { KeyAndDoorArray } from '../KeyAndDoor/KeyAndDoorArray'
 import { MeteorArray } from '../Meteor/MeteorArray'
 import { MonsterArray } from '../Monster/MonsterArray'
-import { MonsterMultiplePatrols } from '../Monster/MonsterMultiplePatrols'
-import { MonsterSimplePatrol } from '../Monster/MonsterSimplePatrol'
 import type { MonsterType } from '../Monster/MonsterType'
 import { MonsterSpawnArray } from '../MonsterSpawn/MonsterSpawnArray'
 import { CircleMobArray } from '../Monster_properties/CircleMobArray'
@@ -408,16 +406,7 @@ export class Level {
                         continue
                     }
 
-                    if (monster instanceof MonsterSimplePatrol) {
-                        this.drawLine(monster.x1, monster.y1, monster.x2, monster.y2)
-                    } else if (monster instanceof MonsterMultiplePatrols) {
-                        for (let i = 0; i < monster.x.length; i++) {
-                            const nx = i + 1 > monster.x.length - 1 ? 0 : i + 1
-                            const ny = i + 1 > monster.y.length - 1 ? 0 : i + 1
-
-                            this.drawLine(monster.x[i], monster.y[i], monster.x[nx], monster.y[ny])
-                        }
-                    }
+                    monster.forEachPatrolSegment((x1, y1, x2, y2) => this.drawLine(x1, y1, x2, y2))
                 }
             }
         }
