@@ -46,6 +46,7 @@ import { MakeMonsterSpawn, MakeMonsterSpawnKind } from '../../05_MAKE_STRUCTURES
 import { MakeMonsterSpawnHideRegion } from '../../05_MAKE_STRUCTURES/Make_monster_spawn/MakeMonsterSpawnHideRegion'
 import { MakeMonsterSpawnRemoveHideRegion } from '../../05_MAKE_STRUCTURES/Make_monster_spawn/MakeMonsterSpawnRemoveHideRegion'
 import { MakeSetMonsterSpawnZone } from '../../05_MAKE_STRUCTURES/Make_monster_spawn/MakeSetMonsterSpawnZone'
+import { MakeMoveMonster } from '../../05_MAKE_STRUCTURES/Make_move_monsters/MakeMoveMonster'
 import { MakeGetUnitTeleportPeriod } from '../../05_MAKE_STRUCTURES/Make_set_unit_properties/MakeGetUnitTeleportPeriod'
 import { MakeSetUnitMonsterType } from '../../05_MAKE_STRUCTURES/Make_set_unit_properties/MakeSetUnitMonsterType'
 import { MakeSetUnitTeleportPeriod } from '../../05_MAKE_STRUCTURES/Make_set_unit_properties/MakeSetUnitTeleportPeriod'
@@ -815,6 +816,11 @@ export abstract class EscaperMake {
     makeGetTerrainType = () => {
         this.destroyMake()
         if (this.hero) this.make = new MakeGetTerrainType(this.hero)
+    }
+
+    makeMoveMonster = () => {
+        this.destroyMake()
+        if (this.hero) this.make = new MakeMoveMonster(this.hero)
     }
 
     makeMonsterHitboxOffset = () => {

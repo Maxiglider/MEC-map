@@ -89,6 +89,18 @@ export class MonsterSimplePatrol extends Monster {
         this.u && GroupAddUnit(simplePatrolMobs, this.u)
     }
 
+    protected hasMovePoints() {
+        return true
+    }
+
+    protected movePointsBy(dx: number, dy: number) {
+        this.x1 += dx
+        this.y1 += dy
+        this.x2 += dx
+        this.y2 += dy
+        return true
+    }
+
     toJson() {
         const output = super.toJson()
         if (output) {

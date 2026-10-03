@@ -618,6 +618,25 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
+    //-moveMonster(mvm)   --> click a monster, then where it goes
+    registerCommand({
+        name: 'moveMonster',
+        alias: ['mvm'],
+        group,
+        argDescription: '',
+        description:
+            'Move monsters of your making level: a first click freezes a monster, a second one is where it goes. All its patrol or teleport points are shifted by as much as from where it froze; an immobile monster or a caster is put there. Then the next one, until -stop. -cancel right after the first click lets it go',
+        cb: ({ noParam }, escaper) => {
+            if (!noParam) {
+                return USAGE
+            }
+
+            escaper.makeMoveMonster()
+            Text.mkP(escaper.getPlayer(), 'monster moving on: click a monster')
+            return true
+        },
+    })
+
     //-setMonsterHitboxOffset(setmho) <monsterLabel> <offsetX> <offsetY> | clicks(c)
     registerCommand({
         name: 'setMonsterHitboxOffset',

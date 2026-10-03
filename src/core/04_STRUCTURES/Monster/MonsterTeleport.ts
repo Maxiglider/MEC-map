@@ -180,6 +180,33 @@ export class MonsterTeleport extends Monster {
         }
     }
 
+    protected hasMovePoints() {
+        return true
+    }
+
+    protected movePointsBy(dx: number, dy: number) {
+        for (let i = 0; i < this.x.length; i++) {
+            // WAIT and HIDE are orders rather than places: they stay what they are
+            if (this.x[i] !== WAIT && this.x[i] !== HIDE && this.y[i] !== WAIT && this.y[i] !== HIDE) {
+                this.x[i] += dx
+                this.y[i] += dy
+            }
+        }
+        return true
+    }
+
+    /** Its next teleport waits too: it is its timer that moves it */
+    freeze() {
+        super.freeze()
+        PauseTimer(this.t)
+    }
+
+    unfreeze() {
+        super.unfreeze()
+        // started again rather than resumed: a periodic timer resumed does not repeat any more
+        this.u && IsUnitAliveBJ(this.u) && TimerStart(this.t, this.period, true, MonsterTeleport_move_Actions)
+    }
+
     getContactAreaLabel(): string {
         return this.circleMobParent ? super.getContactAreaLabel() : 'teleport'
     }

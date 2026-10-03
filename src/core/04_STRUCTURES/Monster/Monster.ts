@@ -191,6 +191,46 @@ export abstract class Monster {
         }
     }
 
+    /**
+     * Shifts every place the monster stands or goes to by dx, dy (-moveMonster). False for a kind that has none to
+     * shift: each kind that has some says so.
+     */
+    protected movePointsBy(_dx: number, _dy: number): boolean {
+        return false
+    }
+
+    /** Whether -moveMonster can move it: a monster carried around another one (a circle mob) goes where that one goes */
+    isMovable(): boolean {
+        return !this.circleMobParent && this.hasMovePoints()
+    }
+
+    protected hasMovePoints(): boolean {
+        return false
+    }
+
+    /** Shifts the monster by dx, dy: its places, and its unit made again there if it stands on the map */
+    moveBy(dx: number, dy: number): boolean {
+        if (!this.isMovable() || !this.movePointsBy(dx, dy)) {
+            return false
+        }
+
+        if (this.u) {
+            this.removeUnit()
+            this.createUnit()
+        }
+
+        return true
+    }
+
+    /** Stopped where it is, its planned moves with it, while -moveMonster holds it */
+    freeze() {
+        this.u && PauseUnit(this.u, true)
+    }
+
+    unfreeze() {
+        this.u && PauseUnit(this.u, false)
+    }
+
     removeUnit() {
         if (this.u) {
             removeMortarSensor(this)

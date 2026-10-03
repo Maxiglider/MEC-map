@@ -245,6 +245,18 @@ export class MonsterMultiplePatrols extends Monster {
         requestContactChunksRebuild()
     }
 
+    protected hasMovePoints() {
+        return true
+    }
+
+    protected movePointsBy(dx: number, dy: number) {
+        for (let i = 0; i < this.x.length; i++) {
+            this.x[i] += dx
+            this.y[i] += dy
+        }
+        return true
+    }
+
     addNewLoc(x: number, y: number) {
         let lastLocInd = this.x.length - 1
 

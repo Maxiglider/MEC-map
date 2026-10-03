@@ -264,6 +264,18 @@ export class MonsterNoMove extends Monster {
         return this.killRegion
     }
 
+    protected hasMovePoints() {
+        return true
+    }
+
+    protected movePointsBy(dx: number, dy: number) {
+        // its terrain made under it goes back to what it was before it leaves
+        this.stopCreateTerrain()
+        this.x += dx
+        this.y += dy
+        return true
+    }
+
     toJson() {
         const output = super.toJson()
         if (output) {

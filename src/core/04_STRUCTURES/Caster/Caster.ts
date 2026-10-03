@@ -543,6 +543,16 @@ export class Caster extends Monster {
         this.destroyTriggers()
     }
 
+    protected hasMovePoints() {
+        return true
+    }
+
+    protected movePointsBy(dx: number, dy: number) {
+        this.x += dx
+        this.y += dy
+        return true
+    }
+
     escaperOutOfRangeOrDead = (escaper: Escaper) => {
         let i = 0
         while (escaper !== this.escapersInRange[i] && i !== this.nbEscapersInRange) {
