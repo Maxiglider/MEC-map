@@ -6,7 +6,6 @@ import { errorHandler } from '../../../Utils/mapUtils'
 import { Ascii2String } from '../../01_libraries/Ascii'
 import { ReplaceBackslahsesInLinks } from '../../01_libraries/Basic_functions'
 import { ColorString2Id, udg_colorCode } from '../../01_libraries/Init_colorCodes'
-import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { Level } from '../Level/Level'
 import { requestContactChunksRebuild } from './ContactChunks'
 import { IMMOLATION_SKILLS } from './Immolation_skills'
@@ -91,7 +90,8 @@ export class MonsterType {
             throw `${this.constructor.name} - '${label}' - '${unitTypeId}' - wrong immolation radius - '${immolationRadius}'`
         }
 
-        const testMonster = Natives.UCreateUnit(Constants.NEUTRAL_PLAYER, unitTypeId, 0, 0, 0)
+        // CreateUnit itself, not the asserting Natives.UCreateUnit: its own error would not say which type it is
+        const testMonster = CreateUnit(Constants.NEUTRAL_PLAYER, unitTypeId, 0, 0, 0)
         if (!testMonster) {
             throw `Unit type unknown: ${label}`
         } else {
@@ -175,7 +175,7 @@ export class MonsterType {
     }
 
     setUnitTypeId = (unitTypeId: number): boolean => {
-        let testMonster = Natives.UCreateUnit(Constants.NEUTRAL_PLAYER, unitTypeId, 0, 0, 0)
+        let testMonster = CreateUnit(Constants.NEUTRAL_PLAYER, unitTypeId, 0, 0, 0)
         if (!testMonster) {
             return false
         }

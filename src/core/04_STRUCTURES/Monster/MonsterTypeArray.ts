@@ -44,7 +44,21 @@ export class MonsterTypeArray extends BaseArray<MonsterType> {
     newFromJson = (monsterTypesJson: { [x: string]: any }[]) => {
         for (let mt of monsterTypesJson) {
             const unitTypeId = FourCC(mt.unitTypeId)
-            const monsterType = this.new(mt.label, unitTypeId, mt.scale, mt.immolationRadius, mt.speed, mt.isClickable)
+            let monsterType: MonsterType | undefined
+
+            // a type that cannot be made (its unit missing from this map, mostly) is left out, and only it: the levels
+            // after it still load, and their monsters of that type say they are unknown. No continue in the catch: it
+            // runs in a function of its own in Lua, which a goto cannot leave
+            try {
+                monsterType = this.new(mt.label, unitTypeId, mt.scale, mt.immolationRadius, mt.speed, mt.isClickable)
+            } catch (error) {
+                Text.erA(`monster type "${mt.label}" (unit ${mt.unitTypeId}) not loaded: ${error}`)
+            }
+
+            if (!monsterType) {
+                continue
+            }
+
             monsterType.setHeight(mt.height)
             monsterType.setNbMeteorsToKill(mt.nbMeteorsToKill)
             if (mt.alias) {
