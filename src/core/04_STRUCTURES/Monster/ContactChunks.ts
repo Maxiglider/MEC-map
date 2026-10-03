@@ -1,6 +1,7 @@
 import { createTimer } from 'Utils/mapUtils'
 import { getSpawnedMonsterId, globals, udg_monsters, udg_spawned_monsters } from '../../../../globals'
 import { Constants } from '../../01_libraries/Constants'
+import type { RectangleRegion } from '../Region/RectangleRegion'
 import type { Monster } from './Monster'
 
 /**
@@ -83,6 +84,8 @@ export type ChunkEntry = {
     id: number
     /** A monster of a level, whose immolation can be taken away for a while. Absent for a spawned one. */
     monster?: Monster
+    /** Where the monster kills besides its reach, whatever its angle: the kill rect of an immobile monster */
+    killRegion?: RectangleRegion
     membership: Membership
 }
 
@@ -368,7 +371,15 @@ const getSpawnedMembership = (handleId: number) => {
 }
 
 /** One entry per monster, reused every time it registers again rather than made anew */
-const getEntry = (membership: Membership, unit: unit, reach: number, kind: number, id: number, monster?: Monster) => {
+const getEntry = (
+    membership: Membership,
+    unit: unit,
+    reach: number,
+    kind: number,
+    id: number,
+    monster?: Monster,
+    killRegion?: RectangleRegion
+) => {
     const existing = membership.entry
 
     if (existing !== undefined) {
@@ -377,11 +388,12 @@ const getEntry = (membership: Membership, unit: unit, reach: number, kind: numbe
         existing.kind = kind
         existing.id = id
         existing.monster = monster
+        existing.killRegion = killRegion
 
         return existing
     }
 
-    const entry: ChunkEntry = { unit, reach, kind, id, monster, membership }
+    const entry: ChunkEntry = { unit, reach, kind, id, monster, killRegion, membership }
     membership.entry = entry
 
     return entry
@@ -453,7 +465,15 @@ const leaveChunks = (membership: Membership) => {
  * Puts one thing in every chunk of the finest tier that can hold the area just described in
  * `shape`. Nothing that cannot be touched is indexed at all.
  */
-const joinChunks = (membership: Membership, unit: unit, reach: number, kind: number, id: number, monster?: Monster) => {
+const joinChunks = (
+    membership: Membership,
+    unit: unit,
+    reach: number,
+    kind: number,
+    id: number,
+    monster?: Monster,
+    killRegion?: RectangleRegion
+) => {
     if (shape.count === 0) {
         return false
     }
@@ -465,7 +485,7 @@ const joinChunks = (membership: Membership, unit: unit, reach: number, kind: num
             continue
         }
 
-        const entry = getEntry(membership, unit, reach, kind, id, monster)
+        const entry = getEntry(membership, unit, reach, kind, id, monster, killRegion)
 
         for (let i = 0; i < collected.count; i++) {
             addToChunk(tier, collected.indices[i], entry, membership)
@@ -503,9 +523,10 @@ export const registerMonsterInChunks = (monster: Monster) => {
     }
 
     const reach = monster.getMonsterType()?.getImmolationRadius() ?? 0
+    const killRegion = monster.getKillRegion()
 
-    if (reach <= 0) {
-        // no immolation is no contact: the hero passes through it
+    if (reach <= 0 && !killRegion) {
+        // no immolation and no kill rect is no contact: the hero passes through it
         return
     }
 
@@ -515,7 +536,7 @@ export const registerMonsterInChunks = (monster: Monster) => {
 
     const membership = getMonsterMembership(monster.getId())
 
-    if (joinChunks(membership, monster.u, reach, CONTACT_KIND_LEVEL_MONSTER, monster.getId(), monster)) {
+    if (joinChunks(membership, monster.u, reach, CONTACT_KIND_LEVEL_MONSTER, monster.getId(), monster, killRegion)) {
         state.monsterCount++
     }
 }

@@ -1,12 +1,10 @@
 import { ChangeTerrainType } from 'core/07_TRIGGERS/Modify_terrain_Functions/Modify_terrain_functions'
 import { Timer } from 'w3ts'
 import { getUdgTerrainTypes, globals, udg_monsters } from '../../../../globals'
-import { ServiceManager } from '../../../Services'
-import { createEvent } from '../../../Utils/mapUtils'
-import { ForceAngleBetween0And360, Round32 } from '../../01_libraries/Basic_functions'
+import { ForceAngleBetween0And360 } from '../../01_libraries/Basic_functions'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
-import { Hero2Escaper } from '../Escaper/Escaper_functions'
-import type { ContactAreaBuilder } from './ContactChunks'
+import { RectangleRegion } from '../Region/RectangleRegion'
+import { registerMonsterInChunks, type ContactAreaBuilder } from './ContactChunks'
 import { Monster } from './Monster'
 import { MonsterType } from './MonsterType'
 import { NewImmobileMonster } from './Monster_functions'
@@ -15,8 +13,7 @@ export class MonsterNoMove extends Monster {
     x: number
     y: number
     private angle: number
-    private killRect?: rect
-    private killRectTrigger?: trigger
+    private killRegion?: RectangleRegion
 
     private oldCreateTerrainId: number | null = null
 
@@ -47,7 +44,7 @@ export class MonsterNoMove extends Monster {
 
         this.wander()
         this.startCreateTerrain()
-        this.applyKillRect()
+        this.applyKillRegion()
     }
 
     private moveTimer: Timer | null = null
@@ -74,8 +71,7 @@ export class MonsterNoMove extends Monster {
         }
 
         this.stopCreateTerrain()
-
-        this.killRectTrigger && DestroyTrigger(this.killRectTrigger)
+        this.destroyKillRegion()
     }
 
     /** The region a wanderable monster roams in, which is also everywhere it can be touched */
@@ -100,10 +96,18 @@ export class MonsterNoMove extends Monster {
 
         if (wanderRegion) {
             area.addRect(wanderRegion.getMinX(), wanderRegion.getMinY(), wanderRegion.getMaxX(), wanderRegion.getMaxY())
-            return
+        } else {
+            area.addPoint(this.x, this.y)
         }
 
-        area.addPoint(this.x, this.y)
+        if (this.killRegion) {
+            area.addRect(
+                this.killRegion.getMinX(),
+                this.killRegion.getMinY(),
+                this.killRegion.getMaxX(),
+                this.killRegion.getMaxY()
+            )
+        }
     }
 
     wander = () => {
@@ -204,57 +208,52 @@ export class MonsterNoMove extends Monster {
         }
     }
 
-    applyKillRect() {
-        const monsterKillRectDimensions = this.mt?.getKillRectDimensions()
-        if (!monsterKillRectDimensions) {
+    /**
+     * The kill rect of the monster type, centred on the monster and turned with it: its height along the angle of
+     * the monster, its width across. MEC's contact check kills a hero whose collision circle touches it, on the way
+     * from one check to the next - a hero sliding as an effect included, which has no unit to enter a rect.
+     */
+    applyKillRegion() {
+        this.destroyKillRegion()
+
+        const dimensions = this.mt?.getKillRectDimensions()
+        if (!dimensions) {
             return
         }
 
-        const roundedAngle = (Math.round(this.angle / 90) * 90) % 360
-        let minX: number, minY: number, maxX: number, maxY: number
-        if (roundedAngle % 180 === 0) {
-            minX = Round32(this.x - monsterKillRectDimensions.height / 2)
-            maxX = Round32(this.x + monsterKillRectDimensions.height / 2)
-            minY = Round32(this.y - monsterKillRectDimensions.width / 2)
-            maxY = Round32(this.y + monsterKillRectDimensions.width / 2)
-        } else {
-            // Swap width and height for 90 and 270 degrees
-            minX = Round32(this.x - monsterKillRectDimensions.width / 2)
-            maxX = Round32(this.x + monsterKillRectDimensions.width / 2)
-            minY = Round32(this.y - monsterKillRectDimensions.height / 2)
-            maxY = Round32(this.y + monsterKillRectDimensions.height / 2)
-        }
+        // a monster made with a random angle has the one its unit was given
+        const angle = this.angle === -1 ? (this.u ? GetUnitFacing(this.u) : 0) : this.angle
+        const cos = Cos(angle * bj_DEGTORAD)
+        const sin = Sin(angle * bj_DEGTORAD)
+        const length = dimensions.height
+        const width = dimensions.width
 
-        this.killRect = Rect(minX, minY, maxX, maxY)
+        // P1 is a corner, P2 the next one along the angle, P3 the next one across it
+        const x1 = this.x - (cos * length) / 2 + (sin * width) / 2
+        const y1 = this.y - (sin * length) / 2 - (cos * width) / 2
 
-        this.registerKillRectTrigger()
+        this.killRegion = new RectangleRegion(
+            x1,
+            y1,
+            x1 + cos * length,
+            y1 + sin * length,
+            x1 - sin * width,
+            y1 + cos * width
+        )
+        this.killRegion.setDefaultDebugLineColor('red')
+        this.killRegion.debugRects(this.level?.debugRegionsVisible === 'on_monsters')
+
+        // the unit joined the contact chunks before its kill rect existed
+        registerMonsterInChunks(this)
     }
 
-    registerKillRectTrigger() {
-        this.killRectTrigger && DestroyTrigger(this.killRectTrigger)
-
-        this.killRectTrigger = createEvent({
-            events: [t => this.killRect && TriggerRegisterEnterRectSimple(t, this.killRect)],
-            actions: [
-                () => {
-                    const escaper = Hero2Escaper(Natives.UGetTriggerUnit())
-
-                    if (!escaper || !escaper.isAlive() || this.isDisabled() || !this.u || !IsUnitAliveBJ(this.u)) {
-                        return
-                    }
-
-                    ServiceManager.getService('InvisUnit_is_getting_damage').onEscaperTouchingMonster(
-                        escaper,
-                        this.u,
-                        0
-                    )
-                },
-            ],
-        })
+    private destroyKillRegion() {
+        this.killRegion?.destroy()
+        this.killRegion = undefined
     }
 
-    getKillRect() {
-        return this.killRect
+    getKillRegion() {
+        return this.killRegion
     }
 
     toJson() {

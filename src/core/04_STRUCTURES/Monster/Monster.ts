@@ -21,6 +21,7 @@ import { Level } from '../Level/Level'
 import { CircleMob } from '../Monster_properties/CircleMob'
 import { ClearMob } from '../Monster_properties/ClearMob'
 import { PortalMob } from '../Monster_properties/PortalMob'
+import type { RectangleRegion } from '../Region/RectangleRegion'
 import type { ContactAreaBuilder } from './ContactChunks'
 import { forgetMonsterInChunks, registerMonsterInChunks, unregisterMonsterFromChunks } from './ContactChunks'
 import { isImmolationSystemEnabled } from './Immolation_system'
@@ -384,6 +385,11 @@ export abstract class Monster {
     /** Reimplement in children that move on their own. By default a monster stays where it stands. */
     protected describeOwnContactArea(area: ContactAreaBuilder) {
         this.u && area.addPoint(GetUnitX(this.u), GetUnitY(this.u))
+    }
+
+    /** Where the monster kills besides its reach, whatever its angle. Reimplemented by the monsters that have one. */
+    getKillRegion(): RectangleRegion | undefined {
+        return undefined
     }
 
     /** How the contact chunks name this kind of monster when they report on themselves */

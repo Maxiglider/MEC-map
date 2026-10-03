@@ -51,4 +51,108 @@ export class RectangleRegion extends ParallelogramRegion {
 
         return u >= 0 && u <= 1 && v >= 0 && v <= 1
     }
+
+    /** The corners the rectangle sits between along x and y, whatever its angle */
+    getMinX() {
+        return Math.min(this.x1, this.x2) + Math.min(0, this.middleVectorX)
+    }
+
+    getMaxX() {
+        return Math.max(this.x1, this.x2) + Math.max(0, this.middleVectorX)
+    }
+
+    getMinY() {
+        return Math.min(this.y1, this.y2) + Math.min(0, this.middleVectorY)
+    }
+
+    getMaxY() {
+        return Math.max(this.y1, this.y2) + Math.max(0, this.middleVectorY)
+    }
+
+    /**
+     * Squared distance from the rectangle to the segment from A to B, 0 when they meet: what a hero sliding from A to
+     * B passes at. Worked out in the frame of the rectangle, where it stands from 0 to its length along P1P2 and
+     * from 0 to its width along its other side.
+     */
+    squaredDistanceToSegment(ax: number, ay: number, bx: number, by: number): number {
+        const length = Math.sqrt(this.dotP1P2)
+        const width = Math.sqrt(this.dotP1P4)
+
+        // the segment in the frame of the rectangle
+        const as = dot(ax - this.x1, ay - this.y1, this.deltaX2X1, this.deltaY2Y1) / length
+        const at = dot(ax - this.x1, ay - this.y1, this.middleVectorX, this.middleVectorY) / width
+        const bs = dot(bx - this.x1, by - this.y1, this.deltaX2X1, this.deltaY2Y1) / length
+        const bt = dot(bx - this.x1, by - this.y1, this.middleVectorX, this.middleVectorY) / width
+
+        if (segmentCrossesBox(as, at, bs, bt, length, width)) {
+            return 0
+        }
+
+        // apart, the closest points are an end of the segment or a corner of the rectangle
+        return Math.min(
+            squaredDistanceToBox(as, at, length, width),
+            squaredDistanceToBox(bs, bt, length, width),
+            squaredDistanceToSegment(0, 0, as, at, bs, bt),
+            squaredDistanceToSegment(length, 0, as, at, bs, bt),
+            squaredDistanceToSegment(0, width, as, at, bs, bt),
+            squaredDistanceToSegment(length, width, as, at, bs, bt)
+        )
+    }
+}
+
+/** Whether the segment from A to B goes through the box from 0, 0 to sizeS, sizeT (Liang-Barsky clipping) */
+function segmentCrossesBox(as: number, at: number, bs: number, bt: number, sizeS: number, sizeT: number) {
+    const ds = bs - as
+    const dt = bt - at
+    let enter = 0
+    let leave = 1
+
+    // each side of the box as p * ratio <= q
+    const p = [-ds, ds, -dt, dt]
+    const q = [as, sizeS - as, at, sizeT - at]
+
+    for (let i = 0; i < 4; i++) {
+        if (p[i] === 0) {
+            if (q[i] < 0) {
+                return false
+            }
+        } else {
+            const ratio = q[i] / p[i]
+
+            if (p[i] < 0) {
+                enter = Math.max(enter, ratio)
+            } else {
+                leave = Math.min(leave, ratio)
+            }
+
+            if (enter > leave) {
+                return false
+            }
+        }
+    }
+
+    return true
+}
+
+function squaredDistanceToBox(s: number, t: number, sizeS: number, sizeT: number) {
+    const outS = s < 0 ? -s : s > sizeS ? s - sizeS : 0
+    const outT = t < 0 ? -t : t > sizeT ? t - sizeT : 0
+
+    return outS * outS + outT * outT
+}
+
+function squaredDistanceToSegment(s: number, t: number, as: number, at: number, bs: number, bt: number) {
+    const ds = bs - as
+    const dt = bt - at
+    const squaredLength = ds * ds + dt * dt
+    let ratio = 0
+
+    if (squaredLength > 0) {
+        ratio = Math.min(1, Math.max(0, ((s - as) * ds + (t - at) * dt) / squaredLength))
+    }
+
+    const closestS = as + ratio * ds - s
+    const closestT = at + ratio * dt - t
+
+    return closestS * closestS + closestT * closestT
 }

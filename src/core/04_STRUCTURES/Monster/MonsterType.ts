@@ -4,7 +4,7 @@ import { Text } from 'core/01_libraries/Text'
 import { getUdgEscapers, getUdgLevels } from '../../../../globals'
 import { errorHandler } from '../../../Utils/mapUtils'
 import { Ascii2String } from '../../01_libraries/Ascii'
-import { ReplaceBackslahsesInLinks, Round32 } from '../../01_libraries/Basic_functions'
+import { ReplaceBackslahsesInLinks } from '../../01_libraries/Basic_functions'
 import { ColorString2Id, udg_colorCode } from '../../01_libraries/Init_colorCodes'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { Level } from '../Level/Level'
@@ -17,6 +17,9 @@ export const MAX_IDLE_PERIOD = 600
 
 /** As far as a monster may be asked to see: a little over the widest sight the game gives a unit of its own */
 export const MAX_MONSTER_SIGHT = 2000
+
+/** The smallest side of a kill rect: a RectangleRegion needs 31 from one corner to the next */
+export const KILL_RECT_MINIMUM_SIZE = 32
 
 export class MonsterType {
     label: string
@@ -315,15 +318,12 @@ export class MonsterType {
     }
 
     setKillRectDimensions = (width: number, height: number): boolean => {
-        // round 32 for rect usage
-        const roundedWidth = Round32(width)
-        const roundedHeight = Round32(height)
-
-        if (roundedHeight <= 0 || roundedWidth <= 0) {
+        // below that, the RectangleRegion the immobile monsters kill through cannot be made
+        if (width < KILL_RECT_MINIMUM_SIZE || height < KILL_RECT_MINIMUM_SIZE) {
             return false
         }
 
-        this.killRectDimensions = { width: roundedWidth, height: roundedHeight }
+        this.killRectDimensions = { width, height }
         this.refresh()
 
         return true

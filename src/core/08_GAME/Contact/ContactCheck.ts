@@ -5,6 +5,7 @@ import { Constants } from '../../01_libraries/Constants'
 import { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
 import type { ChunkEntry } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { forEachMonsterAround, MAX_SWEPT_STEP } from '../../04_STRUCTURES/Monster/ContactChunks'
+import type { RectangleRegion } from '../../04_STRUCTURES/Region/RectangleRegion'
 import { previewKillingEffect } from '../Death/AsyncKillingEffects'
 import { applyContact, awaitKillingContact, CONTACT_KIND, findContactUnit, sendAsyncContact } from './AsyncHeroSync'
 
@@ -240,6 +241,11 @@ const testCandidate = (
         return
     }
 
+    addTouchedIfThere(context, candidate, kind, id)
+}
+
+/** Counts a contact found by distance, once the engine says the unit is still there to be touched */
+const addTouchedIfThere = (context: ContactContext, candidate: unit, kind: number, id: number) => {
     // a removed unit reads as a position of 0, 0, so this still has to be asked before it counts
     if (GetUnitTypeId(candidate) === 0 || !IsUnitAliveBJ(candidate) || IsUnitHidden(candidate)) {
         return
@@ -248,6 +254,27 @@ const testCandidate = (
     context.touchedKinds[context.touchedCount] = kind
     context.touchedIds[context.touchedCount] = id
     context.touchedCount++
+}
+
+/**
+ * Whether the collision circle of the hero touches the kill rect of a monster on its way, whatever the angle of the
+ * rect. Rejected on its bounding box first, before anything is multiplied.
+ */
+const touchesKillRegion = (context: ContactContext, killRegion: RectangleRegion) => {
+    const radius = context.heroRadius
+
+    if (
+        Math.max(context.fromX, context.toX) < killRegion.getMinX() - radius ||
+        Math.min(context.fromX, context.toX) > killRegion.getMaxX() + radius ||
+        Math.max(context.fromY, context.toY) < killRegion.getMinY() - radius ||
+        Math.min(context.fromY, context.toY) > killRegion.getMaxY() + radius
+    ) {
+        return false
+    }
+
+    return (
+        killRegion.squaredDistanceToSegment(context.fromX, context.fromY, context.toX, context.toY) <= radius * radius
+    )
 }
 
 /**
@@ -260,6 +287,12 @@ const queried = { context: undefined as ContactContext | undefined }
 const testChunkEntry = (entry: ChunkEntry) => {
     // a temporarily disabled monster had its immolation taken away: it burns nobody either
     if (queried.context === undefined || entry.monster?.isDisabled()) {
+        return
+    }
+
+    // touched by its kill rect, the monster is not asked about its reach as well: it would count twice
+    if (entry.killRegion !== undefined && touchesKillRegion(queried.context, entry.killRegion)) {
+        addTouchedIfThere(queried.context, entry.unit, entry.kind, entry.id)
         return
     }
 
