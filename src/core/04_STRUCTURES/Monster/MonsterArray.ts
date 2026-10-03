@@ -52,9 +52,11 @@ export class MonsterArray extends BaseArray<Monster> {
 
     getMonsterNear = (x: number, y: number, filterMonsterClassName?: string): Monster | null => {
         for (const [_, monster] of pairs(this.data)) {
-            if (monster && monster.u) {
-                const xMob = GetUnitX(monster.u)
-                const yMob = GetUnitY(monster.u)
+            // where its model is seen, so that clicking it picks it: a hitbox offset moves it off its unit
+            const center = monster?.getHitboxCenter()
+            if (center) {
+                const xMob = center.x
+                const yMob = center.y
 
                 if (!filterMonsterClassName || monster.constructor.name === filterMonsterClassName) {
                     if (RAbsBJ(x - xMob) < MONSTER_NEAR_DIFF_MAX && RAbsBJ(y - yMob) < MONSTER_NEAR_DIFF_MAX) {

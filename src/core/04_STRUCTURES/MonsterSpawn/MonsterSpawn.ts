@@ -11,6 +11,7 @@ import { hooks } from '../../API/GeneralHooks'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { Level } from '../Level/Level'
 import { registerSpawnedUnitInChunks, unregisterSpawnedUnitFromChunks } from '../Monster/ContactChunks'
+import { hitboxCenter } from '../Monster/HitboxOffset'
 import { IssueMoveOrderForLongDistance, LongDistanceMoveOrder } from '../Monster/LongDistanceMoveOrder'
 import { Monster } from '../Monster/Monster'
 import { MONSTER_NEAR_DIFF_MAX } from '../Monster/MonsterArray'
@@ -704,8 +705,10 @@ export class MonsterSpawn {
             const monsterUnit = Natives.UGetEnumUnit()
             if (IsUnitHidden(monsterUnit)) return
 
-            const xMob = GetUnitX(monsterUnit)
-            const yMob = GetUnitY(monsterUnit)
+            // where its model is seen, so that clicking it picks it: a hitbox offset moves it off its unit
+            const center = hitboxCenter(monsterUnit, this.mt.getHitboxOffsetX(), this.mt.getHitboxOffsetY())
+            const xMob = center.x
+            const yMob = center.y
 
             if (RAbsBJ(x - xMob) < MONSTER_NEAR_DIFF_MAX && RAbsBJ(y - yMob) < MONSTER_NEAR_DIFF_MAX) {
                 foundUnit = monsterUnit

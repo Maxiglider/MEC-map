@@ -127,12 +127,17 @@ export class PortalMob {
 
         const targetMob = this.triggerMob === monster ? this.targetMob : this.triggerMob
 
-        if (!targetMob?.u) {
+        const arrival = targetMob?.getHitboxCenter()
+        if (!targetMob?.u || !arrival) {
             return
         }
 
+        // where its model is seen, which a hitbox offset moves off its unit
+        const arrivalX = arrival.x
+        const arrivalY = arrival.y
+
         StopUnit(hero)
-        escaper.moveHero(GetUnitX(targetMob.u), GetUnitY(targetMob.u))
+        escaper.moveHero(arrivalX, arrivalY)
 
         // The hero arrives at the height of the mob he comes out of, and falls from there like anyone else. It goes
         // through the escaper rather than the unit: a hero sliding as an effect has a height of its own, which
@@ -141,7 +146,7 @@ export class PortalMob {
         escaper.setHeroFlyHeight(GetUnitFlyHeight(targetMob.u), 0)
 
         // the ground of the arrival, not of where he came from, so that the next slide step measures no fall
-        escaper.setLastZ(GetLocZ(GetUnitX(targetMob.u), GetUnitY(targetMob.u)))
+        escaper.setLastZ(GetLocZ(arrivalX, arrivalY))
         escaper.setOldDiffZ(0)
         escaper.setSpeedZ(0)
 

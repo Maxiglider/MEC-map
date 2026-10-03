@@ -5,6 +5,7 @@ import { EffectUtils } from 'Utils/EffectUtils'
 import { createEvent } from 'Utils/mapUtils'
 import { Ascii2String } from 'core/01_libraries/Ascii'
 import { Constants } from 'core/01_libraries/Constants'
+import { hitboxCenter } from 'core/04_STRUCTURES/Monster/HitboxOffset'
 import { Monster } from 'core/04_STRUCTURES/Monster/Monster'
 import { onUnitKilledHero } from 'core/04_STRUCTURES/RaceMode/RaceSkillKills'
 import { hooks } from 'core/API/GeneralHooks'
@@ -192,6 +193,12 @@ const describeContactDeath = (escaper: Escaper, killingUnit: unit, monster: Mons
     )
 }
 
+/** Where a monster's model is seen, of a level or spawned: its unit, moved by the hitbox offset of its type */
+const monsterUnitHitboxCenter = (u: unit) => {
+    const monsterType = udg_spawned_monsters[GetHandleId(u)] ?? udg_monsters[GetUnitUserData(u)]?.getMonsterType()
+    return hitboxCenter(u, monsterType?.getHitboxOffsetX() ?? 0, monsterType?.getHitboxOffsetY() ?? 0)
+}
+
 /** What touching a monster does, telling whether it went the way that kills */
 const touchMonster = (escaper: Escaper, killingUnit: unit, damage: number): boolean => {
     const hero = escaper.getHero()
@@ -227,9 +234,8 @@ const touchMonster = (escaper: Escaper, killingUnit: unit, damage: number): bool
             const effect = monster.getJumpPadEffect()
 
             if (effect) {
-                EffectUtils.destroyEffect(
-                    EffectUtils.addSpecialEffect(effect, GetUnitX(killingUnit), GetUnitY(killingUnit))
-                )
+                const center = monsterUnitHitboxCenter(killingUnit)
+                EffectUtils.destroyEffect(EffectUtils.addSpecialEffect(effect, center.x, center.y))
             }
 
             return false
@@ -246,9 +252,8 @@ const touchMonster = (escaper: Escaper, killingUnit: unit, damage: number): bool
 
     if (escaper.isGodModeOn()) {
         //god mode effect
-        EffectUtils.destroyEffect(
-            EffectUtils.addSpecialEffect(Constants.GM_KILLING_EFFECT, GetUnitX(killingUnit), GetUnitY(killingUnit))
-        )
+        const center = monsterUnitHitboxCenter(killingUnit)
+        EffectUtils.destroyEffect(EffectUtils.addSpecialEffect(Constants.GM_KILLING_EFFECT, center.x, center.y))
 
         //kill monster
         if (escaper.doesGodModeKills()) {

@@ -5,6 +5,7 @@ import { sendAsyncCasterAim, setAsyncCasterAimHandler } from '../../08_GAME/Cont
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { Escaper } from '../Escaper/Escaper'
 import { Hero2Escaper } from '../Escaper/Escaper_functions'
+import { hitboxCenterAt } from '../Monster/HitboxOffset'
 import { Monster } from '../Monster/Monster'
 import { MonsterType } from '../Monster/MonsterType'
 import { NewImmobileMonster } from '../Monster/Monster_functions'
@@ -143,8 +144,10 @@ const computeAim = () => {
 
     x1 = escaper.getHeroX()
     y1 = escaper.getHeroY()
-    x3 = caster.getX()
-    y3 = caster.getY()
+    // from where its model is seen, which a hitbox offset moves off its unit: where its shots leave from
+    const origin = caster.getShotOrigin()
+    x3 = origin.x
+    y3 = origin.y
 
     //vérification que le héros est à portée de tir
     if (SquareRoot((x1 - x3) * (x1 - x3) + (y1 - y3) * (y1 - y3)) > caster.getRange()) {
@@ -250,11 +253,15 @@ const fireVolley = (shooter: Caster, angle: number) => {
     const casterType = shooter.getCasterType()
     const nbShots = casterType.getNbShots()
 
+    const origin = shooter.getShotOrigin()
+    const originX = origin.x
+    const originY = origin.y
+
     for (let i = 0; i < nbShots; i++) {
         new CasterShot(
             shooter.getProjectileMonsterType(),
-            shooter.getX(),
-            shooter.getY(),
+            originX,
+            originY,
             angle + casterType.getShotAngleOffset(i),
             shooter.getProjectileSpeed(),
             shooter.getRange()
@@ -437,6 +444,15 @@ export class Caster extends Monster {
 
     getY = (): number => {
         return this.y
+    }
+
+    /**
+     * Where its shots leave from and its range is measured from: where its model is seen, its point moved by the
+     * hitbox offset of the monster type it is made of. In hitboxCenterPoint, to be read at once.
+     */
+    getShotOrigin = () => {
+        const monsterType = this.casterType.getCasterMonsterType()
+        return hitboxCenterAt(this.x, this.y, monsterType.getHitboxOffsetX(), monsterType.getHitboxOffsetY())
     }
 
     getRange = (): number => {

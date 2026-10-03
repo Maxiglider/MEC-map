@@ -436,6 +436,18 @@ export abstract class Monster {
         this.u && area.addPoint(GetUnitX(this.u), GetUnitY(this.u))
     }
 
+    /**
+     * Where the monster really is, its model being drawn off its unit by the hitbox offset of its type: in
+     * hitboxCenterPoint, to be read at once. Undefined without a unit.
+     */
+    getHitboxCenter() {
+        if (!this.u) {
+            return undefined
+        }
+        const monsterType = this.getMonsterType()
+        return hitboxCenter(this.u, monsterType?.getHitboxOffsetX() ?? 0, monsterType?.getHitboxOffsetY() ?? 0)
+    }
+
     /** Where the monster kills besides its reach, whatever its angle. Reimplemented by the monsters that have one. */
     getKillRegion(): RectangleRegion | undefined {
         return undefined

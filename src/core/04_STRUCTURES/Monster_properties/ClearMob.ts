@@ -1,10 +1,10 @@
 import { EffectUtils } from 'Utils/EffectUtils'
 import { MemoryHandler } from 'Utils/MemoryHandler'
 import { arrayPush } from 'core/01_libraries/Basic_functions'
+import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { Level } from '../Level/Level'
 import { Monster } from '../Monster/Monster'
 import { MonsterArray } from '../Monster/MonsterArray'
-import { Natives } from '../../wc3_natives_unsecured/Natives'
 
 export const CLEAR_MOB_MAX_DURATION = 300
 export const FRONT_MONTANT_DURATION = 0.03
@@ -248,10 +248,10 @@ export class ClearMob {
             // Play special effect on block mobs if configured
             if (!alreadyActivated && this.blockMobSpecialEffect) {
                 this.blockMobs.forAll((monster: Monster) => {
-                    if (monster.u) {
-                        const x = GetUnitX(monster.u)
-                        const y = GetUnitY(monster.u)
-                        const eff = EffectUtils.addSpecialEffect(this.blockMobSpecialEffect!, x, y)
+                    // where its model is seen, which a hitbox offset moves off its unit
+                    const center = monster.getHitboxCenter()
+                    if (center) {
+                        const eff = EffectUtils.addSpecialEffect(this.blockMobSpecialEffect!, center.x, center.y)
                         EffectUtils.destroyEffect(eff)
                     }
                     TemporarilyDisableMonster(monster)

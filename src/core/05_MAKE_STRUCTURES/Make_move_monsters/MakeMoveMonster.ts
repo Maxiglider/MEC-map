@@ -30,8 +30,12 @@ const PATROL_LINE_WIDTH = 2
  */
 export class MakeMoveMonster extends Make {
     private monster: Monster | null = null
+    /** Where its model was seen when it froze: what the clicks move, a hitbox offset putting it off its unit */
     private frozenX = 0
     private frozenY = 0
+    /** That hitbox offset, by which the ghost unit stands off the cursor so that its model is under it */
+    private offsetX = 0
+    private offsetY = 0
     private ghost: unit | null = null
     private tMouseMove: trigger | null = null
     /** The legs of its patrol as they are, and the yellow copy drawn of each, shifted with the mouse */
@@ -83,8 +87,11 @@ export class MakeMoveMonster extends Make {
 
         this.escaper.destroyCancelledActions()
         this.monster = monster
-        this.frozenX = GetUnitX(monster.u)
-        this.frozenY = GetUnitY(monster.u)
+        const monsterType = monster.getMonsterType()
+        this.offsetX = monsterType?.getHitboxOffsetX() ?? 0
+        this.offsetY = monsterType?.getHitboxOffsetY() ?? 0
+        this.frozenX = GetUnitX(monster.u) + this.offsetX
+        this.frozenY = GetUnitY(monster.u) + this.offsetY
         monster.freeze()
         this.createGhost(monster.u)
         Text.mkP(this.makerOwner, 'click where the monster goes, -cancel to let it go')
@@ -94,8 +101,8 @@ export class MakeMoveMonster extends Make {
         const ghost = Natives.UCreateUnit(
             Natives.UPlayer(PLAYER_NEUTRAL_PASSIVE),
             GetUnitTypeId(u),
-            this.orderX,
-            this.orderY,
+            this.orderX - this.offsetX,
+            this.orderY - this.offsetY,
             GetUnitFacing(u)
         )
         BlzSetUnitSkin(ghost, BlzGetUnitSkin(u))
@@ -138,8 +145,8 @@ export class MakeMoveMonster extends Make {
             return
         }
 
-        SetUnitX(this.ghost, x)
-        SetUnitY(this.ghost, y)
+        SetUnitX(this.ghost, x - this.offsetX)
+        SetUnitY(this.ghost, y - this.offsetY)
         this.placePatrolLines(x, y)
     }
 
