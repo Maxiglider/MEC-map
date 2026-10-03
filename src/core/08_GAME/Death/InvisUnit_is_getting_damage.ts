@@ -106,6 +106,9 @@ const InitTrig_InvisUnit_is_getting_damage = () => {
         TAILLE_UNITE = newSize
     }
 
+    /** How far apart in height a hero and a unit no longer touch */
+    const getTailleUnite = () => TAILLE_UNITE
+
     /**
      * Whether touching that unit kills the hero for sure. Asked by the machine of an async hero the
      * moment it sees the contact, with the very questions onEscaperTouchingUnit and
@@ -159,6 +162,7 @@ const InitTrig_InvisUnit_is_getting_damage = () => {
         gg_trg_InvisUnit_is_getting_damage,
         onEscaperTouchingUnit,
         setTailleUnite,
+        getTailleUnite,
         doesTouchKill,
         getKillingEffectOfTouch,
     }

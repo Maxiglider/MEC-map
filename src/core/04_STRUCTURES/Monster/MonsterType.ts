@@ -38,6 +38,13 @@ export class MonsterType {
     private killRectDimensions?: { width: number; height: number }
 
     /**
+     * An obstacle kills nobody: a sliding hero glides along it instead of going through, the way it does along a wall,
+     * and is pushed to its edge when it comes onto the hero. Its shape is the one a contact has: its immolation circle,
+     * and its kill rect if it has one.
+     */
+    private obstacle = false
+
+    /**
      * How far every unit of this type sees, sharing what it sees with everyone (the players are allied with shared
      * vision). 0 is MEC's own: a monster is given no sight at all, so that it lights nothing of a level it stands in.
      * A lamp of a dark level is what this is for.
@@ -249,6 +256,18 @@ export class MonsterType {
         this.refresh()
         return true
     }
+
+    setObstacle = (obstacle: boolean): boolean => {
+        if (this.obstacle === obstacle) {
+            return false
+        }
+        this.obstacle = obstacle
+        // the units are not rebuilt for this: only the contact chunks, which tell obstacles apart, have to know
+        requestContactChunksRebuild()
+        return true
+    }
+
+    isObstacle = () => this.obstacle
 
     getKillingEffectStr = () => {
         return this.killingEffectStr
@@ -476,6 +495,9 @@ export class MonsterType {
         if (this.isWanderableB) {
             display = display + space + 'wanderable'
         }
+        if (this.obstacle) {
+            display = display + space + 'obstacle'
+        }
         if (this.baseColorStr) {
             display = display + space + 'color_' + udg_colorCode[this.baseColorId] + this.baseColorStr + '|r'
         }
@@ -533,6 +555,10 @@ export class MonsterType {
 
         if (this.sightRadius > 0) {
             output['sightRadius'] = this.sightRadius
+        }
+
+        if (this.obstacle) {
+            output['obstacle'] = true
         }
 
         if (this.idlePeriod > 0) {

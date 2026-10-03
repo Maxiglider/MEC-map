@@ -1,0 +1,91 @@
+import { ServiceManager } from '../../../Services'
+import type { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
+import type { ChunkEntry } from '../../04_STRUCTURES/Monster/ContactChunks'
+import { forEachMonsterAround } from '../../04_STRUCTURES/Monster/ContactChunks'
+import type { MutablePoint } from '../../04_STRUCTURES/Region/RectangleRegion'
+
+/**
+ * The monsters of an obstacle type (-setMonsterObstacle) kill nobody: a sliding hero glides along them instead of
+ * going through, the way it does along a wall, and keeps its facing - once past, it goes on straight.
+ *
+ * The step the slide was about to make is ended at the edge of every obstacle it goes into, the edge being where the
+ * collision circle of the hero would touch the shape a contact has: the immolation circle of the monster, and its
+ * kill rect if it has one. Its end is taken straight out of the circle, from the centre: the part of the step going
+ * into the obstacle is lost and the part going along it is kept, so a hero coming at it sideways goes round it, and
+ * one coming at it head on stops against it. An obstacle that moves onto the hero pushes it the same way, to its edge
+ * and no further.
+ *
+ * Asked by the slide wherever the hero is moved: by every machine for a hero that is a unit, from the positions of
+ * the monsters every machine has, and by the machine of its player alone for a hero sliding as an effect, which only
+ * that machine moves. A hero above or below an obstacle - as high as a contact allows - goes over or under it.
+ */
+
+const queried = {
+    heroRadius: 0,
+    heroZ: 0,
+    unitSize: 0,
+    point: { x: 0, y: 0 } as MutablePoint,
+}
+
+const pushedOutOfRect: MutablePoint = { x: 0, y: 0 }
+
+const avoidObstacle = (entry: ChunkEntry) => {
+    // a temporarily disabled monster is out of the way, as it kills nobody either then
+    if (!entry.obstacle || entry.monster?.isDisabled()) {
+        return
+    }
+
+    const unit = entry.unit
+
+    // a removed unit reads as a position of 0, 0
+    if (GetUnitTypeId(unit) === 0 || !IsUnitAliveBJ(unit) || IsUnitHidden(unit)) {
+        return
+    }
+
+    if (RAbsBJ(queried.heroZ - (BlzGetUnitZ(unit) + GetUnitFlyHeight(unit))) >= queried.unitSize) {
+        return
+    }
+
+    const point = queried.point
+
+    if (entry.reach > 0) {
+        const centerX = GetUnitX(unit)
+        const centerY = GetUnitY(unit)
+        const edge = entry.reach + queried.heroRadius
+        const dx = point.x - centerX
+        const dy = point.y - centerY
+        const squaredDistance = dx * dx + dy * dy
+
+        // right on the centre, no way out is better than another: the hero is left where it is
+        if (squaredDistance < edge * edge && squaredDistance > 0) {
+            const distance = SquareRoot(squaredDistance)
+            point.x = centerX + (dx / distance) * edge
+            point.y = centerY + (dy / distance) * edge
+        }
+    }
+
+    if (
+        entry.killRegion !== undefined &&
+        entry.killRegion.pushOut(point.x, point.y, queried.heroRadius, pushedOutOfRect)
+    ) {
+        point.x = pushedOutOfRect.x
+        point.y = pushedOutOfRect.y
+    }
+}
+
+/**
+ * Where the step of a sliding hero from fromX, fromY to toX, toY ends among the obstacles. The answer is held by
+ * the returned point until the next call.
+ */
+export const avoidSlideObstacles = (escaper: Escaper, fromX: number, fromY: number, toX: number, toY: number) => {
+    queried.heroRadius = escaper.getHeroCollisionSize()
+    queried.heroZ = escaper.getHeroZ()
+    queried.unitSize =
+        ServiceManager.getService('InvisUnit_is_getting_damage').Trig_InvisUnit_is_getting_damage.getTailleUnite()
+    queried.point.x = toX
+    queried.point.y = toY
+
+    forEachMonsterAround(fromX, fromY, toX, toY, queried.heroRadius, avoidObstacle)
+
+    return queried.point
+}

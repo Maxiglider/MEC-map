@@ -694,6 +694,35 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
+    //-setMonsterObstacle(setmo) <monsterLabel> <boolean>
+    registerCommand({
+        name: 'setMonsterObstacle',
+        alias: ['setmo'],
+        group,
+        argDescription: '<monsterLabel> <boolean>',
+        description:
+            'The monsters of an obstacle type kill nobody: a sliding hero glides along them instead of going through, keeping its facing, and is pushed to their edge when they come onto it. Their shape is their immolation circle, and their kill rect if they have one',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam !== 2 || !IsBoolString(param2)) {
+                return USAGE
+            }
+            //checkParam 1
+            const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (!monsterType) {
+                Text.erP(escaper.getPlayer(), 'unknown monster type "' + param1 + '"')
+                return true
+            }
+            //apply command
+            const obstacle = S2B(param2)
+            if (!monsterType.setObstacle(obstacle)) {
+                Text.erP(escaper.getPlayer(), 'this monster type is already ' + (obstacle ? 'an obstacle' : 'killing'))
+                return true
+            }
+            Text.mkP(escaper.getPlayer(), 'monster type now ' + (obstacle ? 'an obstacle' : 'killing'))
+            return true
+        },
+    })
+
     //-removeMonsterKillRectDimensions(remmkrd) <monsterLabel> <width> <height>
     registerCommand({
         name: 'removeMonsterKillRectDimensions',

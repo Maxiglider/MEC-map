@@ -98,7 +98,64 @@ export class RectangleRegion extends ParallelogramRegion {
             squaredDistanceToSegment(length, width, as, at, bs, bt)
         )
     }
+
+    /**
+     * The point nearest to x, y that stands at least margin away from the rectangle, written into out: x, y itself
+     * when it already does. A point inside leaves through the nearest side.
+     * @return whether the point had to be moved
+     */
+    pushOut(x: number, y: number, margin: number, out: MutablePoint): boolean {
+        const length = Math.sqrt(this.dotP1P2)
+        const width = Math.sqrt(this.dotP1P4)
+
+        // the point in the frame of the rectangle
+        const s = dot(x - this.x1, y - this.y1, this.deltaX2X1, this.deltaY2Y1) / length
+        const t = dot(x - this.x1, y - this.y1, this.middleVectorX, this.middleVectorY) / width
+
+        let newS: number
+        let newT: number
+
+        const clampedS = Math.min(length, Math.max(0, s))
+        const clampedT = Math.min(width, Math.max(0, t))
+
+        if (clampedS !== s || clampedT !== t) {
+            const outS = s - clampedS
+            const outT = t - clampedT
+            const distance = Math.sqrt(outS * outS + outT * outT)
+
+            if (distance >= margin) {
+                out.x = x
+                out.y = y
+                return false
+            }
+
+            newS = clampedS + (outS / distance) * margin
+            newT = clampedT + (outT / distance) * margin
+        } else {
+            // inside: out through the nearest side
+            newS = s
+            newT = t
+            const toSides = Math.min(s, length - s, t, width - t)
+
+            if (toSides === s) {
+                newS = -margin
+            } else if (toSides === length - s) {
+                newS = length + margin
+            } else if (toSides === t) {
+                newT = -margin
+            } else {
+                newT = width + margin
+            }
+        }
+
+        out.x = this.x1 + (newS * this.deltaX2X1) / length + (newT * this.middleVectorX) / width
+        out.y = this.y1 + (newS * this.deltaY2Y1) / length + (newT * this.middleVectorY) / width
+        return true
+    }
 }
+
+/** Where pushOut writes the point it gives back, so that nothing is made at each call */
+export type MutablePoint = { x: number; y: number }
 
 /** Whether the segment from A to B goes through the box from 0, 0 to sizeS, sizeT (Liang-Barsky clipping) */
 function segmentCrossesBox(as: number, at: number, bs: number, bt: number, sizeS: number, sizeT: number) {

@@ -68,6 +68,9 @@ export class MonsterTypeArray extends BaseArray<MonsterType> {
             if (mt.idlePeriod) {
                 monsterType.setIdle(mt.idlePeriod, mt.idleAnimation, mt.idleEffect)
             }
+            if (mt.obstacle) {
+                monsterType.setObstacle(true)
+            }
             if (mt.killRectDimensions) {
                 monsterType.setKillRectDimensions(mt.killRectDimensions.width, mt.killRectDimensions.height)
             }

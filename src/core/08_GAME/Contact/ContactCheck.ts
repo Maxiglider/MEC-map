@@ -285,8 +285,9 @@ const touchesKillRegion = (context: ContactContext, killRegion: RectangleRegion)
 const queried = { context: undefined as ContactContext | undefined }
 
 const testChunkEntry = (entry: ChunkEntry) => {
-    // a temporarily disabled monster had its immolation taken away: it burns nobody either
-    if (queried.context === undefined || entry.monster?.isDisabled()) {
+    // a temporarily disabled monster had its immolation taken away: it burns nobody either. An obstacle touches
+    // nobody: the slide makes the hero glide along it (SlideObstacles)
+    if (queried.context === undefined || entry.obstacle || entry.monster?.isDisabled()) {
         return
     }
 

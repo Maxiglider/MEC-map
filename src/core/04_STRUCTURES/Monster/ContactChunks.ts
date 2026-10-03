@@ -86,6 +86,8 @@ export type ChunkEntry = {
     monster?: Monster
     /** Where the monster kills besides its reach, whatever its angle: the kill rect of an immobile monster */
     killRegion?: RectangleRegion
+    /** A monster of an obstacle type: it kills nobody, a sliding hero glides along its shape (see SlideObstacles) */
+    obstacle: boolean
     membership: Membership
 }
 
@@ -378,7 +380,8 @@ const getEntry = (
     kind: number,
     id: number,
     monster?: Monster,
-    killRegion?: RectangleRegion
+    killRegion?: RectangleRegion,
+    obstacle = false
 ) => {
     const existing = membership.entry
 
@@ -389,11 +392,12 @@ const getEntry = (
         existing.id = id
         existing.monster = monster
         existing.killRegion = killRegion
+        existing.obstacle = obstacle
 
         return existing
     }
 
-    const entry: ChunkEntry = { unit, reach, kind, id, monster, killRegion, membership }
+    const entry: ChunkEntry = { unit, reach, kind, id, monster, killRegion, obstacle, membership }
     membership.entry = entry
 
     return entry
@@ -472,7 +476,8 @@ const joinChunks = (
     kind: number,
     id: number,
     monster?: Monster,
-    killRegion?: RectangleRegion
+    killRegion?: RectangleRegion,
+    obstacle = false
 ) => {
     if (shape.count === 0) {
         return false
@@ -485,7 +490,7 @@ const joinChunks = (
             continue
         }
 
-        const entry = getEntry(membership, unit, reach, kind, id, monster, killRegion)
+        const entry = getEntry(membership, unit, reach, kind, id, monster, killRegion, obstacle)
 
         for (let i = 0; i < collected.count; i++) {
             addToChunk(tier, collected.indices[i], entry, membership)
@@ -536,7 +541,20 @@ export const registerMonsterInChunks = (monster: Monster) => {
 
     const membership = getMonsterMembership(monster.getId())
 
-    if (joinChunks(membership, monster.u, reach, CONTACT_KIND_LEVEL_MONSTER, monster.getId(), monster, killRegion)) {
+    const obstacle = monster.getMonsterType()?.isObstacle() ?? false
+
+    if (
+        joinChunks(
+            membership,
+            monster.u,
+            reach,
+            CONTACT_KIND_LEVEL_MONSTER,
+            monster.getId(),
+            monster,
+            killRegion,
+            obstacle
+        )
+    ) {
         state.monsterCount++
     }
 }
@@ -582,7 +600,20 @@ export const registerSpawnedUnitInChunks = (
     // named by its registration number rather than its handle: a contact with it travels to every machine
     const spawnedMonsterId = getSpawnedMonsterId(spawnedUnit) ?? 0
 
-    if (joinChunks(membership, spawnedUnit, reach, CONTACT_KIND_SPAWNED_MONSTER, spawnedMonsterId, undefined)) {
+    const obstacle = udg_spawned_monsters[handleId]?.isObstacle() ?? false
+
+    if (
+        joinChunks(
+            membership,
+            spawnedUnit,
+            reach,
+            CONTACT_KIND_SPAWNED_MONSTER,
+            spawnedMonsterId,
+            undefined,
+            undefined,
+            obstacle
+        )
+    ) {
         state.spawnedCount++
     }
 }
