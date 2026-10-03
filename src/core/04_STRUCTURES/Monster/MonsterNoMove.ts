@@ -10,6 +10,30 @@ import { Monster } from './Monster'
 import { MonsterType } from './MonsterType'
 import { NewImmobileMonster } from './Monster_functions'
 
+/**
+ * The corners of a kill rect centred on cx, cy and turned by angle (degrees): its length along the angle, its width
+ * across. Corner i is at killRectCorners.x[i], y[i], in order around it: P1, then P2 along the angle, then the two
+ * across. Held here until the next call, the rect drawn under the cursor asking for them at every frame.
+ */
+export const killRectCorners = { x: [0, 0, 0, 0], y: [0, 0, 0, 0] }
+
+export const computeKillRectCorners = (cx: number, cy: number, angle: number, width: number, length: number) => {
+    const cos = Cos(angle * bj_DEGTORAD)
+    const sin = Sin(angle * bj_DEGTORAD)
+    const corners = killRectCorners
+
+    corners.x[0] = cx - (cos * length) / 2 + (sin * width) / 2
+    corners.y[0] = cy - (sin * length) / 2 - (cos * width) / 2
+    corners.x[1] = corners.x[0] + cos * length
+    corners.y[1] = corners.y[0] + sin * length
+    corners.x[2] = corners.x[1] - sin * width
+    corners.y[2] = corners.y[1] + cos * width
+    corners.x[3] = corners.x[0] - sin * width
+    corners.y[3] = corners.y[0] + cos * width
+
+    return corners
+}
+
 export class MonsterNoMove extends Monster {
     x: number
     y: number
@@ -223,30 +247,28 @@ export class MonsterNoMove extends Monster {
             return
         }
 
-        // a monster made with a random angle has the one its unit was given
-        const angle = this.angle === -1 ? (this.u ? GetUnitFacing(this.u) : 0) : this.angle
-        const cos = Cos(angle * bj_DEGTORAD)
-        const sin = Sin(angle * bj_DEGTORAD)
-        const length = dimensions.height
-        const width = dimensions.width
         const center = hitboxCenterAt(
             this.x,
             this.y,
             this.mt?.getHitboxOffsetX() ?? 0,
             this.mt?.getHitboxOffsetY() ?? 0
         )
+        const corners = computeKillRectCorners(
+            center.x,
+            center.y,
+            this.getKillRectAngle(),
+            dimensions.width,
+            dimensions.height
+        )
 
         // P1 is a corner, P2 the next one along the angle, P3 the next one across it
-        const x1 = center.x - (cos * length) / 2 + (sin * width) / 2
-        const y1 = center.y - (sin * length) / 2 - (cos * width) / 2
-
         this.killRegion = new RectangleRegion(
-            x1,
-            y1,
-            x1 + cos * length,
-            y1 + sin * length,
-            x1 - sin * width,
-            y1 + cos * width
+            corners.x[0],
+            corners.y[0],
+            corners.x[1],
+            corners.y[1],
+            corners.x[3],
+            corners.y[3]
         )
         this.killRegion.setDefaultDebugLineColor('red')
         this.killRegion.debugRects(this.level?.debugRegionsVisible === 'on_monsters')
@@ -263,6 +285,9 @@ export class MonsterNoMove extends Monster {
     getKillRegion() {
         return this.killRegion
     }
+
+    /** The angle its kill rect is turned by: a monster made with a random angle has the one its unit was given */
+    getKillRectAngle = () => (this.angle === -1 ? (this.u ? GetUnitFacing(this.u) : 0) : this.angle)
 
     protected hasMovePoints() {
         return true

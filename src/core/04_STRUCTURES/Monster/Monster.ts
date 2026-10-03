@@ -460,9 +460,31 @@ export abstract class Monster {
             const radius = this.getMonsterType()?.getImmolationRadius() ?? 0
             this.collisionLandmarkEffect = createCollisionLandmark(GetUnitX(this.u), GetUnitY(this.u), radius)
             this.landmarkZOffset = collisionLandmarkZOffset(radius)
+            this.isLandmarkHiddenLocally && this.applyLandmarkVisibility()
             // not placed yet: the next move places it whatever these are
             this.landmarkX = NaN
         }
+    }
+
+    /**
+     * Whether its landmark is hidden on this machine, while -setMonsterHitboxOffset clicks shows another one under the
+     * cursor: a local value, which only says how the landmark is drawn
+     */
+    private isLandmarkHiddenLocally = false
+
+    /** Hides its collision landmark on the machine of that player only, or shows it again there */
+    setCollisionLandmarkHiddenForPlayer = (p: player, hidden: boolean) => {
+        if (GetLocalPlayer() !== p) {
+            return
+        }
+        this.isLandmarkHiddenLocally = hidden
+        this.applyLandmarkVisibility()
+    }
+
+    /** Local: an effect seen through or not changes nothing of the game */
+    private applyLandmarkVisibility = () => {
+        this.collisionLandmarkEffect &&
+            BlzSetSpecialEffectAlpha(this.collisionLandmarkEffect, this.isLandmarkHiddenLocally ? 0 : 255)
     }
 
     /** How far below its unit the landmark stands, so that its circle lies at the unit's feet */
