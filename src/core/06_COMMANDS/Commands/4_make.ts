@@ -330,6 +330,25 @@ export const initExecuteCommandMake = () => {
         },
     })
 
+    //-copyPasteTextTag(cptt)   --> click a text tag, then where its copy goes
+    registerCommand({
+        name: 'copyPasteTextTag',
+        alias: ['cptt'],
+        group,
+        argDescription: '',
+        description:
+            'Copy the text tags of your making level: a first click picks a text tag, a second one writes a copy of it there; then the next one, until -stop',
+        cb: ({ noParam }, escaper) => {
+            if (!noParam) {
+                return USAGE
+            }
+
+            escaper.makeCopyPasteTextTag()
+            Text.mkP(escaper.getPlayer(), 'text tag copying on: click a text tag')
+            return true
+        },
+    })
+
     //-createStart(crs) [next(n)]   --> create the start (a rectangle formed with two clicks) of the current level or the next one if specified
     registerCommand({
         name: 'createStart',

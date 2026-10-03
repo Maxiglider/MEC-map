@@ -62,6 +62,7 @@ import { MakeSelectMonsterForEvent } from '../../05_MAKE_STRUCTURES/Make_terrain
 import { MakeTerrainSaveZone } from '../../05_MAKE_STRUCTURES/Make_terrain_save/MakeTerrainSaveZone'
 import { MakeUpdateTerrainSaveZone } from '../../05_MAKE_STRUCTURES/Make_terrain_save/MakeUpdateTerrainSaveZone'
 import { MakeChangeTextTag } from '../../05_MAKE_STRUCTURES/Make_text_tags/MakeChangeTextTag'
+import { MakeCopyPasteTextTag } from '../../05_MAKE_STRUCTURES/Make_text_tags/MakeCopyPasteTextTag'
 import { MakeDeleteTextTag } from '../../05_MAKE_STRUCTURES/Make_text_tags/MakeDeleteTextTag'
 import { MakeMoveTextTag } from '../../05_MAKE_STRUCTURES/Make_text_tags/MakeMoveTextTag'
 import { MakeTextTag } from '../../05_MAKE_STRUCTURES/Make_text_tags/MakeTextTag'
@@ -450,6 +451,11 @@ export abstract class EscaperMake {
     makeMoveTextTag() {
         this.destroyMake()
         if (this.hero) this.make = new MakeMoveTextTag(this.hero)
+    }
+
+    makeCopyPasteTextTag() {
+        this.destroyMake()
+        if (this.hero) this.make = new MakeCopyPasteTextTag(this.hero)
     }
 
     makeDeleteMeteors(mode: string) {
