@@ -1105,14 +1105,18 @@ export const initExecuteCommandMax = () => {
         },
     })
 
-    //-setTerrainsOrder(setto) <terrainLabels>
+    //-setTerrainsOrder(setto) [<terrainLabels>]
     registerCommand({
         name: 'setTerrainsOrder',
         alias: ['setto'],
         group,
-        argDescription: '<terrainLabels>',
-        description: 'Sets the order of the terrains',
-        cb: ({ cmd }, escaper) => {
+        argDescription: '[<terrainLabels>]',
+        description: 'Sets the order of the terrains. Without parameter, displays the current order',
+        cb: ({ cmd, noParam }, escaper) => {
+            if (noParam) {
+                Text.mkP(escaper.getPlayer(), 'terrains order: ' + getUdgTerrainTypes().getOrderStr())
+                return true
+            }
             if (getUdgTerrainTypes().setOrder(cmd)) {
                 Text.mkP(escaper.getPlayer(), 'terrains order set')
             } else {

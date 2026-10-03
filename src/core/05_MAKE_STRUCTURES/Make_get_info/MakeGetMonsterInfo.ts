@@ -3,8 +3,8 @@ import { Make } from 'core/05_MAKE_STRUCTURES/Make/Make'
 import { Ascii2String } from '../../01_libraries/Ascii'
 import { udg_colorCode } from '../../01_libraries/Init_colorCodes'
 import { Text } from '../../01_libraries/Text'
-import { MonsterSpawn } from '../../04_STRUCTURES/MonsterSpawn/MonsterSpawn'
 import { MONSTER_NEAR_DIFF_MAX } from '../../04_STRUCTURES/Monster/MonsterArray'
+import { MonsterSpawn } from '../../04_STRUCTURES/MonsterSpawn/MonsterSpawn'
 
 export class MakeGetMonsterInfo extends Make {
     constructor(maker: unit) {
@@ -50,6 +50,10 @@ export class MakeGetMonsterInfo extends Make {
                 display = udg_colorCode[Constants.GREY] + 'Unit: ' + Ascii2String(monsterType.getUnitTypeId())
                 display += space + 'Speed: ' + I2S(R2I(monsterType.getUnitMoveSpeed()))
                 display += space + 'Immolation: ' + monsterType.getImmolationRadiusStr()
+                const killRect = monsterType.getKillRectDimensions()
+                if (killRect) {
+                    display += space + 'KillRect: ' + I2S(R2I(killRect.width)) + ' ' + I2S(R2I(killRect.height))
+                }
                 Text.P_timed(this.makerOwner, Constants.TERRAIN_DATA_DISPLAY_TIME, display)
 
                 const monsterSkin = monster.getMonsterSkin()

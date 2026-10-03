@@ -281,6 +281,28 @@ export class TerrainTypeArray extends BaseArray<TerrainType> {
         return true
     }
 
+    /** The labels of the terrain types in their order (-setTerrainsOrder), then those without one */
+    getOrderStr = (): string => {
+        const terrainTypes: TerrainType[] = []
+        for (const [_, terrainType] of pairs(this.data)) {
+            terrainTypes.push(terrainType)
+        }
+        const ordered = terrainTypes
+            .filter(tt => tt.getOrderId() > 0)
+            .sort((a, b) => a.getOrderId() - b.getOrderId())
+            .map(tt => tt.label)
+        const unordered = terrainTypes
+            .filter(tt => tt.getOrderId() <= 0)
+            .map(tt => tt.label)
+            .sort()
+
+        let str = ordered.length > 0 ? ordered.join(' ') : 'none'
+        if (unordered.length > 0) {
+            str += ' (without order: ' + unordered.join(' ') + ')'
+        }
+        return str
+    }
+
     setMainTileset = (tileset: string): boolean => {
         let tilesetChar = tileset2tilesetChar(tileset)
         if (tilesetChar !== '') {
