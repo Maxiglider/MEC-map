@@ -58,6 +58,8 @@ export abstract class MECRegion {
      * are made and destroyed on every machine alike
      */
     private isDebugHiddenLocally = false
+    /** Whether this machine's player asked to see them at all, for lines made for some players only: local too */
+    private isDebugShownLocally = true
     protected debugLightnings: lightning[] = MemoryHandler.getEmptyArray<lightning>()
     protected debugEffects: effect[] = MemoryHandler.getEmptyArray<effect>()
 
@@ -186,7 +188,7 @@ export abstract class MECRegion {
             this.defineDebugLineType()
             this.generateDebugLightnings()
             this.generateDebugEffects()
-            this.isDebugHiddenLocally && this.applyDebugVisibility()
+            ;(this.isDebugHiddenLocally || !this.isDebugShownLocally) && this.applyDebugVisibility()
 
             if (withCenterCross) {
                 this.generateDebugCross()
@@ -340,9 +342,18 @@ export abstract class MECRegion {
         this.applyDebugVisibility()
     }
 
+    /**
+     * Whether its debug lines are seen on this machine, told by every machine with its own answer: lines that only
+     * some players asked for are made on every machine, and seen through on the others
+     */
+    setDebugShownLocally(shown: boolean): void {
+        this.isDebugShownLocally = shown
+        this.applyDebugVisibility()
+    }
+
     /** Local: draws nothing of the game, a lightning being as solid seen through as not */
     private applyDebugVisibility() {
-        const alpha = this.isDebugHiddenLocally ? 0 : 1
+        const alpha = this.isDebugHiddenLocally || !this.isDebugShownLocally ? 0 : 1
         for (const lightning of this.debugLightnings) {
             SetLightningColor(lightning, 1, 1, 1, alpha)
         }

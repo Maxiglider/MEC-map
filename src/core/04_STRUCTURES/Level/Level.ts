@@ -19,7 +19,6 @@ import { KeyAndDoorArray } from '../KeyAndDoor/KeyAndDoorArray'
 import { MeteorArray } from '../Meteor/MeteorArray'
 import { MonsterArray } from '../Monster/MonsterArray'
 import { MonsterMultiplePatrols } from '../Monster/MonsterMultiplePatrols'
-import { MonsterNoMove } from '../Monster/MonsterNoMove'
 import { MonsterSimplePatrol } from '../Monster/MonsterSimplePatrol'
 import type { MonsterType } from '../Monster/MonsterType'
 import { MonsterSpawnArray } from '../MonsterSpawn/MonsterSpawnArray'
@@ -418,16 +417,7 @@ export class Level {
 
                             this.drawLine(monster.x[i], monster.y[i], monster.x[nx], monster.y[ny])
                         }
-                    } else if (monster instanceof MonsterNoMove) {
-                        // drawn in red by the region itself, whatever its angle
-                        monster.getKillRegion()?.debugRects(true)
                     }
-                }
-
-                // doors standing closed, as the monsters' kill rects
-                for (const keyAndDoor of this.keyAndDoors.getAll()) {
-                    const killRect = keyAndDoor.getKillRect()
-                    killRect && this.drawRegion(killRect.minX, killRect.minY, killRect.maxX, killRect.maxY)
                 }
             }
         }
@@ -493,11 +483,6 @@ export class Level {
         for (const [_, monsterSpawn] of pairs(this.monsterSpawns.getAll())) {
             monsterSpawn.getMecRegion()?.debugRects(false)
             monsterSpawn.debugHideRegions(false)
-        }
-
-        // Kill rects of the immobile monsters
-        for (const [_, monster] of pairs(this.monsters.getAll())) {
-            monster.getKillRegion()?.debugRects(false)
         }
 
         this.lights.length = 0

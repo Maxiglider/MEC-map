@@ -3445,6 +3445,12 @@ export class Escaper extends EscaperMake {
         for (const [_, monster] of pairs(udg_monsters)) {
             monster.refreshCollisionLandmark()
         }
+        // the kill rects of the doors standing closed
+        getUdgLevels().forAll(level => {
+            for (const keyAndDoor of level.keyAndDoors.getAll()) {
+                keyAndDoor.refreshKillRectLandmark()
+            }
+        })
 
         refreshTrigMoveCollisionLandmarks()
     }

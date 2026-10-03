@@ -270,8 +270,10 @@ export class MonsterNoMove extends Monster {
             corners.x[3],
             corners.y[3]
         )
-        this.killRegion.setDefaultDebugLineColor('red')
-        this.killRegion.debugRects(this.level?.debugRegionsVisible === 'on_monsters')
+        this.killRegion.setDefaultDebugLineColor('green')
+        this.killRegion.setDefaultDebugLineWidth(1)
+        // shown with the collision circles of -debugCollisions, and refreshed with them from now on
+        this.refreshKillRectLandmark()
 
         // the unit joined the contact chunks before its kill rect existed
         registerMonsterInChunks(this)

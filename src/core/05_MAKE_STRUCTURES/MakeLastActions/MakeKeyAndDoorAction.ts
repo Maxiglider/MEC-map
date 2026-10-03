@@ -45,10 +45,8 @@ export class MakeKeyAndDoorAction extends MakeAction {
 export const takeOff = (level: Level, keyAndDoor: KeyAndDoor) => {
     keyAndDoor.remove()
     level.keyAndDoors.removeKeyAndDoor(keyAndDoor.getId())
-    level.updateDebugRegions()
 }
 
 export const putBack = (level: Level, keyAndDoor: KeyAndDoor) => {
     level.keyAndDoors.new(keyAndDoor, level.isActivated())
-    level.updateDebugRegions()
 }

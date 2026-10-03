@@ -11,6 +11,8 @@ import {
     collisionLandmarkZOffset,
     createCollisionLandmark,
     destroyCollisionLandmark,
+    isAnyoneDisplayingCollisionLandmarks,
+    isLocallyDisplayingCollisionLandmarks,
 } from '../../07_TRIGGERS/CollisionLandmarks/CollisionLandmarkEffect'
 import { refreshMortarSensor, removeMortarSensor } from '../../08_GAME/Death/MortarSplash'
 import { hooks } from '../../API/GeneralHooks'
@@ -463,6 +465,34 @@ export abstract class Monster {
             this.isLandmarkHiddenLocally && this.applyLandmarkVisibility()
             // not placed yet: the next move places it whatever these are
             this.landmarkX = NaN
+        }
+
+        this.refreshKillRectLandmark()
+    }
+
+    /**
+     * Its kill rect drawn in green while its collision circle is, by -debugCollisions. The lines are made on every
+     * machine as soon as one player shows the landmarks, a handle made on some machines only desyncing the game, and
+     * seen only where they are shown.
+     */
+    protected refreshKillRectLandmark = () => {
+        const killRegion = this.getKillRegion()
+        if (!killRegion) {
+            return
+        }
+
+        const isShown =
+            !!this.u &&
+            IsUnitAliveBJ(this.u) &&
+            !this.isDisabledB &&
+            !this.isDeleted() &&
+            !IsUnitHidden(this.u) &&
+            isAnyoneDisplayingCollisionLandmarks()
+
+        killRegion.debugRects(false)
+        if (isShown) {
+            killRegion.setDebugShownLocally(isLocallyDisplayingCollisionLandmarks())
+            killRegion.debugRects(true)
         }
     }
 

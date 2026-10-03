@@ -18,7 +18,6 @@ export class MakeDoor extends Make {
             const level = this.escaper.getMakingLevel()
             const door = new KeyAndDoor(this.doorType, null, this.orderX, this.orderY, 0, 0)
             level.keyAndDoors.new(door, level.isActivated())
-            level.updateDebugRegions()
             this.escaper.newAction(new MakeKeyAndDoorAction(level, door))
             Text.mkP(this.makerOwner, 'door created')
         }

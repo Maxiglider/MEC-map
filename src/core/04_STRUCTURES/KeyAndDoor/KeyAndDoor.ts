@@ -1,6 +1,11 @@
 import { MemoryHandler } from 'Utils/MemoryHandler'
 import { getUdgEscapers } from '../../../../globals'
 import { Constants } from '../../01_libraries/Constants'
+import { DrawLine } from '../../01_libraries/Draw_lines'
+import {
+    isAnyoneDisplayingCollisionLandmarks,
+    isLocallyDisplayingCollisionLandmarks,
+} from '../../07_TRIGGERS/CollisionLandmarks/CollisionLandmarkEffect'
 import type { Level } from '../Level/Level'
 import { DoorType, KeyForDoorType } from './KeyAndDoorTypes'
 
@@ -12,6 +17,9 @@ export const DOOR_OPEN_DISTANCE = 128 * 3
 /** How near to a door or a key a click picks it (to delete it) */
 export const KEY_AND_DOOR_NEAR_DISTANCE = 128
 const CHECK_PERIOD = 0.05
+/** How its kill rect is drawn by -debugCollisions: as the kill rects of the immobile monsters */
+const KILL_RECT_LINE_COLOR = 'green'
+const KILL_RECT_LINE_WIDTH = 1
 
 type Rect = { minX: number; minY: number; maxX: number; maxY: number }
 const inside = (r: Rect, x: number, y: number) => x >= r.minX && x <= r.maxX && y >= r.minY && y <= r.maxY
@@ -145,6 +153,8 @@ export class KeyAndDoor {
     private door: destructable | null = null
     private key: item | null = null
     private killRect: Rect | null = null
+    /** Its kill rect drawn while the door stands closed, by -debugCollisions */
+    private killRectLines: lightning[] = []
     private openZone: Rect | null = null
     private opened = false
     /** The escaper carrying the key, shown in its hand as a meteor is */
@@ -211,6 +221,7 @@ export class KeyAndDoor {
               }
 
         this.openZone = openZoneOf(this.killRect, runsAlongY)
+        this.refreshKillRectLandmark()
 
         standing[this.id] = this
         if (!checkTimer) {
@@ -241,14 +252,44 @@ export class KeyAndDoor {
         this.key = null
         this.killRect = null
         this.openZone = null
+        this.refreshKillRectLandmark()
         delete standing[this.id]
+    }
+
+    /**
+     * Its kill rect drawn in green while the door stands closed and -debugCollisions is on. The lines are made on every
+     * machine as soon as one player shows the landmarks, a handle made on some machines only desyncing the game, and
+     * seen only where they are shown.
+     */
+    refreshKillRectLandmark = () => {
+        for (const line of this.killRectLines) {
+            DestroyLightning(line)
+        }
+        this.killRectLines = []
+
+        const r = this.getKillRect()
+        if (!r || !isAnyoneDisplayingCollisionLandmarks()) {
+            return
+        }
+
+        const isShownHere = isLocallyDisplayingCollisionLandmarks()
+        const xs = [r.minX, r.maxX, r.maxX, r.minX]
+        const ys = [r.minY, r.minY, r.maxY, r.maxY]
+
+        for (let i = 0; i < 4; i++) {
+            const next = (i + 1) % 4
+            const line = DrawLine(xs[i], ys[i], xs[next], ys[next], KILL_RECT_LINE_COLOR, KILL_RECT_LINE_WIDTH)
+            if (line) {
+                !isShownHere && SetLightningColor(line, 1, 1, 1, 0)
+                this.killRectLines.push(line)
+            }
+        }
     }
 
     /** Made again with what its types say now (after a type changed) */
     refresh = () => {
         if (this.isOnMap()) {
             this.create()
-            this.level?.updateDebugRegions()
         }
     }
 
@@ -260,7 +301,7 @@ export class KeyAndDoor {
     /** The key item on the map (or in a hero's hands), null for a door without a key or off the map */
     getKeyItem = () => this.key
 
-    /** The rect killing heroes while the door stands closed (-debugRegions draws it), null once opened or off the map */
+    /** The rect killing heroes while the door stands closed (-debugCollisions draws it), null once opened or off the map */
     getKillRect = () => (this.opened ? null : this.killRect)
 
     /** Opens the door as a gate opens (its key, if any, used up): from its key, or from a map's trigger */
@@ -272,7 +313,7 @@ export class KeyAndDoor {
         this.key && RemoveItem(this.key)
         this.key = null
         this.opened = true
-        this.level?.updateDebugRegions()
+        this.refreshKillRectLandmark()
 
         const sound = CreateSound('Sound\\Interface\\BattleNetDoorsStereo2.wav', false, true, true, 10, 10, 'SpellsEAX')
         if (sound) {
@@ -341,7 +382,6 @@ export class KeyAndDoor {
         this.doorX = x
         this.doorY = y
         this.refresh()
-        this.level?.updateDebugRegions()
     }
 
     /**
@@ -368,11 +408,10 @@ export class KeyAndDoor {
         return inside(r, this.doorX, this.doorY) || (!!this.keyType && inside(r, this.keyX, this.keyY))
     }
 
-    /** Gone for good: off the map and its level, and its kill rect no longer drawn (-debugRegions) */
+    /** Gone for good: off the map and its level, and its kill rect no longer drawn (-debugCollisions) */
     destroy = () => {
         this.remove()
         this.level?.keyAndDoors.removeKeyAndDoor(this.id)
-        this.level?.updateDebugRegions()
     }
 
     toJson = () => {

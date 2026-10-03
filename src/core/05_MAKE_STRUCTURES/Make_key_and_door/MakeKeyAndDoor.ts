@@ -74,10 +74,8 @@ export class MakeKeyAndDoor extends Make {
         super.destroy()
         this.forgetCancelledDoor()
         if (this.door) {
-            const level = this.door.level
             this.door.destroy()
             this.door = null
-            level?.updateDebugRegions()
         }
     }
 }

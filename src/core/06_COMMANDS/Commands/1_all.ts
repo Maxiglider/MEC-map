@@ -2324,7 +2324,8 @@ export const initCommandAll = () => {
         alias: ['debc'],
         group,
         argDescription: '<boolean>',
-        description: 'Enable of debug collisions for yourself. Shows collisions circles around units.',
+        description:
+            'Enable of debug collisions for yourself. Shows collisions circles around units, and the kill rects of the immobile monsters in green.',
         cb: ({ param1, nbParam }, escaper) => {
             if (nbParam !== 1 || !IsBoolString(param1)) {
                 return USAGE
