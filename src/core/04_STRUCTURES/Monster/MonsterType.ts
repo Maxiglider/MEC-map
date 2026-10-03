@@ -157,6 +157,8 @@ export class MonsterType {
 
     refresh = () => {
         this.forEachLiveLevel(level => level.recreateMonstersUnitsOfType(this))
+        // the units of its spawns, in every level: they were made with what it said then, and are reused for good
+        getUdgLevels().forAll(level => level.monsterSpawns.refreshOfMonsterType(this))
     }
 
     destroy = () => {

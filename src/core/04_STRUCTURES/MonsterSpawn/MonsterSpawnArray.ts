@@ -294,6 +294,13 @@ export class MonsterSpawnArray extends BaseArray<MonsterSpawn> {
         return n
     }
 
+    /** The spawns of a monster type that changed start over with units made as it says now */
+    refreshOfMonsterType = (mt: MonsterType) => {
+        for (const [_, ms] of pairs(this.data)) {
+            ms.getMonsterType() === mt && ms.refreshUnits()
+        }
+    }
+
     /** Destroys the spawns of a monster type being removed, so none goes on making units of a type that is gone */
     clearOfMonsterType = (mt: MonsterType) => {
         // gathered first: destroying a spawn takes it out of this.data

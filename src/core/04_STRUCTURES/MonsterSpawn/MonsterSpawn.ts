@@ -531,7 +531,7 @@ export class MonsterSpawn {
 
     setMonsterType = (mt: MonsterType) => {
         this.mt = mt
-        this._active && this.refresh()
+        this.refreshUnits()
     }
 
     setFrequence = (frequence: number) => {
@@ -677,6 +677,19 @@ export class MonsterSpawn {
         this.deactivate()
         this.simpleUnitRecycler.reinit()
         this.activate()
+    }
+
+    /**
+     * Its units made again from its monster type: the ones on the map and the ones its recycler keeps. A unit handed
+     * back is reused as it is, with the unit type, scale and speed it was made with - even across a level ended and
+     * started again - so anything that changes them has to come through here.
+     */
+    refreshUnits = () => {
+        if (this._active) {
+            this.refresh()
+        } else {
+            this.simpleUnitRecycler.reinit()
+        }
     }
 
     getActiveMonsterUnitNear = (x: number, y: number): unit | null => {
