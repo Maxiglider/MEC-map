@@ -15,6 +15,7 @@ import {
 } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
 import { IsPositiveInteger } from '../../01_libraries/Functions_on_numbers'
+import { ColorString2Id, udg_colorCode } from '../../01_libraries/Init_colorCodes'
 import { Text } from '../../01_libraries/Text'
 import { IsHeroCollisionSizeValid } from '../../04_STRUCTURES/Escaper/Escaper'
 import { Level } from '../../04_STRUCTURES/Level/Level'
@@ -22,7 +23,8 @@ import { MonsterMultiplePatrols } from '../../04_STRUCTURES/Monster/MonsterMulti
 import { MonsterNoMove } from '../../04_STRUCTURES/Monster/MonsterNoMove'
 import { MonsterSimplePatrol } from '../../04_STRUCTURES/Monster/MonsterSimplePatrol'
 import { PORTAL_MOB_MAX_FREEZE_DURATION } from '../../04_STRUCTURES/Monster_properties/PortalMob'
-import { CmdParam, USAGE } from '../Helpers/Command_functions'
+import { TEXT_TAG_MAX_SIZE, TEXT_TAG_MIN_SIZE } from '../../04_STRUCTURES/TextTag/LevelTextTag'
+import { CmdParam, parseText, USAGE } from '../Helpers/Command_functions'
 import { adaptMonstersImmolation, snapPatrolsToSlideOffsetMap, snapPointToSlide } from '../Helpers/commands-helpers'
 
 export const initExecuteCommandMake = () => {
@@ -195,6 +197,135 @@ export const initExecuteCommandMake = () => {
                 escaper.makeDeleteMeteors('oneByOne')
                 Text.mkP(escaper.getPlayer(), 'meteors deleting on')
             }
+            return true
+        },
+    })
+
+    //-createTextTag(crtt) <text>   --> click where the text goes
+    registerCommand({
+        name: 'createTextTag',
+        alias: ['crtt'],
+        group,
+        argDescription: '<text>',
+        description:
+            'Write a text on the ground of your making level, one per click until -stop. Put a text with spaces between double quotes: -crtt "Hello, have fun!"',
+        cb: ({ cmd }, escaper) => {
+            const text = parseText(cmd)
+            if (text === null) {
+                return USAGE
+            }
+
+            escaper.makeCreateTextTag(text)
+            Text.mkP(escaper.getPlayer(), 'text tag making on: click where the text goes')
+            return true
+        },
+    })
+
+    //-deleteTextTag(deltt)   --> click a text tag
+    registerCommand({
+        name: 'deleteTextTag',
+        alias: ['deltt'],
+        group,
+        argDescription: '',
+        description: 'Delete the text tags of your making level clicked, until -stop',
+        cb: ({ noParam }, escaper) => {
+            if (!noParam) {
+                return USAGE
+            }
+
+            escaper.makeDeleteTextTag()
+            Text.mkP(escaper.getPlayer(), 'text tag deleting on: click a text tag')
+            return true
+        },
+    })
+
+    //-setTextTagText(setttt) <text>   --> click a text tag
+    registerCommand({
+        name: 'setTextTagText',
+        alias: ['setttt'],
+        group,
+        argDescription: '<text>',
+        description:
+            'Change the text of the text tags of your making level clicked, until -stop. Put a text with spaces between double quotes',
+        cb: ({ cmd }, escaper) => {
+            const text = parseText(cmd)
+            if (text === null) {
+                return USAGE
+            }
+
+            escaper.makeChangeTextTag({ text })
+            Text.mkP(escaper.getPlayer(), 'text tag text changing on: click a text tag')
+            return true
+        },
+    })
+
+    //-setTextTagColor(setttc) <playerColor>|default   --> click a text tag
+    registerCommand({
+        name: 'setTextTagColor',
+        alias: ['setttc'],
+        group,
+        argDescription: '<playerColor>|default',
+        description:
+            'Change the color of the text tags of your making level clicked, until -stop. "default" gives them back their white',
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam !== 1) {
+                return USAGE
+            }
+            const color = param1.toLowerCase()
+            const colorId = color === 'default' ? -1 : ColorString2Id(color)
+            if (color !== 'default' && (colorId < 0 || colorId >= udg_colorCode.length)) {
+                Text.erP(escaper.getPlayer(), `unknown color "${param1}"`)
+                return true
+            }
+
+            escaper.makeChangeTextTag({ colorId })
+            Text.mkP(escaper.getPlayer(), 'text tag color changing on: click a text tag')
+            return true
+        },
+    })
+
+    //-setTextTagSize(setttsz) <size>   --> click a text tag
+    registerCommand({
+        name: 'setTextTagSize',
+        alias: ['setttsz'],
+        group,
+        argDescription: '<size>',
+        description:
+            'Change the font size of the text tags of your making level clicked, until -stop. From 1 to 50, 10 by default',
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam !== 1) {
+                return USAGE
+            }
+            const size = S2R(param1)
+            if (size < TEXT_TAG_MIN_SIZE || size > TEXT_TAG_MAX_SIZE) {
+                Text.erP(
+                    escaper.getPlayer(),
+                    `the size has to be between ${TEXT_TAG_MIN_SIZE} and ${TEXT_TAG_MAX_SIZE}`
+                )
+                return true
+            }
+
+            escaper.makeChangeTextTag({ size })
+            Text.mkP(escaper.getPlayer(), 'text tag size changing on: click a text tag')
+            return true
+        },
+    })
+
+    //-setTextTagPosition(setttp)   --> click a text tag, then where it goes
+    registerCommand({
+        name: 'setTextTagPosition',
+        alias: ['setttp'],
+        group,
+        argDescription: '',
+        description:
+            'Move the text tags of your making level: a first click picks a text tag, a second one moves it there; then the next one, until -stop',
+        cb: ({ noParam }, escaper) => {
+            if (!noParam) {
+                return USAGE
+            }
+
+            escaper.makeMoveTextTag()
+            Text.mkP(escaper.getPlayer(), 'text tag moving on: click a text tag')
             return true
         },
     })

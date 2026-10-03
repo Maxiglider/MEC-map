@@ -61,6 +61,10 @@ import { MakeTerrainHeight } from '../../05_MAKE_STRUCTURES/Make_terrain_height/
 import { MakeSelectMonsterForEvent } from '../../05_MAKE_STRUCTURES/Make_terrain_save/MakeSelectMonsterForEvent'
 import { MakeTerrainSaveZone } from '../../05_MAKE_STRUCTURES/Make_terrain_save/MakeTerrainSaveZone'
 import { MakeUpdateTerrainSaveZone } from '../../05_MAKE_STRUCTURES/Make_terrain_save/MakeUpdateTerrainSaveZone'
+import { MakeChangeTextTag } from '../../05_MAKE_STRUCTURES/Make_text_tags/MakeChangeTextTag'
+import { MakeDeleteTextTag } from '../../05_MAKE_STRUCTURES/Make_text_tags/MakeDeleteTextTag'
+import { MakeMoveTextTag } from '../../05_MAKE_STRUCTURES/Make_text_tags/MakeMoveTextTag'
+import { MakeTextTag } from '../../05_MAKE_STRUCTURES/Make_text_tags/MakeTextTag'
 import { MakeVisibility } from '../../05_MAKE_STRUCTURES/Make_visibility/MakeVisibility'
 import { MakeVisibilityBrush } from '../../05_MAKE_STRUCTURES/Make_visibility/MakeVisibilityBrush'
 import { MakeAction } from '../../05_MAKE_STRUCTURES/MakeLastActions/MakeAction'
@@ -75,6 +79,7 @@ import { MonsterSpawn } from '../MonsterSpawn/MonsterSpawn'
 import { HorizontalRegionDirection } from '../Region/HorizontalRectangleRegion'
 import type { TerrainSave } from '../TerrainSave/TerrainSave'
 import type { TerrainType } from '../TerrainType/TerrainType'
+import type { LevelTextTagProps } from '../TextTag/LevelTextTag'
 import { VisibilityType } from '../Visibility/VisibilityType'
 import { Escaper } from './Escaper'
 import { GetMirrorEscaper } from './Escaper_functions'
@@ -425,6 +430,26 @@ export abstract class EscaperMake {
                 Text.erP(this.p, error)
             }
         }
+    }
+
+    makeCreateTextTag(text: string) {
+        this.destroyMake()
+        if (this.hero) this.make = new MakeTextTag(this.hero, text)
+    }
+
+    makeDeleteTextTag() {
+        this.destroyMake()
+        if (this.hero) this.make = new MakeDeleteTextTag(this.hero)
+    }
+
+    makeChangeTextTag(change: Partial<LevelTextTagProps>) {
+        this.destroyMake()
+        if (this.hero) this.make = new MakeChangeTextTag(this.hero, change)
+    }
+
+    makeMoveTextTag() {
+        this.destroyMake()
+        if (this.hero) this.make = new MakeMoveTextTag(this.hero)
     }
 
     makeDeleteMeteors(mode: string) {

@@ -148,6 +148,24 @@ export const NbParam = (str: string): number => {
     return i - 1
 }
 
+/**
+ * The text given to a command: a single word, or any text between double quotes (spaces and commas included, the
+ * command line not splitting a command on the commas between quotes). Null if neither.
+ */
+export const parseText = (cmd: string): string | null => {
+    const raw = CmdParam(cmd, 0)
+    const length = StringLength(raw)
+
+    if (SubString(raw, 0, 1) === '"') {
+        if (length < 3 || SubString(raw, length - 1, length) !== '"') {
+            return null
+        }
+        return SubString(raw, 1, length - 1) ?? null
+    }
+
+    return raw !== '' && raw.indexOf(' ') === -1 ? raw : null
+}
+
 export const NoParam = (str: string): boolean => {
     return CmdParam(str, 0) === ''
 }

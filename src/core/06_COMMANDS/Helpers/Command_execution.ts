@@ -230,6 +230,8 @@ export const initCommandExecution = () => {
         let char: string
         let i: number
         let nbParenthesesNonFermees = 0
+        // between double quotes, a comma or a parenthesis is part of a text (-createTextTag "Hello, have fun!")
+        let inQuotes = false
         let singleCommandId = 0
         let charId: number
         let prevChar: string
@@ -249,7 +251,11 @@ export const initCommandExecution = () => {
         while (true) {
             if (charId > StringLength(cmd)) break
             char = SubStringBJ(cmd, charId, charId) ?? ''
-            if (char === ',' && prevChar !== '\\') {
+            if (char === '"') {
+                inQuotes = !inQuotes
+            } else if (inQuotes) {
+                // kept as it is below
+            } else if (char === ',' && prevChar !== '\\') {
                 if (nbParenthesesNonFermees <= 0) {
                     singleCommandId = singleCommandId + 1
                     charId = charId + 1
@@ -263,8 +269,8 @@ export const initCommandExecution = () => {
                     }
                 }
             }
-            if (char !== ',' || nbParenthesesNonFermees > 0 || prevChar === '\\') {
-                if (char === ',' && prevChar === '\\') {
+            if (char !== ',' || inQuotes || nbParenthesesNonFermees > 0 || prevChar === '\\') {
+                if (char === ',' && prevChar === '\\' && !inQuotes) {
                     // Remove the backslash and add the comma
                     singleCommands[singleCommandId] =
                         SubStringBJ(

@@ -29,6 +29,7 @@ import { PortalMobArray } from '../Monster_properties/PortalMobArray'
 import { LevelRaceStart } from '../RaceMode/LevelRaceStart'
 import { RegionArray } from '../Region/RegionArray'
 import { LevelTerrainBurns } from '../TerrainType/TerrainBurn/LevelTerrainBurns'
+import { LevelTextTagArray } from '../TextTag/LevelTextTagArray'
 import { VisibilityTileArray } from '../Visibility/VisibilityTileArray'
 import { End, Start, TpForEnd } from './StartAndEnd'
 import { StaticSlideArray } from './StaticSlideArray'
@@ -83,6 +84,7 @@ export class Level {
     staticSlides: StaticSlideArray
     regions: RegionArray
     keyAndDoors: KeyAndDoorArray
+    textTags: LevelTextTagArray
     terrainBurns: LevelTerrainBurns
     raceStart: LevelRaceStart
 
@@ -104,6 +106,7 @@ export class Level {
         this.staticSlides = new StaticSlideArray(this)
         this.regions = new RegionArray(this)
         this.keyAndDoors = new KeyAndDoorArray(this)
+        this.textTags = new LevelTextTagArray(this)
         this.terrainBurns = new LevelTerrainBurns(this)
         this.raceStart = new LevelRaceStart(this)
         this.livesEarnedAtBeginning = 1
@@ -133,6 +136,7 @@ export class Level {
             this.staticSlides.activate(true)
             this.regions.activate(true)
             this.keyAndDoors.activate(true)
+            this.textTags.activate(true)
             this.removeTempTerrainTypes()
             this.terrainBurns.activate(true)
 
@@ -161,6 +165,7 @@ export class Level {
             this.staticSlides.activate(false)
             this.regions.activate(false)
             this.keyAndDoors.activate(false)
+            this.textTags.activate(false)
             this.removeTempTerrainTypes()
             this.raceStart.stop()
             this.terrainBurns.activate(false)
@@ -273,6 +278,7 @@ export class Level {
         this.monsters.destroy()
         this.monsterSpawns.destroy()
         this.keyAndDoors.destroy()
+        this.textTags.destroy()
         this.destroyDebugRegions()
         this.removeTempTerrainTypes()
         this.raceStart.stop()
@@ -626,6 +632,9 @@ export class Level {
 
         //key and door pairs
         json.keyAndDoors = this.keyAndDoors.toJson()
+
+        //text tags
+        json.textTags = this.textTags.toJson()
 
         //circleMobs
         json.circleMobs = this.circleMobs.toJson()

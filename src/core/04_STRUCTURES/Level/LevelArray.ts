@@ -482,6 +482,11 @@ export class LevelArray extends BaseArray<Level> {
             if (levelJson.keyAndDoors) {
                 level.keyAndDoors.newFromJson(levelJson.keyAndDoors)
             }
+
+            //text tags
+            if (levelJson.textTags) {
+                level.textTags.newFromJson(levelJson.textTags)
+            }
         }
     }
 
