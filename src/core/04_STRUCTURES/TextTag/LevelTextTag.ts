@@ -85,7 +85,12 @@ export class LevelTextTag {
         }
         const text = this.colorId >= 0 ? udg_colorCode[this.colorId] + this.text + '|r' : this.text
         SetTextTagTextBJ(this.textTag, text, this.size)
-        SetTextTagPos(this.textTag, this.x - this.halfWidth(), this.y - this.halfHeight(), 0)
+        this.showAt(this.x, this.y)
+    }
+
+    /** Drawn with its middle at x, y for now, its own point left as it is (-setTextTagPosition, following the mouse) */
+    showAt = (x: number, y: number) => {
+        this.textTag && SetTextTagPos(this.textTag, x - this.halfWidth(), y - this.halfHeight(), 0)
     }
 
     remove = () => {

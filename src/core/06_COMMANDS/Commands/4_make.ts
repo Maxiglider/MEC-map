@@ -318,7 +318,7 @@ export const initExecuteCommandMake = () => {
         group,
         argDescription: '',
         description:
-            'Move the text tags of your making level: a first click picks a text tag, a second one moves it there; then the next one, until -stop',
+            'Move the text tags of your making level: a first click picks a text tag, which follows the mouse for everybody, a second one moves it there; then the next one, until -stop. -cancel right after the first click puts it back',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
                 return USAGE
