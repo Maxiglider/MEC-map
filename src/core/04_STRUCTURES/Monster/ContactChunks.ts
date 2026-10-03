@@ -2,6 +2,7 @@ import { createTimer } from 'Utils/mapUtils'
 import { getSpawnedMonsterId, globals, udg_monsters, udg_spawned_monsters } from '../../../../globals'
 import { Constants } from '../../01_libraries/Constants'
 import type { RectangleRegion } from '../Region/RectangleRegion'
+import { hitboxOffsetLength } from './HitboxOffset'
 import type { Monster } from './Monster'
 
 /**
@@ -88,6 +89,9 @@ export type ChunkEntry = {
     killRegion?: RectangleRegion
     /** A monster of an obstacle type: it kills nobody, a sliding hero glides along its shape (see SlideObstacles) */
     obstacle: boolean
+    /** The hitbox offset of its monster type (see HitboxOffset): where its reach is centred, from its unit */
+    offsetX: number
+    offsetY: number
     membership: Membership
 }
 
@@ -381,7 +385,9 @@ const getEntry = (
     id: number,
     monster?: Monster,
     killRegion?: RectangleRegion,
-    obstacle = false
+    obstacle = false,
+    offsetX = 0,
+    offsetY = 0
 ) => {
     const existing = membership.entry
 
@@ -393,11 +399,13 @@ const getEntry = (
         existing.monster = monster
         existing.killRegion = killRegion
         existing.obstacle = obstacle
+        existing.offsetX = offsetX
+        existing.offsetY = offsetY
 
         return existing
     }
 
-    const entry: ChunkEntry = { unit, reach, kind, id, monster, killRegion, obstacle, membership }
+    const entry: ChunkEntry = { unit, reach, kind, id, monster, killRegion, obstacle, offsetX, offsetY, membership }
     membership.entry = entry
 
     return entry
@@ -477,7 +485,9 @@ const joinChunks = (
     id: number,
     monster?: Monster,
     killRegion?: RectangleRegion,
-    obstacle = false
+    obstacle = false,
+    offsetX = 0,
+    offsetY = 0
 ) => {
     if (shape.count === 0) {
         return false
@@ -490,7 +500,7 @@ const joinChunks = (
             continue
         }
 
-        const entry = getEntry(membership, unit, reach, kind, id, monster, killRegion, obstacle)
+        const entry = getEntry(membership, unit, reach, kind, id, monster, killRegion, obstacle, offsetX, offsetY)
 
         for (let i = 0; i < collected.count; i++) {
             addToChunk(tier, collected.indices[i], entry, membership)
@@ -527,7 +537,8 @@ export const registerMonsterInChunks = (monster: Monster) => {
         return
     }
 
-    const reach = monster.getMonsterType()?.getImmolationRadius() ?? 0
+    const monsterType = monster.getMonsterType()
+    const reach = monsterType?.getImmolationRadius() ?? 0
     const killRegion = monster.getKillRegion()
 
     if (reach <= 0 && !killRegion) {
@@ -535,8 +546,12 @@ export const registerMonsterInChunks = (monster: Monster) => {
         return
     }
 
+    const offsetX = monsterType?.getHitboxOffsetX() ?? 0
+    const offsetY = monsterType?.getHitboxOffsetY() ?? 0
+
     shape.count = 0
-    shape.padding = reach
+    // its reach is centred off its unit, by as much as its offset whichever way it faces
+    shape.padding = reach + hitboxOffsetLength(offsetX, offsetY)
     monster.describeContactArea(areaBuilder)
 
     const membership = getMonsterMembership(monster.getId())
@@ -552,7 +567,9 @@ export const registerMonsterInChunks = (monster: Monster) => {
             monster.getId(),
             monster,
             killRegion,
-            obstacle
+            obstacle,
+            offsetX,
+            offsetY
         )
     ) {
         state.monsterCount++
@@ -593,14 +610,18 @@ export const registerSpawnedUnitInChunks = (
     membership.spawnedY2 = y2
     membership.spawnedLabel = label
 
+    const monsterType = udg_spawned_monsters[handleId]
+    const offsetX = monsterType?.getHitboxOffsetX() ?? 0
+    const offsetY = monsterType?.getHitboxOffsetY() ?? 0
+
     shape.count = 0
-    shape.padding = reach
+    shape.padding = reach + hitboxOffsetLength(offsetX, offsetY)
     areaBuilder.addSegment(x1, y1, x2, y2)
 
     // named by its registration number rather than its handle: a contact with it travels to every machine
     const spawnedMonsterId = getSpawnedMonsterId(spawnedUnit) ?? 0
 
-    const obstacle = udg_spawned_monsters[handleId]?.isObstacle() ?? false
+    const obstacle = monsterType?.isObstacle() ?? false
 
     if (
         joinChunks(
@@ -611,7 +632,9 @@ export const registerSpawnedUnitInChunks = (
             spawnedMonsterId,
             undefined,
             undefined,
-            obstacle
+            obstacle,
+            offsetX,
+            offsetY
         )
     ) {
         state.spawnedCount++
@@ -954,11 +977,24 @@ const repairSpawnedUnit = (membership: Membership) => {
     }
 
     shape.count = 0
-    shape.padding = entry.reach
+    shape.padding = entry.reach + hitboxOffsetLength(entry.offsetX, entry.offsetY)
     areaBuilder.addSegment(membership.spawnedX1, membership.spawnedY1, membership.spawnedX2, membership.spawnedY2)
     areaBuilder.addPoint(GetUnitX(entry.unit), GetUnitY(entry.unit))
 
-    if (joinChunks(membership, entry.unit, entry.reach, entry.kind, entry.id, undefined)) {
+    if (
+        joinChunks(
+            membership,
+            entry.unit,
+            entry.reach,
+            entry.kind,
+            entry.id,
+            undefined,
+            undefined,
+            entry.obstacle,
+            entry.offsetX,
+            entry.offsetY
+        )
+    ) {
         state.spawnedCount++
     }
 }

@@ -2,6 +2,7 @@ import { ServiceManager } from '../../../Services'
 import type { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
 import type { ChunkEntry } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { forEachMonsterAround } from '../../04_STRUCTURES/Monster/ContactChunks'
+import { hitboxCenter } from '../../04_STRUCTURES/Monster/HitboxOffset'
 import type { MutablePoint } from '../../04_STRUCTURES/Region/RectangleRegion'
 
 /**
@@ -49,8 +50,9 @@ const avoidObstacle = (entry: ChunkEntry) => {
     const point = queried.point
 
     if (entry.reach > 0) {
-        const centerX = GetUnitX(unit)
-        const centerY = GetUnitY(unit)
+        const center = hitboxCenter(unit, entry.offsetX, entry.offsetY)
+        const centerX = center.x
+        const centerY = center.y
         const edge = entry.reach + queried.heroRadius
         const dx = point.x - centerX
         const dy = point.y - centerY

@@ -74,6 +74,9 @@ export class MonsterTypeArray extends BaseArray<MonsterType> {
             if (mt.killRectDimensions) {
                 monsterType.setKillRectDimensions(mt.killRectDimensions.width, mt.killRectDimensions.height)
             }
+            if (mt.hitboxOffset) {
+                monsterType.setHitboxOffset(mt.hitboxOffset.x, mt.hitboxOffset.y)
+            }
             if (mt.lifeBonusEnabled) {
                 monsterType.setLifeBonus(mt.lifeBonusEnabled, mt.lifeBonusNbLivesEarned, mt.lifeBonusMinimumSurviveTime)
             }

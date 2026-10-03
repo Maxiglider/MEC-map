@@ -36,6 +36,12 @@ export class MonsterType {
     private height: number
     private createTerrainLabel?: string
     private killRectDimensions?: { width: number; height: number }
+    /**
+     * Where the model is drawn from the point of the unit, for a model not centred on it, along the X and Y of the map
+     * whatever the facing of the unit. Its hitbox is moved by as much (see HitboxOffset).
+     */
+    private hitboxOffsetX = 0
+    private hitboxOffsetY = 0
 
     /**
      * An obstacle kills nobody: a sliding hero glides along it instead of going through, the way it does along a wall,
@@ -357,6 +363,19 @@ export class MonsterType {
         return this.killRectDimensions
     }
 
+    /** 0, 0 to have none */
+    setHitboxOffset = (offsetX: number, offsetY: number): void => {
+        this.hitboxOffsetX = offsetX
+        this.hitboxOffsetY = offsetY
+        this.refresh()
+    }
+
+    getHitboxOffsetX = () => this.hitboxOffsetX
+
+    getHitboxOffsetY = () => this.hitboxOffsetY
+
+    hasHitboxOffset = () => this.hitboxOffsetX !== 0 || this.hitboxOffsetY !== 0
+
     setLifeBonus = (enabling: boolean, nbLivesEarned?: number, minimumSurviveTime?: number): void => {
         this.lifeBonusEnabled = enabling
 
@@ -515,6 +534,10 @@ export class MonsterType {
                 'x' +
                 I2S(R2I(this.killRectDimensions.height))
         }
+        if (this.hasHitboxOffset()) {
+            display =
+                display + space + 'hitboxOffset_' + I2S(R2I(this.hitboxOffsetX)) + '_' + I2S(R2I(this.hitboxOffsetY))
+        }
         if (this.lifeBonusEnabled) {
             display =
                 display +
@@ -572,6 +595,10 @@ export class MonsterType {
                 width: this.killRectDimensions.width,
                 height: this.killRectDimensions.height,
             }
+        }
+
+        if (this.hasHitboxOffset()) {
+            output['hitboxOffset'] = { x: this.hitboxOffsetX, y: this.hitboxOffsetY }
         }
 
         if (this.lifeBonusEnabled) {

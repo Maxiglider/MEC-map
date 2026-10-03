@@ -38,6 +38,7 @@ import { MakeDeleteCircleMob } from '../../05_MAKE_STRUCTURES/Make_monster_prope
 import { MakeDeleteClearMob } from '../../05_MAKE_STRUCTURES/Make_monster_properties/MakeDeleteClearMob'
 import { MakeDeletePortalMob } from '../../05_MAKE_STRUCTURES/Make_monster_properties/MakeDeletePortalMob'
 import { MakeMonsterAttackGroundOrder } from '../../05_MAKE_STRUCTURES/Make_monster_properties/MakeMonsterAttackGroundOrder'
+import { MakeMonsterHitboxOffset } from '../../05_MAKE_STRUCTURES/Make_monster_properties/MakeMonsterHitboxOffset'
 import { MakePortalMob } from '../../05_MAKE_STRUCTURES/Make_monster_properties/MakePortalMob'
 import { MakeSetBlockMobEffect } from '../../05_MAKE_STRUCTURES/Make_monster_properties/MakeSetBlockMobEffect'
 import { MakeSetClearMobEffect } from '../../05_MAKE_STRUCTURES/Make_monster_properties/MakeSetClearMobEffect'
@@ -814,6 +815,11 @@ export abstract class EscaperMake {
     makeGetTerrainType = () => {
         this.destroyMake()
         if (this.hero) this.make = new MakeGetTerrainType(this.hero)
+    }
+
+    makeMonsterHitboxOffset = () => {
+        this.destroyMake()
+        if (this.hero) this.make = new MakeMonsterHitboxOffset(this.hero)
     }
 
     makeGetMonsterInfo = () => {

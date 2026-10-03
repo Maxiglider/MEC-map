@@ -1,5 +1,6 @@
 import { udg_spawned_monster_units, udg_spawned_monsters } from '../../../../globals'
 import { GetLocZ } from '../../../Utils/LocationUtils'
+import { hitboxCenter } from '../../04_STRUCTURES/Monster/HitboxOffset'
 import { collisionLandmarkZOffset, createCollisionLandmark, destroyCollisionLandmark } from './CollisionLandmarkEffect'
 
 /**
@@ -87,8 +88,15 @@ export const moveSpawnedCollisionLandmarks = () => {
             continue
         }
 
-        const x = GetUnitX(spawnedUnit)
-        const y = GetUnitY(spawnedUnit)
+        // where its reach is centred, which a hitbox offset moves off the unit
+        const monsterType = udg_spawned_monsters[GetHandleId(spawnedUnit)]
+        const center = hitboxCenter(
+            spawnedUnit,
+            monsterType?.getHitboxOffsetX() ?? 0,
+            monsterType?.getHitboxOffsetY() ?? 0
+        )
+        const x = center.x
+        const y = center.y
         BlzSetSpecialEffectPosition(
             landmark,
             x,

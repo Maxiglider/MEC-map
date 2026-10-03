@@ -5,6 +5,7 @@ import { Constants } from '../../01_libraries/Constants'
 import { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
 import type { ChunkEntry } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { forEachMonsterAround, MAX_SWEPT_STEP } from '../../04_STRUCTURES/Monster/ContactChunks'
+import { hitboxCenter } from '../../04_STRUCTURES/Monster/HitboxOffset'
 import type { RectangleRegion } from '../../04_STRUCTURES/Region/RectangleRegion'
 import { previewKillingEffect } from '../Death/AsyncKillingEffects'
 import { applyContact, awaitKillingContact, CONTACT_KIND, findContactUnit, sendAsyncContact } from './AsyncHeroSync'
@@ -218,14 +219,18 @@ const testCandidate = (
     candidate: unit | undefined,
     contactRadius: number,
     kind: number,
-    id: number
+    id: number,
+    offsetX = 0,
+    offsetY = 0
 ) => {
     if (!candidate || contactRadius <= 0) {
         return
     }
 
-    const x = GetUnitX(candidate)
-    const y = GetUnitY(candidate)
+    // the centre of its reach, off its unit for a model drawn off it
+    const center = hitboxCenter(candidate, offsetX, offsetY)
+    const x = center.x
+    const y = center.y
     const reach = contactRadius + context.heroRadius
 
     // rejected on one axis at a time, before anything is multiplied
@@ -297,7 +302,7 @@ const testChunkEntry = (entry: ChunkEntry) => {
         return
     }
 
-    testCandidate(queried.context, entry.unit, entry.reach, entry.kind, entry.id)
+    testCandidate(queried.context, entry.unit, entry.reach, entry.kind, entry.id, entry.offsetX, entry.offsetY)
 }
 
 /**

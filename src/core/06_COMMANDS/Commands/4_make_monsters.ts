@@ -14,6 +14,7 @@ import {
     MIN_CASTER_LOAD_TIME,
     MIN_CASTER_PROJECTILE_SPEED,
 } from '../../04_STRUCTURES/Caster/CasterType'
+import { requestContactChunksRebuild } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { IMMOLATION_SKILLS } from '../../04_STRUCTURES/Monster/Immolation_skills'
 import { MONSTER_TELEPORT_PERIOD_MAX, MONSTER_TELEPORT_PERIOD_MIN } from '../../04_STRUCTURES/Monster/MonsterTeleport'
 import { MAX_IDLE_PERIOD, MAX_MONSTER_SIGHT, MIN_IDLE_PERIOD } from '../../04_STRUCTURES/Monster/MonsterType'
@@ -613,6 +614,43 @@ export const initExecuteCommandMake_monsters = () => {
             } else {
                 Text.erP(escaper.getPlayer(), 'the kill rectangle dimensions have to be minimum 32x32')
             }
+            return true
+        },
+    })
+
+    //-setMonsterHitboxOffset(setmho) <monsterLabel> <offsetX> <offsetY> | clicks(c)
+    registerCommand({
+        name: 'setMonsterHitboxOffset',
+        alias: ['setmho'],
+        group,
+        argDescription: '<monsterLabel> <offsetX> <offsetY> | clicks(c)',
+        description:
+            'Moves the hitbox (collision circle and kill rect) of a monster type whose model is not centred on its unit: along the X and Y of the map, whatever the facing of the monster. 0 0 to remove it. ' +
+            'With "clicks": click a monster of your making level, then where the centre of its collision circle goes, until -stop',
+        cb: ({ nbParam, param1, param2, param3 }, escaper) => {
+            if (nbParam === 1 && (param1 === 'clicks' || param1 === 'c')) {
+                escaper.makeMonsterHitboxOffset()
+                Text.mkP(escaper.getPlayer(), 'hitbox offset setting on: click a monster')
+                return true
+            }
+
+            if (nbParam !== 3) {
+                return USAGE
+            }
+
+            const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (!monsterType) {
+                Text.erP(escaper.getPlayer(), 'unknown monster type')
+                return true
+            }
+
+            monsterType.setHitboxOffset(S2R(param2), S2R(param3))
+            // the spawned monsters already on the map were put in the contact chunks with the previous offset
+            requestContactChunksRebuild()
+            Text.mkP(
+                escaper.getPlayer(),
+                monsterType.hasHitboxOffset() ? 'hitbox offset changed for this monster type' : 'hitbox offset removed'
+            )
             return true
         },
     })

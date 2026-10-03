@@ -24,6 +24,7 @@ import { PortalMob } from '../Monster_properties/PortalMob'
 import type { RectangleRegion } from '../Region/RectangleRegion'
 import type { ContactAreaBuilder } from './ContactChunks'
 import { forgetMonsterInChunks, registerMonsterInChunks, unregisterMonsterFromChunks } from './ContactChunks'
+import { hitboxCenter } from './HitboxOffset'
 import { isImmolationSystemEnabled } from './Immolation_system'
 import { MonsterType } from './MonsterType'
 import { monstersClickable } from './trig_Monsters_clickable_set_life'
@@ -454,8 +455,11 @@ export abstract class Monster {
             return
         }
 
-        const x = GetUnitX(this.u)
-        const y = GetUnitY(this.u)
+        // where its reach is centred, which a hitbox offset moves off the unit
+        const monsterType = this.getMonsterType()
+        const center = hitboxCenter(this.u, monsterType?.getHitboxOffsetX() ?? 0, monsterType?.getHitboxOffsetY() ?? 0)
+        const x = center.x
+        const y = center.y
         const flyHeight = GetUnitFlyHeight(this.u)
         if (x === this.landmarkX && y === this.landmarkY && flyHeight === this.landmarkFlyHeight) {
             return

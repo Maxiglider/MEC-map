@@ -5,6 +5,7 @@ import { ForceAngleBetween0And360 } from '../../01_libraries/Basic_functions'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { RectangleRegion } from '../Region/RectangleRegion'
 import { registerMonsterInChunks, type ContactAreaBuilder } from './ContactChunks'
+import { hitboxCenterAt } from './HitboxOffset'
 import { Monster } from './Monster'
 import { MonsterType } from './MonsterType'
 import { NewImmobileMonster } from './Monster_functions'
@@ -209,9 +210,10 @@ export class MonsterNoMove extends Monster {
     }
 
     /**
-     * The kill rect of the monster type, centred on the monster and turned with it: its height along the angle of
-     * the monster, its width across. MEC's contact check kills a hero whose collision circle touches it, on the way
-     * from one check to the next - a hero sliding as an effect included, which has no unit to enter a rect.
+     * The kill rect of the monster type, centred on the monster (moved by the hitbox offset of its type) and turned
+     * with it: its height along the angle of the monster, its width across. MEC's contact check kills a hero whose
+     * collision circle touches it, on the way from one check to the next - a hero sliding as an effect included, which
+     * has no unit to enter a rect.
      */
     applyKillRegion() {
         this.destroyKillRegion()
@@ -227,10 +229,16 @@ export class MonsterNoMove extends Monster {
         const sin = Sin(angle * bj_DEGTORAD)
         const length = dimensions.height
         const width = dimensions.width
+        const center = hitboxCenterAt(
+            this.x,
+            this.y,
+            this.mt?.getHitboxOffsetX() ?? 0,
+            this.mt?.getHitboxOffsetY() ?? 0
+        )
 
         // P1 is a corner, P2 the next one along the angle, P3 the next one across it
-        const x1 = this.x - (cos * length) / 2 + (sin * width) / 2
-        const y1 = this.y - (sin * length) / 2 - (cos * width) / 2
+        const x1 = center.x - (cos * length) / 2 + (sin * width) / 2
+        const y1 = center.y - (sin * length) / 2 - (cos * width) / 2
 
         this.killRegion = new RectangleRegion(
             x1,
