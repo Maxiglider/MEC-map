@@ -3,6 +3,7 @@ import { getSpawnedMonsterId, globals, udg_monsters, udg_spawned_monsters } from
 import { Constants } from '../../01_libraries/Constants'
 import type { RectangleRegion } from '../Region/RectangleRegion'
 import { hitboxOffsetLength } from './HitboxOffset'
+import { killRectHalfDiagonal } from './KillRectGeometry'
 import type { Monster } from './Monster'
 
 /**
@@ -92,6 +93,12 @@ export type ChunkEntry = {
     /** The hitbox offset of its monster type (see HitboxOffset): where its reach is centred, from its unit */
     offsetX: number
     offsetY: number
+    /**
+     * The kill rect a monster that moves carries, centred on its hitbox and turned with its facing: worked out at each
+     * check (see KillRectGeometry). 0, 0 for none - an immobile monster has its killRegion instead.
+     */
+    killRectWidth: number
+    killRectLength: number
     membership: Membership
 }
 
@@ -387,7 +394,9 @@ const getEntry = (
     killRegion?: RectangleRegion,
     obstacle = false,
     offsetX = 0,
-    offsetY = 0
+    offsetY = 0,
+    killRectWidth = 0,
+    killRectLength = 0
 ) => {
     const existing = membership.entry
 
@@ -401,11 +410,26 @@ const getEntry = (
         existing.obstacle = obstacle
         existing.offsetX = offsetX
         existing.offsetY = offsetY
+        existing.killRectWidth = killRectWidth
+        existing.killRectLength = killRectLength
 
         return existing
     }
 
-    const entry: ChunkEntry = { unit, reach, kind, id, monster, killRegion, obstacle, offsetX, offsetY, membership }
+    const entry: ChunkEntry = {
+        unit,
+        reach,
+        kind,
+        id,
+        monster,
+        killRegion,
+        obstacle,
+        offsetX,
+        offsetY,
+        killRectWidth,
+        killRectLength,
+        membership,
+    }
     membership.entry = entry
 
     return entry
@@ -487,7 +511,9 @@ const joinChunks = (
     killRegion?: RectangleRegion,
     obstacle = false,
     offsetX = 0,
-    offsetY = 0
+    offsetY = 0,
+    killRectWidth = 0,
+    killRectLength = 0
 ) => {
     if (shape.count === 0) {
         return false
@@ -500,7 +526,20 @@ const joinChunks = (
             continue
         }
 
-        const entry = getEntry(membership, unit, reach, kind, id, monster, killRegion, obstacle, offsetX, offsetY)
+        const entry = getEntry(
+            membership,
+            unit,
+            reach,
+            kind,
+            id,
+            monster,
+            killRegion,
+            obstacle,
+            offsetX,
+            offsetY,
+            killRectWidth,
+            killRectLength
+        )
 
         for (let i = 0; i < collected.count; i++) {
             addToChunk(tier, collected.indices[i], entry, membership)
@@ -527,6 +566,15 @@ export const forgetMonsterInChunks = (monster: Monster) => {
 }
 
 /**
+ * How far around the places it can stand a monster can be touched: its reach or the half diagonal of the kill rect
+ * it carries, the larger, both centred off its unit by its hitbox offset
+ */
+const paddingOf = (reach: number, offsetX: number, offsetY: number, killRectWidth: number, killRectLength: number) => {
+    const killRectReach = killRectWidth > 0 ? killRectHalfDiagonal(killRectWidth, killRectLength) : 0
+    return (reach > killRectReach ? reach : killRectReach) + hitboxOffsetLength(offsetX, offsetY)
+}
+
+/**
  * Puts a monster of a level in the chunks it can be found in. Called whenever its unit appears; a
  * monster nothing can touch is left out of the index entirely.
  */
@@ -540,8 +588,10 @@ export const registerMonsterInChunks = (monster: Monster) => {
     const monsterType = monster.getMonsterType()
     const reach = monsterType?.getImmolationRadius() ?? 0
     const killRegion = monster.getKillRegion()
+    // an immobile monster lays its kill rect once, as its killRegion; any other carries it
+    const movingKillRect = killRegion ? undefined : monsterType?.getKillRectDimensions()
 
-    if (reach <= 0 && !killRegion) {
+    if (reach <= 0 && !killRegion && !movingKillRect) {
         // no immolation and no kill rect is no contact: the hero passes through it
         return
     }
@@ -550,8 +600,9 @@ export const registerMonsterInChunks = (monster: Monster) => {
     const offsetY = monsterType?.getHitboxOffsetY() ?? 0
 
     shape.count = 0
-    // its reach is centred off its unit, by as much as its offset whichever way it faces
-    shape.padding = reach + hitboxOffsetLength(offsetX, offsetY)
+    // its reach is centred off its unit, by as much as its offset whichever way it faces, and so is the kill rect it
+    // carries, which reaches as far as its half diagonal whichever way it turns
+    shape.padding = paddingOf(reach, offsetX, offsetY, movingKillRect?.width ?? 0, movingKillRect?.height ?? 0)
     monster.describeContactArea(areaBuilder)
 
     const membership = getMonsterMembership(monster.getId())
@@ -569,7 +620,9 @@ export const registerMonsterInChunks = (monster: Monster) => {
             killRegion,
             obstacle,
             offsetX,
-            offsetY
+            offsetY,
+            movingKillRect?.width ?? 0,
+            movingKillRect?.height ?? 0
         )
     ) {
         state.monsterCount++
@@ -600,7 +653,10 @@ export const registerSpawnedUnitInChunks = (
         state.spawnedCount--
     }
 
-    if (!state.isInitialized || reach <= 0) {
+    const monsterType = udg_spawned_monsters[handleId]
+    const killRect = monsterType?.getKillRectDimensions()
+
+    if (!state.isInitialized || (reach <= 0 && !killRect)) {
         return
     }
 
@@ -610,12 +666,11 @@ export const registerSpawnedUnitInChunks = (
     membership.spawnedY2 = y2
     membership.spawnedLabel = label
 
-    const monsterType = udg_spawned_monsters[handleId]
     const offsetX = monsterType?.getHitboxOffsetX() ?? 0
     const offsetY = monsterType?.getHitboxOffsetY() ?? 0
 
     shape.count = 0
-    shape.padding = reach + hitboxOffsetLength(offsetX, offsetY)
+    shape.padding = paddingOf(reach, offsetX, offsetY, killRect?.width ?? 0, killRect?.height ?? 0)
     areaBuilder.addSegment(x1, y1, x2, y2)
 
     // named by its registration number rather than its handle: a contact with it travels to every machine
@@ -634,7 +689,9 @@ export const registerSpawnedUnitInChunks = (
             undefined,
             obstacle,
             offsetX,
-            offsetY
+            offsetY,
+            killRect?.width ?? 0,
+            killRect?.height ?? 0
         )
     ) {
         state.spawnedCount++
@@ -977,7 +1034,7 @@ const repairSpawnedUnit = (membership: Membership) => {
     }
 
     shape.count = 0
-    shape.padding = entry.reach + hitboxOffsetLength(entry.offsetX, entry.offsetY)
+    shape.padding = paddingOf(entry.reach, entry.offsetX, entry.offsetY, entry.killRectWidth, entry.killRectLength)
     areaBuilder.addSegment(membership.spawnedX1, membership.spawnedY1, membership.spawnedX2, membership.spawnedY2)
     areaBuilder.addPoint(GetUnitX(entry.unit), GetUnitY(entry.unit))
 
@@ -992,7 +1049,9 @@ const repairSpawnedUnit = (membership: Membership) => {
             undefined,
             entry.obstacle,
             entry.offsetX,
-            entry.offsetY
+            entry.offsetY,
+            entry.killRectWidth,
+            entry.killRectLength
         )
     ) {
         state.spawnedCount++

@@ -6,6 +6,7 @@ import { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
 import type { ChunkEntry } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { forEachMonsterAround, MAX_SWEPT_STEP } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { hitboxCenter } from '../../04_STRUCTURES/Monster/HitboxOffset'
+import { killRectHalfDiagonal, squaredDistanceStepToKillRect } from '../../04_STRUCTURES/Monster/KillRectGeometry'
 import type { RectangleRegion } from '../../04_STRUCTURES/Region/RectangleRegion'
 import { previewKillingEffect } from '../Death/AsyncKillingEffects'
 import { applyContact, awaitKillingContact, CONTACT_KIND, findContactUnit, sendAsyncContact } from './AsyncHeroSync'
@@ -283,6 +284,39 @@ const touchesKillRegion = (context: ContactContext, killRegion: RectangleRegion)
 }
 
 /**
+ * Whether the collision circle of the hero touches, on its way, the kill rect a monster that moves carries: centred
+ * on its hitbox and turned with its facing, where it stands now. Rejected on the circle around the rect first, before
+ * its facing is even read.
+ */
+const touchesMovingKillRect = (context: ContactContext, entry: ChunkEntry) => {
+    const unit = entry.unit
+    const center = hitboxCenter(unit, entry.offsetX, entry.offsetY)
+    const x = center.x
+    const y = center.y
+    const radius = context.heroRadius
+    const around = killRectHalfDiagonal(entry.killRectWidth, entry.killRectLength) + radius
+
+    if (squaredDistanceToStep(context.fromX, context.fromY, context.toX, context.toY, x, y) > around * around) {
+        return false
+    }
+
+    return (
+        squaredDistanceStepToKillRect(
+            x,
+            y,
+            GetUnitFacing(unit),
+            entry.killRectWidth,
+            entry.killRectLength,
+            context.fromX,
+            context.fromY,
+            context.toX,
+            context.toY
+        ) <=
+        radius * radius
+    )
+}
+
+/**
  * The hero whose contacts the chunks are currently being asked about. Held here rather than passed
  * along, so that the very same function can be given to the index at every tick of every hero
  * instead of a new one each time.
@@ -298,6 +332,11 @@ const testChunkEntry = (entry: ChunkEntry) => {
 
     // touched by its kill rect, the monster is not asked about its reach as well: it would count twice
     if (entry.killRegion !== undefined && touchesKillRegion(queried.context, entry.killRegion)) {
+        addTouchedIfThere(queried.context, entry.unit, entry.kind, entry.id)
+        return
+    }
+
+    if (entry.killRectLength > 0 && touchesMovingKillRect(queried.context, entry)) {
         addTouchedIfThere(queried.context, entry.unit, entry.kind, entry.id)
         return
     }

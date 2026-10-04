@@ -6,33 +6,10 @@ import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { RectangleRegion } from '../Region/RectangleRegion'
 import { registerMonsterInChunks, type ContactAreaBuilder } from './ContactChunks'
 import { hitboxCenterAt } from './HitboxOffset'
+import { computeKillRectCorners } from './KillRectGeometry'
 import { Monster } from './Monster'
 import { MonsterType } from './MonsterType'
 import { NewImmobileMonster } from './Monster_functions'
-
-/**
- * The corners of a kill rect centred on cx, cy and turned by angle (degrees): its length along the angle, its width
- * across. Corner i is at killRectCorners.x[i], y[i], in order around it: P1, then P2 along the angle, then the two
- * across. Held here until the next call, the rect drawn under the cursor asking for them at every frame.
- */
-export const killRectCorners = { x: [0, 0, 0, 0], y: [0, 0, 0, 0] }
-
-export const computeKillRectCorners = (cx: number, cy: number, angle: number, width: number, length: number) => {
-    const cos = Cos(angle * bj_DEGTORAD)
-    const sin = Sin(angle * bj_DEGTORAD)
-    const corners = killRectCorners
-
-    corners.x[0] = cx - (cos * length) / 2 + (sin * width) / 2
-    corners.y[0] = cy - (sin * length) / 2 - (cos * width) / 2
-    corners.x[1] = corners.x[0] + cos * length
-    corners.y[1] = corners.y[0] + sin * length
-    corners.x[2] = corners.x[1] - sin * width
-    corners.y[2] = corners.y[1] + cos * width
-    corners.x[3] = corners.x[0] - sin * width
-    corners.y[3] = corners.y[0] + cos * width
-
-    return corners
-}
 
 export class MonsterNoMove extends Monster {
     x: number

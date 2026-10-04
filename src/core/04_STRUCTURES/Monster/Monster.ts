@@ -5,6 +5,7 @@ import { udg_monsters } from '../../../../globals'
 import { ServiceManager } from '../../../Services'
 import { GetLocZ } from '../../../Utils/LocationUtils'
 import { createTimer } from '../../../Utils/mapUtils'
+import { DrawLine } from '../../01_libraries/Draw_lines'
 import { ColorString2Id } from '../../01_libraries/Init_colorCodes'
 import { IsColorString } from '../../06_COMMANDS/Helpers/Command_functions'
 import {
@@ -28,8 +29,13 @@ import type { ContactAreaBuilder } from './ContactChunks'
 import { forgetMonsterInChunks, registerMonsterInChunks, unregisterMonsterFromChunks } from './ContactChunks'
 import { hitboxCenter } from './HitboxOffset'
 import { isImmolationSystemEnabled } from './Immolation_system'
+import { computeKillRectCorners } from './KillRectGeometry'
 import { MonsterType } from './MonsterType'
 import { monstersClickable } from './trig_Monsters_clickable_set_life'
+
+/** How a kill rect is drawn by -debugCollisions, as the ones of the immobile monsters and of the doors */
+const KILL_RECT_LINE_COLOR = 'green'
+const KILL_RECT_LINE_WIDTH = 1
 
 /** Some circle mob shapes reach well past their radius, so the circle is taken generously */
 const CIRCLE_MOB_REACH_FACTOR = 5
@@ -494,10 +500,10 @@ export abstract class Monster {
      * seen only where they are shown.
      */
     protected refreshKillRectLandmark = () => {
-        const killRegion = this.getKillRegion()
-        if (!killRegion) {
-            return
+        for (const line of this.movingKillRectLines) {
+            DestroyLightning(line)
         }
+        this.movingKillRectLines = []
 
         const isShown =
             !!this.u &&
@@ -507,12 +513,37 @@ export abstract class Monster {
             !IsUnitHidden(this.u) &&
             isAnyoneDisplayingCollisionLandmarks()
 
-        killRegion.debugRects(false)
-        if (isShown) {
-            killRegion.setDebugShownLocally(isLocallyDisplayingCollisionLandmarks())
-            killRegion.debugRects(true)
+        // an immobile monster's kill rect, laid once: its region draws itself
+        const killRegion = this.getKillRegion()
+        if (killRegion) {
+            killRegion.debugRects(false)
+            if (isShown) {
+                killRegion.setDebugShownLocally(isLocallyDisplayingCollisionLandmarks())
+                killRegion.debugRects(true)
+            }
+            return
         }
+
+        // the kill rect a monster that moves carries: four lines it takes along, moved where it is shown
+        const dimensions = this.getMonsterType()?.getKillRectDimensions()
+        if (!dimensions || !isShown) {
+            return
+        }
+
+        this.isMovingKillRectShownLocally = isLocallyDisplayingCollisionLandmarks()
+        for (let i = 0; i < 4; i++) {
+            const line = DrawLine(0, 0, 1, 1, KILL_RECT_LINE_COLOR, KILL_RECT_LINE_WIDTH)
+            line && this.movingKillRectLines.push(line)
+        }
+        this.applyLandmarkVisibility()
+        // not placed yet: the next move places them whatever the landmark was
+        this.landmarkX = NaN
     }
+
+    /** The lines of the kill rect it carries while it moves, made by refreshKillRectLandmark */
+    private movingKillRectLines: lightning[] = []
+    /** Whether -debugCollisions shows them on this machine: a local value, which only says how they are drawn */
+    private isMovingKillRectShownLocally = false
 
     /**
      * Whether its landmark is hidden on this machine, while -setMonsterHitboxOffset clicks shows another one under the
@@ -533,6 +564,11 @@ export abstract class Monster {
     private applyLandmarkVisibility = () => {
         this.collisionLandmarkEffect &&
             BlzSetSpecialEffectAlpha(this.collisionLandmarkEffect, this.isLandmarkHiddenLocally ? 0 : 255)
+
+        const linesAlpha = this.isMovingKillRectShownLocally && !this.isLandmarkHiddenLocally ? 1 : 0
+        for (const line of this.movingKillRectLines) {
+            SetLightningColor(line, 1, 1, 1, linesAlpha)
+        }
     }
 
     /** How far below its unit the landmark stands, so that its circle lies at the unit's feet */
@@ -541,6 +577,7 @@ export abstract class Monster {
     private landmarkX = NaN
     private landmarkY = NaN
     private landmarkFlyHeight = NaN
+    private landmarkFacing = NaN
 
     /** Whether the landmark was last built for a hidden unit, so the change is noticed without rebuilding it */
     private landmarkWasHidden = false
@@ -561,7 +598,7 @@ export abstract class Monster {
 
     /** Local: run only where the landmarks are shown */
     moveCollisionLandmark = () => {
-        if (!this.collisionLandmarkEffect || !this.u) {
+        if ((!this.collisionLandmarkEffect && this.movingKillRectLines.length === 0) || !this.u) {
             return
         }
 
@@ -571,19 +608,44 @@ export abstract class Monster {
         const x = center.x
         const y = center.y
         const flyHeight = GetUnitFlyHeight(this.u)
-        if (x === this.landmarkX && y === this.landmarkY && flyHeight === this.landmarkFlyHeight) {
+        // the kill rect it carries turns with it, standing still or not
+        const facing = this.movingKillRectLines.length > 0 ? GetUnitFacing(this.u) : 0
+        if (
+            x === this.landmarkX &&
+            y === this.landmarkY &&
+            flyHeight === this.landmarkFlyHeight &&
+            facing === this.landmarkFacing
+        ) {
             return
         }
         this.landmarkX = x
         this.landmarkY = y
         this.landmarkFlyHeight = flyHeight
+        this.landmarkFacing = facing
 
-        BlzSetSpecialEffectPosition(
-            this.collisionLandmarkEffect,
-            x,
-            y,
-            GetLocZ(x, y) + flyHeight - this.landmarkZOffset
-        )
+        this.collisionLandmarkEffect &&
+            BlzSetSpecialEffectPosition(
+                this.collisionLandmarkEffect,
+                x,
+                y,
+                GetLocZ(x, y) + flyHeight - this.landmarkZOffset
+            )
+
+        const dimensions = this.movingKillRectLines.length > 0 && this.getMonsterType()?.getKillRectDimensions()
+        if (dimensions) {
+            const corners = computeKillRectCorners(x, y, facing, dimensions.width, dimensions.height)
+            for (let i = 0; i < this.movingKillRectLines.length; i++) {
+                const next = (i + 1) % 4
+                MoveLightning(
+                    this.movingKillRectLines[i],
+                    false,
+                    corners.x[i],
+                    corners.y[i],
+                    corners.x[next],
+                    corners.y[next]
+                )
+            }
+        }
     }
 
     delete = () => {

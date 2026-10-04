@@ -5,9 +5,10 @@ import { Constants } from '../../01_libraries/Constants'
 import { DrawLine } from '../../01_libraries/Draw_lines'
 import { Text } from '../../01_libraries/Text'
 import { requestContactChunksRebuild } from '../../04_STRUCTURES/Monster/ContactChunks'
+import { computeKillRectCorners } from '../../04_STRUCTURES/Monster/KillRectGeometry'
 import { Monster } from '../../04_STRUCTURES/Monster/Monster'
 import { MONSTER_NEAR_DIFF_MAX } from '../../04_STRUCTURES/Monster/MonsterArray'
-import { computeKillRectCorners, MonsterNoMove } from '../../04_STRUCTURES/Monster/MonsterNoMove'
+import { MonsterNoMove } from '../../04_STRUCTURES/Monster/MonsterNoMove'
 import type { RectangleRegion } from '../../04_STRUCTURES/Region/RectangleRegion'
 import { collisionLandmarkZOffset } from '../../07_TRIGGERS/CollisionLandmarks/CollisionLandmarkEffect'
 import { getAsyncMousePosition } from '../../Async_slide/AsyncMouse'
@@ -19,6 +20,8 @@ const FOLLOW_PERIOD = 0.01
 /** The circle shown for a monster type without immolation, whose offset still moves its kill rect */
 const MIN_CIRCLE_RADIUS = 16
 const RECT_LINE_COLOR = 'yellow'
+/** As the lines -debugCollisions draws the kill rect of a monster that moves with */
+const MOVING_KILL_RECT_LINE_WIDTH = 1
 
 /**
  * -setMonsterHitboxOffset clicks: a first click picks a monster of the making level, a second one is where the centre
@@ -104,6 +107,11 @@ export class MakeMonsterHitboxOffset extends Make {
             )
             this.hiddenKillRegion = killRegion
             killRegion.setDebugHiddenForPlayer(this.makerOwner, true)
+            Text.mkP(this.makerOwner, 'click where the centre of its kill rect goes, -cancel to let it go')
+        } else if (dimensions && monster.u) {
+            // the kill rect a monster that moves carries, turned as it faces now; its own lines are hidden with its
+            // circle just below
+            this.createRect(GetUnitFacing(monster.u), dimensions.width, dimensions.height, MOVING_KILL_RECT_LINE_WIDTH)
             Text.mkP(this.makerOwner, 'click where the centre of its kill rect goes, -cancel to let it go')
         } else {
             this.createCircle(monsterType.getImmolationRadius())

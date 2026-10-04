@@ -589,7 +589,7 @@ export const initExecuteCommandMake_monsters = () => {
         group,
         argDescription: '<monsterLabel> <width> <height>',
         description:
-            'Sets dimensions of a rectangle kill zone around the immobile monsters of that type, turned with their angle: height along it, width across (use when circle kill zone is not adapted)',
+            'Sets dimensions of a rectangle kill zone around the monsters of that type, in addition to their immolation circle: height along their angle, width across. An immobile monster lays it once, turned with its angle; a monster that moves carries it, turned with its facing',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
             if (nbParam !== 3) {
                 return USAGE
