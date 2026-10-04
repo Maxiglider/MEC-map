@@ -133,3 +133,69 @@ export const squaredDistanceStepToKillRect = (
 
     return best
 }
+
+/** Where pushOutOfKillRect puts the point it gives back, held here until the next call */
+export const killRectPushedPoint = { x: 0, y: 0 }
+
+/**
+ * The point nearest to px, py that stands at least margin away from the kill rect centred on cx, cy and turned by
+ * angle, in killRectPushedPoint: px, py itself when it already does. A point inside leaves through the nearest side,
+ * as RectangleRegion.pushOut does for the kill rect of an immobile monster.
+ * @return whether the point had to be moved
+ */
+export const pushOutOfKillRect = (
+    cx: number,
+    cy: number,
+    angle: number,
+    width: number,
+    length: number,
+    px: number,
+    py: number,
+    margin: number
+) => {
+    const cos = Cos(angle * bj_DEGTORAD)
+    const sin = Sin(angle * bj_DEGTORAD)
+    const halfLength = length / 2
+    const halfWidth = width / 2
+
+    // the point in the frame of the rect: u along its angle, v across
+    const u = (px - cx) * cos + (py - cy) * sin
+    const v = (py - cy) * cos - (px - cx) * sin
+
+    const clampedU = u < -halfLength ? -halfLength : u > halfLength ? halfLength : u
+    const clampedV = v < -halfWidth ? -halfWidth : v > halfWidth ? halfWidth : v
+
+    let newU: number
+    let newV: number
+
+    if (clampedU !== u || clampedV !== v) {
+        const outU = u - clampedU
+        const outV = v - clampedV
+        const distance = SquareRoot(outU * outU + outV * outV)
+
+        if (distance >= margin) {
+            killRectPushedPoint.x = px
+            killRectPushedPoint.y = py
+            return false
+        }
+
+        newU = clampedU + (outU / distance) * margin
+        newV = clampedV + (outV / distance) * margin
+    } else {
+        // inside: out through the nearest side
+        newU = u
+        newV = v
+        const toSideU = halfLength - (u < 0 ? -u : u)
+        const toSideV = halfWidth - (v < 0 ? -v : v)
+
+        if (toSideU <= toSideV) {
+            newU = u < 0 ? -halfLength - margin : halfLength + margin
+        } else {
+            newV = v < 0 ? -halfWidth - margin : halfWidth + margin
+        }
+    }
+
+    killRectPushedPoint.x = cx + newU * cos - newV * sin
+    killRectPushedPoint.y = cy + newU * sin + newV * cos
+    return true
+}

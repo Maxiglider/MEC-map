@@ -3,6 +3,7 @@ import type { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
 import type { ChunkEntry } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { forEachMonsterAround } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { hitboxCenter } from '../../04_STRUCTURES/Monster/HitboxOffset'
+import { killRectPushedPoint, pushOutOfKillRect } from '../../04_STRUCTURES/Monster/KillRectGeometry'
 import type { MutablePoint } from '../../04_STRUCTURES/Region/RectangleRegion'
 
 /**
@@ -72,6 +73,29 @@ const avoidObstacle = (entry: ChunkEntry) => {
     ) {
         point.x = pushedOutOfRect.x
         point.y = pushedOutOfRect.y
+    }
+
+    // the kill rect an obstacle that moves carries: centred on its hitbox, turned with its facing, as for a contact
+    if (entry.killRectLength > 0) {
+        const center = hitboxCenter(unit, entry.offsetX, entry.offsetY)
+        const centerX = center.x
+        const centerY = center.y
+
+        if (
+            pushOutOfKillRect(
+                centerX,
+                centerY,
+                GetUnitFacing(unit),
+                entry.killRectWidth,
+                entry.killRectLength,
+                point.x,
+                point.y,
+                queried.heroRadius
+            )
+        ) {
+            point.x = killRectPushedPoint.x
+            point.y = killRectPushedPoint.y
+        }
     }
 }
 
