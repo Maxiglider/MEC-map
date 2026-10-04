@@ -2,7 +2,7 @@ import { globals } from '../../../../globals'
 import { IDestroyable, MemoryHandler } from '../../../Utils/MemoryHandler'
 import { emptyOject } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
-import { DefineDrawLineType, DrawLine } from '../../01_libraries/Draw_lines'
+import { DefineDrawLineType, DrawLine, setLineAlpha } from '../../01_libraries/Draw_lines'
 import type { MonsterSpawn } from '../MonsterSpawn/MonsterSpawn'
 
 export const OFFSET_FOR_START_LINE_NOT_SPAWNED_MONSTERS_TO_BE_CONSIDERED_OUT = 4
@@ -355,7 +355,7 @@ export abstract class MECRegion {
     private applyDebugVisibility() {
         const alpha = this.isDebugHiddenLocally || !this.isDebugShownLocally ? 0 : 1
         for (const lightning of this.debugLightnings) {
-            SetLightningColor(lightning, 1, 1, 1, alpha)
+            setLineAlpha(lightning, alpha)
         }
     }
 

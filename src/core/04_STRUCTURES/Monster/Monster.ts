@@ -5,7 +5,7 @@ import { udg_monsters } from '../../../../globals'
 import { ServiceManager } from '../../../Services'
 import { GetLocZ } from '../../../Utils/LocationUtils'
 import { createTimer } from '../../../Utils/mapUtils'
-import { DrawLine } from '../../01_libraries/Draw_lines'
+import { DrawLine, setLineAlpha } from '../../01_libraries/Draw_lines'
 import { ColorString2Id } from '../../01_libraries/Init_colorCodes'
 import { IsColorString } from '../../06_COMMANDS/Helpers/Command_functions'
 import {
@@ -567,7 +567,7 @@ export abstract class Monster {
 
         const linesAlpha = this.isMovingKillRectShownLocally && !this.isLandmarkHiddenLocally ? 1 : 0
         for (const line of this.movingKillRectLines) {
-            SetLightningColor(line, 1, 1, 1, linesAlpha)
+            setLineAlpha(line, linesAlpha)
         }
     }
 

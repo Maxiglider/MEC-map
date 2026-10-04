@@ -1,7 +1,7 @@
 import { MemoryHandler } from 'Utils/MemoryHandler'
 import { getUdgEscapers } from '../../../../globals'
 import { Constants } from '../../01_libraries/Constants'
-import { DrawLine } from '../../01_libraries/Draw_lines'
+import { DrawLine, setLineAlpha } from '../../01_libraries/Draw_lines'
 import {
     isAnyoneDisplayingCollisionLandmarks,
     isLocallyDisplayingCollisionLandmarks,
@@ -280,7 +280,7 @@ export class KeyAndDoor {
             const next = (i + 1) % 4
             const line = DrawLine(xs[i], ys[i], xs[next], ys[next], KILL_RECT_LINE_COLOR, KILL_RECT_LINE_WIDTH)
             if (line) {
-                !isShownHere && SetLightningColor(line, 1, 1, 1, 0)
+                !isShownHere && setLineAlpha(line, 0)
                 this.killRectLines.push(line)
             }
         }

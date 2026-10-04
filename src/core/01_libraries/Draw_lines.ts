@@ -136,3 +136,11 @@ export const DefineDrawLineType = (colorName: string, width: number) => {
     currentColor = colorNameToColorNumber[colorName]
     currentWidth = width
 }
+
+/**
+ * Sees a line through, or not, keeping its colour: SetLightningColor sets the four of them, and a line given 1, 1, 1
+ * for its colour turns white whatever it was drawn with. Visual only, so it may differ from one machine to another.
+ */
+export const setLineAlpha = (line: lightning, alpha: number) => {
+    SetLightningColor(line, GetLightningColorR(line), GetLightningColorG(line), GetLightningColorB(line), alpha)
+}

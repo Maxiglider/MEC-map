@@ -2,7 +2,7 @@ import { Timer } from 'w3ts'
 import { GetLocZ } from '../../../Utils/LocationUtils'
 import { createTimer } from '../../../Utils/mapUtils'
 import { Constants } from '../../01_libraries/Constants'
-import { DrawLine } from '../../01_libraries/Draw_lines'
+import { DrawLine, setLineAlpha } from '../../01_libraries/Draw_lines'
 import { Text } from '../../01_libraries/Text'
 import { requestContactChunksRebuild } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { computeKillRectCorners } from '../../04_STRUCTURES/Monster/KillRectGeometry'
@@ -148,7 +148,7 @@ export class MakeMonsterHitboxOffset extends Make {
                 lineWidth
             )
             if (line) {
-                !isMaker && SetLightningColor(line, 1, 1, 1, 0)
+                !isMaker && setLineAlpha(line, 0)
                 this.rectLines.push(line)
             }
         }

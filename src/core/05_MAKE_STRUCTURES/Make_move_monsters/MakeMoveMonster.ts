@@ -1,5 +1,5 @@
 import { createEvent } from '../../../Utils/mapUtils'
-import { DrawLine } from '../../01_libraries/Draw_lines'
+import { DrawLine, setLineAlpha } from '../../01_libraries/Draw_lines'
 import { Text } from '../../01_libraries/Text'
 import { Monster } from '../../04_STRUCTURES/Monster/Monster'
 import { MONSTER_NEAR_DIFF_MAX } from '../../04_STRUCTURES/Monster/MonsterArray'
@@ -156,7 +156,7 @@ export class MakeMoveMonster extends Make {
         this.monster?.forEachPatrolSegment((x1, y1, x2, y2) => {
             const line = DrawLine(x1, y1, x2, y2, PATROL_LINE_COLOR, PATROL_LINE_WIDTH)
             if (line) {
-                !isMaker && SetLightningColor(line, 1, 1, 1, 0)
+                !isMaker && setLineAlpha(line, 0)
                 this.patrolSegments.push([x1, y1, x2, y2])
                 this.patrolLines.push(line)
             }

@@ -1,6 +1,6 @@
 import { udg_spawned_monster_units, udg_spawned_monsters } from '../../../../globals'
 import { GetLocZ } from '../../../Utils/LocationUtils'
-import { DrawLine } from '../../01_libraries/Draw_lines'
+import { DrawLine, setLineAlpha } from '../../01_libraries/Draw_lines'
 import { hitboxCenter } from '../../04_STRUCTURES/Monster/HitboxOffset'
 import { computeKillRectCorners } from '../../04_STRUCTURES/Monster/KillRectGeometry'
 import {
@@ -113,7 +113,7 @@ export const refreshSpawnedCollisionLandmarks = () => {
             for (let i = 0; i < 4; i++) {
                 const line = DrawLine(0, 0, 1, 1, KILL_RECT_LINE_COLOR, KILL_RECT_LINE_WIDTH)
                 if (line) {
-                    !isShownHere && SetLightningColor(line, 1, 1, 1, 0)
+                    !isShownHere && setLineAlpha(line, 0)
                     lines.push(line)
                 }
             }
