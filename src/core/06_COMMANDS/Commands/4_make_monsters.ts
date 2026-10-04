@@ -409,7 +409,7 @@ export const initExecuteCommandMake_monsters = () => {
     //-setMonsterColor(setmc) <monsterLabel> <color>|none
     registerCommand({
         name: 'setMonsterColor',
-        alias: ['setmc'],
+        alias: ['setmcr'],
         group,
         argDescription: '<monsterLabel> <color>|none',
         description: 'Sets the color every unit of this monster type wears, or none to keep its owner color',
