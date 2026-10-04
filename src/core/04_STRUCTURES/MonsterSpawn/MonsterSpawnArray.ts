@@ -97,6 +97,9 @@ export class MonsterSpawnArray extends BaseArray<MonsterSpawn> {
                 monsterSpawn.setKeepAliveForNextLevel(ms.keepAliveForNextLevel === true)
                 monsterSpawn.setFixedSpawnOffsetBounce(ms.fixedSpawnOffsetBounce)
                 monsterSpawn.setFixedSpawnOffsetMirrored(ms.fixedSpawnOffsetMirrored)
+                if (ms.moveSpeeds) {
+                    monsterSpawn.setMoveSpeeds(ms.moveSpeeds)
+                }
 
                 // Hide regions
                 if (ms.hideRegions) {

@@ -1,11 +1,13 @@
 import { getUdgMonsterTypes } from '../../../../globals'
 import { ServiceManager } from '../../../Services'
 import { IsBoolString, S2B } from '../../01_libraries/Basic_functions'
+import { Constants } from '../../01_libraries/Constants'
 import { Text } from '../../01_libraries/Text'
-import { MonsterDirectionMode } from '../../04_STRUCTURES/MonsterSpawn/MonsterSpawn'
+import { MonsterDirectionMode, MOVE_SPEEDS_MIN_PART_LENGTH } from '../../04_STRUCTURES/MonsterSpawn/MonsterSpawn'
+import { TrapezeRegion } from '../../04_STRUCTURES/Region/TrapezeRegion'
 import { MakeMECRegionMode } from '../../05_MAKE_STRUCTURES/Make_create_region/MakeMECRegion'
 import { MakeMonsterSpawnKind } from '../../05_MAKE_STRUCTURES/Make_monster_spawn/MakeMonsterSpawn'
-import { USAGE } from '../Helpers/Command_functions'
+import { CmdParam, USAGE } from '../Helpers/Command_functions'
 
 export const initExecuteCommandMake_spawns = () => {
     const { registerCommand } = ServiceManager.getService('Cmd')
@@ -388,6 +390,75 @@ export const initExecuteCommandMake_spawns = () => {
 
             monsterSpawn.setInitialDelay(S2I(param2))
             Text.mkP(escaper.getPlayer(), 'Delay changed')
+            return true
+        },
+    })
+
+    //-setMonsterSpawnMoveSpeeds(setmsms) <label> <speed1> <speed2> [<otherSpeeds...>] | default
+    registerCommand({
+        name: 'setMonsterSpawnMoveSpeeds',
+        alias: ['setmsms'],
+        group,
+        argDescription: '<label> <speed1> <speed2> [<otherSpeeds...>] | <label> default',
+        description:
+            "Cuts the walk of each monster of the spawn into as many equal parts as speeds given, each walked at the speed of the monster's type times its speed (0.5 for half, 2 for double). Each part has to be at least 128 long. default walks the whole of it at the speed of the type again",
+        cb: ({ cmd, nbParam, param1, param2 }, escaper) => {
+            if (nbParam < 2) {
+                return USAGE
+            }
+
+            const monsterSpawn = escaper.getMakingLevel().monsterSpawns.getByLabel(param1)
+            if (!monsterSpawn) {
+                Text.erP(escaper.getPlayer(), 'unknown monster spawn "' + param1 + '" in this level')
+                return true
+            }
+
+            if (nbParam === 2 && param2 === 'default') {
+                monsterSpawn.setMoveSpeeds([])
+                Text.mkP(escaper.getPlayer(), 'monsters of this spawn walk at the speed of their type again')
+                return true
+            }
+
+            if (nbParam < 3) {
+                return USAGE
+            }
+
+            const speeds: number[] = []
+            for (let i = 2; i <= nbParam; i++) {
+                const speed = S2R(CmdParam(cmd, i))
+                if (speed <= 0) {
+                    Text.erP(escaper.getPlayer(), `wrong speed "${CmdParam(cmd, i)}": it has to be above 0`)
+                    return true
+                }
+                speeds.push(speed)
+            }
+
+            // each part long enough to be seen by the checks however fast it is walked
+            const region = monsterSpawn.getMecRegion()
+            const length = region instanceof TrapezeRegion ? region.getLength() : 0
+            const maxParts = Math.floor(length / MOVE_SPEEDS_MIN_PART_LENGTH)
+            if (speeds.length > maxParts) {
+                Text.erP(
+                    escaper.getPlayer(),
+                    `too many speeds: the zone of this spawn, ${length} long, holds ${maxParts} parts of at least ${MOVE_SPEEDS_MIN_PART_LENGTH}`
+                )
+                return true
+            }
+
+            const baseSpeed = monsterSpawn.getMonsterType().getUnitMoveSpeed()
+            monsterSpawn.setMoveSpeeds(speeds)
+            Text.mkP(
+                escaper.getPlayer(),
+                `monsters of this spawn now walk ${speeds.length} parts at ${speeds.join(' ')}`
+            )
+
+            const maxSpeed = baseSpeed * monsterSpawn.getMaxMoveSpeedFactor()
+            if (maxSpeed > Constants.MAX_MOVE_SPEED) {
+                Text.mkP(
+                    escaper.getPlayer(),
+                    `the fastest part would be ${R2I(maxSpeed)}: it is walked at ${Constants.MAX_MOVE_SPEED}, the most a unit can`
+                )
+            }
             return true
         },
     })
