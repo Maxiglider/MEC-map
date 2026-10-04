@@ -260,6 +260,8 @@ const throwShell = (
         shellSpeed * getRaceSkillShellLifeTime()
     )
     const shellUnit = shell.unite
+    // off the obstacles as a ball off a wall, as fast
+    shell.bouncesOnObstacles = true
 
     shell.onDestroy = () => clearOnKillHandler(shellUnit)
 

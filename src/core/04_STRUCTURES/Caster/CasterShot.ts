@@ -1,11 +1,26 @@
 import { createTimer } from 'Utils/mapUtils'
 import { Timer } from 'w3ts'
 import { globals, registerSpawnedMonster, unregisterSpawnedMonster } from '../../../../globals'
-import { forgetSpawnedUnitInChunks, registerSpawnedUnitInChunks } from '../Monster/ContactChunks'
+import type { ChunkEntry } from '../Monster/ContactChunks'
+import { forEachMonsterAround, forgetSpawnedUnitInChunks, registerSpawnedUnitInChunks } from '../Monster/ContactChunks'
+import { hitboxCenter } from '../Monster/HitboxOffset'
+import { killRectPushedPoint, pushOutOfKillRect } from '../Monster/KillRectGeometry'
 import { NewImmobileMonster } from '../Monster/Monster_functions'
 import { MonsterType } from '../Monster/MonsterType'
+import type { MutablePoint } from '../Region/RectangleRegion'
 
 const PERIOD = 0.01
+
+/** The size a shot bounces with when its type has no immolation to tell it */
+const MIN_BOUNCE_RADIUS = 16
+
+/** The shot bouncing at this step, held here so that one function can be given to the chunks for all of them */
+const bouncing = {
+    shot: undefined as CasterShot | undefined,
+    hasBounced: false,
+}
+
+const pushedOutOfRect: MutablePoint = { x: 0, y: 0 }
 
 export class CasterShot {
     x: number
@@ -17,6 +32,13 @@ export class CasterShot {
     private trig: Timer
     /** Told once, whether the shot reached the end of its range or was destroyed before */
     onDestroy?: () => void
+    /**
+     * Whether it bounces off the obstacles (-setMonsterObstacle) rather than going through them, as a race shell does:
+     * its way turned as a ball's off a wall, its speed kept
+     */
+    bouncesOnObstacles = false
+    private reach: number
+    private bounceRadius: number
 
     constructor(monsterType: MonsterType, Xdep: number, Ydep: number, angle: number, speed: number, portee: number) {
         this.x = Xdep
@@ -26,11 +48,13 @@ export class CasterShot {
         this.nbTeleportationsRestantes = R2I(portee / speed / PERIOD)
         this.unite = NewImmobileMonster(monsterType, Xdep, Ydep, angle)
         registerSpawnedMonster(this.unite, monsterType)
+        this.reach = monsterType.getImmolationRadius()
+        this.bounceRadius = this.reach > 0 ? this.reach : MIN_BOUNCE_RADIUS
 
         // the whole of its flight, told once: it is destroyed at the end of its range
         registerSpawnedUnitInChunks(
             this.unite,
-            monsterType.getImmolationRadius(),
+            this.reach,
             Xdep,
             Ydep,
             Xdep + portee * CosBJ(angle),
@@ -41,8 +65,11 @@ export class CasterShot {
         const shot = this
 
         this.trig = createTimer(PERIOD, true, () => {
+            const fromX = shot.x
+            const fromY = shot.y
             shot.x = shot.x + shot.diffX
             shot.y = shot.y + shot.diffY
+            shot.bouncesOnObstacles && shot.bounce(fromX, fromY)
             if (shot.x >= globals.MAP_MIN_X && shot.x <= globals.MAP_MAX_X) {
                 SetUnitX(shot.unite, shot.x)
             }
@@ -55,6 +82,62 @@ export class CasterShot {
             }
         })
     }
+
+    /**
+     * Out of every obstacle the step went into, its way turned off the side it met. Run on every machine alike, from
+     * the obstacles' synced positions: the shot is a monster whose place the game reads.
+     */
+    private bounce = (fromX: number, fromY: number) => {
+        bouncing.shot = this
+        bouncing.hasBounced = false
+        forEachMonsterAround(fromX, fromY, this.x, this.y, this.bounceRadius, bounceOffObstacle)
+        bouncing.shot = undefined
+
+        if (!bouncing.hasBounced) {
+            return
+        }
+
+        BlzSetUnitFacingEx(this.unite, Atan2(this.diffY, this.diffX) * bj_RADTODEG)
+
+        // its flight from here: the line it was told at the start is no longer the one it is on
+        const steps = this.nbTeleportationsRestantes
+        registerSpawnedUnitInChunks(
+            this.unite,
+            this.reach,
+            this.x,
+            this.y,
+            this.x + this.diffX * steps,
+            this.y + this.diffY * steps,
+            'casterShot'
+        )
+    }
+
+    /** Put at x, y, out of a shape whose side it met there: its way turned off that side, as fast as before */
+    reboundTo = (x: number, y: number) => {
+        const normalX = x - this.x
+        const normalY = y - this.y
+        const normalLength = SquareRoot(normalX * normalX + normalY * normalY)
+
+        this.x = x
+        this.y = y
+
+        if (normalLength <= 0) {
+            return
+        }
+
+        const nx = normalX / normalLength
+        const ny = normalY / normalLength
+        const towards = this.diffX * nx + this.diffY * ny
+
+        // only a shot going into the side bounces: one already leaving it goes on
+        if (towards < 0) {
+            this.diffX = this.diffX - 2 * towards * nx
+            this.diffY = this.diffY - 2 * towards * ny
+            bouncing.hasBounced = true
+        }
+    }
+
+    getBounceRadius = () => this.bounceRadius
 
     isDestroyed = () => !this.unite
 
@@ -77,5 +160,62 @@ export class CasterShot {
         ;(this.unite as any) = null
         this.trig?.destroy()
         ;(this.trig as any) = null
+    }
+}
+
+/** The shape an obstacle has for a contact - its circle, its kill rect - the bouncing shot is taken out of */
+const bounceOffObstacle = (entry: ChunkEntry) => {
+    const shot = bouncing.shot
+    // a temporarily disabled obstacle is out of the way, as it is for a hero
+    if (!shot || !entry.obstacle || entry.unit === shot.unite || entry.monster?.isDisabled()) {
+        return
+    }
+
+    const unit = entry.unit
+    if (GetUnitTypeId(unit) === 0 || !IsUnitAliveBJ(unit) || IsUnitHidden(unit)) {
+        return
+    }
+
+    const radius = shot.getBounceRadius()
+
+    if (entry.reach > 0) {
+        const center = hitboxCenter(unit, entry.offsetX, entry.offsetY)
+        const centerX = center.x
+        const centerY = center.y
+        const edge = entry.reach + radius
+        const dx = shot.x - centerX
+        const dy = shot.y - centerY
+        const squaredDistance = dx * dx + dy * dy
+
+        // right on the centre, no side is met more than another
+        if (squaredDistance < edge * edge && squaredDistance > 0) {
+            const distance = SquareRoot(squaredDistance)
+            shot.reboundTo(centerX + (dx / distance) * edge, centerY + (dy / distance) * edge)
+        }
+    }
+
+    if (entry.killRegion !== undefined && entry.killRegion.pushOut(shot.x, shot.y, radius, pushedOutOfRect)) {
+        shot.reboundTo(pushedOutOfRect.x, pushedOutOfRect.y)
+    }
+
+    if (entry.killRectLength > 0) {
+        const center = hitboxCenter(unit, entry.offsetX, entry.offsetY)
+        const centerX = center.x
+        const centerY = center.y
+
+        if (
+            pushOutOfKillRect(
+                centerX,
+                centerY,
+                GetUnitFacing(unit),
+                entry.killRectWidth,
+                entry.killRectLength,
+                shot.x,
+                shot.y,
+                radius
+            )
+        ) {
+            shot.reboundTo(killRectPushedPoint.x, killRectPushedPoint.y)
+        }
     }
 }
