@@ -277,6 +277,21 @@ export class MonsterType {
 
     isObstacle = () => this.obstacle
 
+    /** False removes the shadow of its units (-setMonsterShadow) */
+    private shadow = true
+
+    setShadow = (shadow: boolean): boolean => {
+        if (this.shadow === shadow) {
+            return false
+        }
+        this.shadow = shadow
+        // a unit cannot be given its shadow back: they are all made again
+        this.refresh()
+        return true
+    }
+
+    hasShadow = () => this.shadow
+
     getKillingEffectStr = () => {
         return this.killingEffectStr
     }
@@ -519,6 +534,9 @@ export class MonsterType {
         if (this.obstacle) {
             display = display + space + 'obstacle'
         }
+        if (!this.shadow) {
+            display = display + space + 'noShadow'
+        }
         if (this.baseColorStr) {
             display = display + space + 'color_' + udg_colorCode[this.baseColorId] + this.baseColorStr + '|r'
         }
@@ -584,6 +602,10 @@ export class MonsterType {
 
         if (this.obstacle) {
             output['obstacle'] = true
+        }
+
+        if (!this.shadow) {
+            output['shadow'] = false
         }
 
         if (this.idlePeriod > 0) {

@@ -134,7 +134,8 @@ export const NewImmobileMonsterForPlayer = (
         SetUnitFlyHeight(monster, mt.getHeight(), 0)
     }
 
-    const shadow = getUdgEscapers().get(GetPlayerId(GetLocalPlayer()))?.getMonsterShadow()
+    // without shadow for everybody if its type says so (-setMonsterShadow), else for the players who chose so
+    const shadow = mt.hasShadow() && getUdgEscapers().get(GetPlayerId(GetLocalPlayer()))?.getMonsterShadow()
 
     if (shadow === false) {
         // Force toggle it to update the shadow

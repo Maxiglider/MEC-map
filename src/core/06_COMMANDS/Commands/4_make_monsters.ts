@@ -780,6 +780,38 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
+    //-setMonsterShadow(setmsw) <monsterLabel> <boolean>
+    registerCommand({
+        name: 'setMonsterShadow',
+        alias: ['setmsw'],
+        group,
+        argDescription: '<monsterLabel> <boolean>',
+        description:
+            'Whether the monsters of a type have a shadow: true by default, false removes it, for every player',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam !== 2 || !IsBoolString(param2)) {
+                return USAGE
+            }
+
+            const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (!monsterType) {
+                Text.erP(escaper.getPlayer(), 'unknown monster type "' + param1 + '"')
+                return true
+            }
+
+            const shadow = S2B(param2)
+            if (!monsterType.setShadow(shadow)) {
+                Text.erP(
+                    escaper.getPlayer(),
+                    'this monster type is already ' + (shadow ? 'with' : 'without') + ' shadow'
+                )
+                return true
+            }
+            Text.mkP(escaper.getPlayer(), 'monster type now ' + (shadow ? 'with' : 'without') + ' shadow')
+            return true
+        },
+    })
+
     //-removeMonsterKillRectDimensions(remmkrd) <monsterLabel> <width> <height>
     registerCommand({
         name: 'removeMonsterKillRectDimensions',
