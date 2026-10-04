@@ -91,6 +91,18 @@ export const NewImmobileMonsterForPlayer = (
         monster = Natives.UCreateUnit(p, unitTypeId, x, y, angle)
     }
 
+    // without shadow for everybody if its type says so (-setMonsterShadow), else for the players who chose so
+    const shadow = mt.hasShadow() && getUdgEscapers().get(GetPlayerId(GetLocalPlayer()))?.getMonsterShadow()
+
+    if (shadow === false) {
+        // Force toggle it to update the shadow
+        const skinId = BlzGetUnitSkin(monster)
+        BlzSetUnitSkin(monster, skinId === FourCC('hpea') ? FourCC('hfoo') : FourCC('hpea'))
+        BlzSetUnitSkin(monster, skinId)
+    } else {
+        // Unfortunately we can't disable the skin, you'll have to recreate the unit
+    }
+
     SetUnitUseFood(monster, false)
 
     // The sight of a monster: none at all by default, so that it lights nothing of the level it stands in - a negative
@@ -132,18 +144,6 @@ export const NewImmobileMonsterForPlayer = (
     if (mt.getHeight() != -1) {
         UnitAddAbility(monster, ABILITY_FORME_CORBEAU)
         SetUnitFlyHeight(monster, mt.getHeight(), 0)
-    }
-
-    // without shadow for everybody if its type says so (-setMonsterShadow), else for the players who chose so
-    const shadow = mt.hasShadow() && getUdgEscapers().get(GetPlayerId(GetLocalPlayer()))?.getMonsterShadow()
-
-    if (shadow === false) {
-        // Force toggle it to update the shadow
-        const skinId = BlzGetUnitSkin(monster)
-        BlzSetUnitSkin(monster, skinId === FourCC('hpea') ? FourCC('hfoo') : FourCC('hpea'))
-        BlzSetUnitSkin(monster, skinId)
-    } else {
-        // Unfortunately we can't disable the skin, you'll have to recreate the unit
     }
 
     return monster
