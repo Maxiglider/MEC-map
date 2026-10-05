@@ -34,6 +34,8 @@ import { playRaceSound } from './RaceSounds'
  * is, how it looks and how fast it slides, and the skill is thrown when that packet comes back, on the same turn
  * everywhere - with the ground the hero covered meanwhile, read on a game clock every machine agrees on.
  *
+ * Two of them meeting, a shell hitting a banana or another shell, both die there.
+ *
  * No immunity: a hero can die of its own banana or shell. Both die where they have killed, unless a shell pierces, and their body goes BODY_DURATION later.
  */
 
@@ -48,6 +50,13 @@ const FIELD_SEPARATOR = '|'
 /** Past the reach of the monster and the hero, so that throwing never kills the thrower */
 const SAFETY_MARGIN = 16
 const AURA_PERIOD = 0.02
+/**
+ * How often the bananas and shells are asked whether two of them meet: at each step of the shells (CasterShot), so
+ * that two crossing head-on do not step over each other
+ */
+const MEETING_PERIOD = 0.01
+/** The reach of a banana or a shell without an immolation radius, as the bounce of a shot */
+const MIN_MEETING_RADIUS = 16
 /** How long the body of a banana or a shell that killed stays before it goes */
 const BODY_DURATION = 2
 const CLOCK_DURATION = 1000000
@@ -61,8 +70,20 @@ type SkillState = {
 
 const states: SkillState[] = []
 
-/** A banana or a shell of a level, removed with its race */
-type SkillObject = { destroy: (this: void) => void }
+/**
+ * A banana or a shell of a level, removed with its race. Two of them meeting both die (see checkSkillObjectsMeeting):
+ * where they are, how far they reach, and how each dies, as when it kills a hero.
+ */
+type SkillObject = {
+    destroy: (this: void) => void
+    unit: unit
+    radius: number
+    offsetX: number
+    offsetY: number
+    /** Neither dead nor gone: a body waiting to go meets nothing */
+    isActive: (this: void) => boolean
+    hit: (this: void) => void
+}
 
 const objectsByLevelId: { [levelId: number]: SkillObject[] | undefined } = {}
 
@@ -166,6 +187,56 @@ export const clearRaceSkillObjectsOfLevel = (levelId: number) => {
     }
 }
 
+/** The skill object of a monster type, at its unit: its reach centred off it by its hitbox offset */
+const makeSkillObject = (
+    monsterType: MonsterType,
+    unit: unit,
+    destroy: () => void,
+    isActive: () => boolean,
+    hit: () => void
+): SkillObject => ({
+    destroy,
+    unit,
+    radius: RMaxBJ(monsterType.getImmolationRadius(), MIN_MEETING_RADIUS),
+    offsetX: monsterType.getHitboxOffsetX(),
+    offsetY: monsterType.getHitboxOffsetY(),
+    isActive,
+    hit,
+})
+
+const doSkillObjectsMeet = (a: SkillObject, b: SkillObject) => {
+    const dx = GetUnitX(a.unit) + a.offsetX - (GetUnitX(b.unit) + b.offsetX)
+    const dy = GetUnitY(a.unit) + a.offsetY - (GetUnitY(b.unit) + b.offsetY)
+    const reach = a.radius + b.radius
+    return dx * dx + dy * dy <= reach * reach
+}
+
+/**
+ * Two bananas or shells meeting, of the same level, both die there - a shell hitting a banana, two shells crossing.
+ * Run on every machine alike: the units stand at their synced places, and each level's objects are walked in the
+ * order they were thrown, so the same pairs are found everywhere.
+ */
+const checkSkillObjectsMeeting = () => {
+    for (const [_, objects] of pairs(objectsByLevelId)) {
+        if (!objects || objects.length < 2) {
+            continue
+        }
+
+        for (let i = 0; i < objects.length; i++) {
+            const a = objects[i]
+
+            for (let j = i + 1; j < objects.length && a.isActive(); j++) {
+                const b = objects[j]
+
+                if (b.isActive() && doSkillObjectsMeet(a, b)) {
+                    a.hit()
+                    b.hit()
+                }
+            }
+        }
+    }
+}
+
 const getMonsterOf = (skill: RaceSkill) =>
     skill === 'banana' ? getRaceSkillBananaMonster() : getRaceSkillShellMonster()
 
@@ -231,20 +302,32 @@ const throwBanana = (
         RemoveUnit(banana)
     }
 
+    let isDead = false
+
     // dies at once, so that it kills nobody else, and goes a while later - the contact that killed may still be
-    // walking the chunks it is forgotten from
-    setOnKillHandler(banana, () => {
+    // walking the chunks it is forgotten from. The same when it meets another banana or a shell
+    const hit = () => {
+        if (isDead || isDestroyed) {
+            return
+        }
+
+        isDead = true
         clearOnKillHandler(banana)
         KillUnit(banana)
         lifeTimer?.destroy()
         lifeTimer = undefined
         bodyTimer = createTimer(BODY_DURATION, false, destroy)
-    })
+    }
+
+    setOnKillHandler(banana, hit)
 
     // one that killed nobody goes at the end of its life time
     lifeTimer = createTimer(getRaceSkillBananaLifeTime(), false, destroy)
 
-    addObject(getUdgLevels().getCurrentLevel(escaper).getId(), { destroy })
+    addObject(
+        getUdgLevels().getCurrentLevel(escaper).getId(),
+        makeSkillObject(monsterType, banana, destroy, () => !isDead && !isDestroyed, hit)
+    )
 }
 
 /**
@@ -290,16 +373,29 @@ const throwShell = (
         shell.destroy()
     }
 
-    // as a banana: dies where it killed, and goes a while later
-    if (!getRaceSkillShellCanPierce()) {
-        setOnKillHandler(shellUnit, () => {
-            clearOnKillHandler(shellUnit)
-            shell.die()
-            bodyTimer = createTimer(BODY_DURATION, false, destroy)
-        })
+    let isDead = false
+
+    // as a banana: dies where it killed, and goes a while later. The same when it meets another shell or a banana,
+    // whether it pierces or not
+    const hit = () => {
+        if (isDead || shell.isDestroyed()) {
+            return
+        }
+
+        isDead = true
+        clearOnKillHandler(shellUnit)
+        shell.die()
+        bodyTimer = createTimer(BODY_DURATION, false, destroy)
     }
 
-    addObject(getUdgLevels().getCurrentLevel(escaper).getId(), { destroy })
+    if (!getRaceSkillShellCanPierce()) {
+        setOnKillHandler(shellUnit, hit)
+    }
+
+    addObject(
+        getUdgLevels().getCurrentLevel(escaper).getId(),
+        makeSkillObject(monsterType, shellUnit, destroy, () => !isDead && !shell.isDestroyed(), hit)
+    )
 }
 
 /** On every machine on the same turn, from synced values: the skill is used and the cooldown starts again */
@@ -455,4 +551,5 @@ export const initRaceSkills = () => {
     })
 
     createTimer(AURA_PERIOD, true, moveAuras)
+    createTimer(MEETING_PERIOD, true, checkSkillObjectsMeeting)
 }
