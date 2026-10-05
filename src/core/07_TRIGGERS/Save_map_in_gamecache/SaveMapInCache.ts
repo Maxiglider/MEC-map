@@ -56,6 +56,8 @@ export class SaveMapInCache {
         jsonGameData.gameData.gravity = Gravity.GetRealGravity()
         jsonGameData.gameData.heroBaseCollisionSize = globals.heroBaseCollisionSize
         jsonGameData.gameData.heroModelPath = globals.heroModelPath
+        // only when set: a map keeps the scale of its hero type otherwise
+        jsonGameData.gameData.heroBaseScale = globals.customHeroBaseScale
         jsonGameData.gameData.mainTileset = getUdgTerrainTypes().getMainTileset()
 
         //terrain config

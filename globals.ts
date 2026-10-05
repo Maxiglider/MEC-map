@@ -86,6 +86,8 @@ export const globals: {
     heroBaseCollisionSize: number
     heroModelPath: string
     heroBaseScale?: number // hero base scale from unit type ID (Worleditor value)
+    /** The base scale of every hero set by -setHeroBaseScale, over the editor's one; undefined: the editor's */
+    customHeroBaseScale?: number
     debugLongDistanceMoves: boolean
 } = {
     logStrings: [],
@@ -134,6 +136,7 @@ export const globals: {
     // this was saved with it keeps the model of the engine, which is the hero's own.
     heroModelPath: Constants.HERO_MODEL_PATH,
     heroBaseScale: undefined,
+    customHeroBaseScale: undefined,
     debugLongDistanceMoves: false,
 }
 
@@ -282,6 +285,21 @@ export const setHeroModelPath = (newModelPath: string) => {
 
     getUdgEscapers()?.forAll(escaper => {
         escaper.refreshHeroEffectModel()
+    })
+}
+
+/** The scale of a hero without one of its own: -setHeroBaseScale's, or the one its type has in the editor */
+export const getHeroBaseScale = () => globals.customHeroBaseScale ?? globals.heroBaseScale
+
+/**
+ * Every hero without a scale of its own grows or shrinks to it at once, unit and effect. undefined gives them back
+ * the scale of their type in the editor. Called from a command or a -smic load, on every machine alike.
+ */
+export const setHeroBaseScale = (scale: number | undefined) => {
+    globals.customHeroBaseScale = scale
+
+    getUdgEscapers()?.forAll(escaper => {
+        escaper.refreshBaseScale()
     })
 }
 

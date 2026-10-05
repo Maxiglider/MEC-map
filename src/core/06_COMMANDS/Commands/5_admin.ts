@@ -1,10 +1,12 @@
 import {
+    getHeroBaseScale,
     getUdgCasterTypes,
     getUdgEscapers,
     getUdgLevels,
     getUdgMonsterTypes,
     getUdgTerrainTypes,
     globals,
+    setHeroBaseScale,
     setHeroModelPath,
 } from '../../../../globals'
 import { ServiceManager } from '../../../Services'
@@ -1427,6 +1429,51 @@ export const initExecuteCommandMax = () => {
             escaper.makeCreateDebugMECRegions(mode, directionForHorizontal)
 
             Text.mkP(escaper.getPlayer(), 'MakeCreateDebugMECRegions enabled')
+            return true
+        },
+    })
+
+    //-setHeroBaseScale(shbs) [<scale>|default]
+    registerCommand({
+        name: 'setHeroBaseScale',
+        alias: ['shbs'],
+        group,
+        argDescription: '[<scale>|default]',
+        description:
+            'Sets the scale of every hero, unit and effect, at once: 1 is the size of its model. A hero given a scale of its own (-scale) keeps it. "default" gives back the scale of the hero type in the editor. ' +
+            'Persistent between "smiced" games. Without an argument, tells the one in use.',
+        cb: ({ nbParam, param1 }, escaper) => {
+            const p = escaper.getPlayer()
+
+            if (nbParam === 0) {
+                const scale = getHeroBaseScale()
+                Text.mkP(
+                    p,
+                    'Hero base scale: ' +
+                        (scale !== undefined ? R2S(scale) : '?') +
+                        (globals.customHeroBaseScale === undefined ? ' (default, of the hero type)' : '')
+                )
+                return true
+            }
+
+            if (nbParam !== 1) {
+                return USAGE
+            }
+
+            if (param1 === 'default' || param1 === 'd') {
+                setHeroBaseScale(undefined)
+                Text.mkP(p, 'Hero base scale back to the one of the hero type')
+                return true
+            }
+
+            const scale = S2R(param1)
+            if (scale <= 0) {
+                Text.erP(p, 'the scale must be a real above 0')
+                return true
+            }
+
+            setHeroBaseScale(scale)
+            Text.mkP(p, 'Hero base scale set to ' + R2S(scale))
             return true
         },
     })

@@ -11,7 +11,14 @@ import { udg_colorCode } from 'core/01_libraries/Init_colorCodes'
 import { SUCCESS_TEXT_COLORCODE, Text } from 'core/01_libraries/Text'
 import { AfkMode } from 'core/08_GAME/Afk_mode/Afk_mode'
 import { Timer } from 'w3ts'
-import { getUdgEscapers, getUdgLevels, getUdgTerrainTypes, globals, udg_monsters } from '../../../../globals'
+import {
+    getHeroBaseScale,
+    getUdgEscapers,
+    getUdgLevels,
+    getUdgTerrainTypes,
+    globals,
+    udg_monsters,
+} from '../../../../globals'
 import { EncodingBase64 } from '../../../Utils/SaveLoad/TreeLib/EncodingBase64'
 import { createEvent, createTimer, errorHandler, runInTrigger } from '../../../Utils/mapUtils'
 import { RunSoundAtPoint, RunSoundOnUnit } from '../../02_bibliotheques_externes/SoundUtils'
@@ -646,7 +653,7 @@ export class Escaper extends EscaperMake {
             return
         }
 
-        const scale = this.scale ?? globals.heroBaseScale ?? 1
+        const scale = this.scale ?? getHeroBaseScale() ?? 1
         const facing = Deg2Rad(this.heroPos.facing)
         // the right of the hero, a quarter turn clockwise from where it looks
         const right = facing - bj_PI / 2
@@ -699,8 +706,10 @@ export class Escaper extends EscaperMake {
             UnitAddAbility(this.hero, FourCC('Aloc'))
         }
 
-        if (this.scale !== undefined) {
-            SetUnitScale(this.hero, this.scale, this.scale, this.scale)
+        // its own scale, or the one -setHeroBaseScale gives every hero; otherwise the one of its type
+        const unitScale = this.scale ?? globals.customHeroBaseScale
+        if (unitScale !== undefined) {
+            SetUnitScale(this.hero, unitScale, unitScale, unitScale)
         }
 
         globals.heroToEscaperHandles[GetHandleId(this.hero)] = this.escaperId
@@ -2632,7 +2641,7 @@ export class Escaper extends EscaperMake {
      * has one of its own, and otherwise the scale the map gave its hero type in the editor.
      */
     private refreshHeroEffectScale = () => {
-        const scale = this.scale ?? globals.heroBaseScale
+        const scale = this.scale ?? getHeroBaseScale()
 
         if (this.heroEffect && scale !== undefined) {
             BlzSetSpecialEffectScale(this.heroEffect, scale)
@@ -3351,6 +3360,17 @@ export class Escaper extends EscaperMake {
     setScale = (scale: number | undefined) => {
         this.scale = scale
         this.refreshHeroEffectScale() // the effect standing in for the hero grows with it
+    }
+
+    /** The base scale of every hero changed (-setHeroBaseScale): this one follows it, unless it has its own */
+    refreshBaseScale = () => {
+        if (this.scale !== undefined) {
+            return
+        }
+
+        const scale = getHeroBaseScale() ?? 1
+        this.hero && SetUnitScale(this.hero, scale, scale, scale)
+        this.refreshHeroEffectScale()
     }
 
     setGlow = (glow: boolean) => {

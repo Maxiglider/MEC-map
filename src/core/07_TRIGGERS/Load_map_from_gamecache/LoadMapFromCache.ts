@@ -7,6 +7,7 @@ import {
     getUdgVisibilityTypes,
     globals,
     setHeroBaseCollisionSize,
+    setHeroBaseScale,
     setHeroModelPath,
 } from '../../../../globals'
 import { jsonDecode } from '../../01_libraries/Basic_functions'
@@ -148,6 +149,10 @@ export class LoadMapFromCache {
                     setHeroBaseCollisionSize(gameData.gameData.heroBaseCollisionSize ?? 0)
 
                     // a map saved before this was saved keeps the model of the engine
+                    if (gameData.gameData.heroBaseScale !== undefined) {
+                        setHeroBaseScale(gameData.gameData.heroBaseScale)
+                    }
+
                     if (gameData.gameData.heroModelPath) {
                         setHeroModelPath(gameData.gameData.heroModelPath)
                     }
