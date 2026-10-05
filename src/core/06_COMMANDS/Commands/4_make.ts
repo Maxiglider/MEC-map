@@ -311,10 +311,10 @@ export const initExecuteCommandMake = () => {
         },
     })
 
-    //-setTextTagPosition(setttp)   --> click a text tag, then where it goes
+    //-moveTextTag(mvtt)   --> click a text tag, then where it goes
     registerCommand({
-        name: 'setTextTagPosition',
-        alias: ['setttp'],
+        name: 'moveTextTag',
+        alias: ['mvtt'],
         group,
         argDescription: '',
         description:

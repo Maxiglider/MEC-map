@@ -88,7 +88,7 @@ export class LevelTextTag {
         this.showAt(this.x, this.y)
     }
 
-    /** Drawn with its middle at x, y for now, its own point left as it is (-setTextTagPosition, following the mouse) */
+    /** Drawn with its middle at x, y for now, its own point left as it is (-moveTextTag, following the mouse) */
     showAt = (x: number, y: number) => {
         this.textTag && SetTextTagPos(this.textTag, x - this.halfWidth(), y - this.halfHeight(), 0)
     }

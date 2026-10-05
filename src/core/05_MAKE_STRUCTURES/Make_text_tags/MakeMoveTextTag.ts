@@ -5,7 +5,7 @@ import { Make } from '../Make/Make'
 import { MakeTextTagChangeAction } from '../MakeLastActions/MakeTextTagAction'
 
 /**
- * -setTextTagPosition: a first click picks a text tag, a second one moves it there; then the next one, until -stop.
+ * -moveTextTag: a first click picks a text tag, a second one moves it there; then the next one, until -stop.
  * -cancel between the two clicks puts it back.
  *
  * Between the two clicks, the text tag follows the mouse of the maker, seen by everybody: it is moved on every machine
