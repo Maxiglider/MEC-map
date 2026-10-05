@@ -15,6 +15,7 @@ export const raceMode: {
     skillBananaMonster?: MonsterType
     skillShellMonster?: MonsterType
     skillShellSpeed?: number
+    skillShellMinimumSpeed?: number
     skillShellLifeTime?: number
     skillShellCanPierce?: boolean
     skillCooldown?: number
@@ -39,6 +40,11 @@ export const raceMode: {
     skillShellMonster: undefined,
     /** The speed of a shell, as a ratio of the speed its hero slides at */
     skillShellSpeed: undefined,
+    /**
+     * The slowest a shell flies, as a ratio of the normal speed of the slide its hero is on, however slow the
+     * hero slides. undefined: RACE_DEFAULT_SKILL_SHELL_MINIMUM_SPEED
+     */
+    skillShellMinimumSpeed: undefined,
     /** In seconds */
     skillShellLifeTime: undefined,
     /** Whether a shell carries on after killing a hero */
@@ -53,6 +59,8 @@ export const raceMode: {
 
 export const RACE_DEFAULT_SKILL_SHELL_SPEED = 1.5
 export const RACE_MIN_SKILL_SHELL_SPEED = 1.1
+/** As a ratio of the normal speed of the slide: a shell never slower than that slide */
+export const RACE_DEFAULT_SKILL_SHELL_MINIMUM_SPEED = 1
 export const RACE_DEFAULT_SKILL_SHELL_LIFE_TIME = 3
 export const RACE_DEFAULT_SKILL_SHELL_CAN_PIERCE = false
 export const RACE_DEFAULT_SKILL_COOLDOWN = 20
@@ -66,6 +74,9 @@ const registeredMonsterType = (monsterType: MonsterType | undefined) =>
 export const getRaceSkillBananaMonster = () => registeredMonsterType(raceMode.skillBananaMonster)
 export const getRaceSkillShellMonster = () => registeredMonsterType(raceMode.skillShellMonster)
 export const getRaceSkillShellSpeed = () => raceMode.skillShellSpeed ?? RACE_DEFAULT_SKILL_SHELL_SPEED
+/** As a ratio of the normal speed of the slide */
+export const getRaceSkillShellMinimumSpeed = () =>
+    raceMode.skillShellMinimumSpeed ?? RACE_DEFAULT_SKILL_SHELL_MINIMUM_SPEED
 export const getRaceSkillShellLifeTime = () => raceMode.skillShellLifeTime ?? RACE_DEFAULT_SKILL_SHELL_LIFE_TIME
 export const getRaceSkillShellCanPierce = () => raceMode.skillShellCanPierce ?? RACE_DEFAULT_SKILL_SHELL_CAN_PIERCE
 export const getRaceSkillCooldown = () => raceMode.skillCooldown ?? RACE_DEFAULT_SKILL_COOLDOWN
@@ -100,6 +111,16 @@ export const setRaceSkillShellSpeed = (ratio: number | undefined): boolean => {
     }
 
     raceMode.skillShellSpeed = ratio
+    return true
+}
+
+/** As a ratio of the normal speed of the slide; false when not above 0 */
+export const setRaceSkillShellMinimumSpeed = (ratio: number | undefined): boolean => {
+    if (ratio !== undefined && ratio <= 0) {
+        return false
+    }
+
+    raceMode.skillShellMinimumSpeed = ratio
     return true
 }
 
@@ -236,6 +257,7 @@ type RaceModeJson = {
     skillBananaMonster?: string
     skillShellMonster?: string
     skillShellSpeed?: number
+    skillShellMinimumSpeed?: number
     skillShellLifeTime?: number
     skillShellCanPierce?: boolean
     skillCooldown?: number
@@ -253,6 +275,7 @@ export const raceModeToJson = () => {
         skillBananaMonster: raceMode.skillBananaMonster?.label,
         skillShellMonster: raceMode.skillShellMonster?.label,
         skillShellSpeed: raceMode.skillShellSpeed,
+        skillShellMinimumSpeed: raceMode.skillShellMinimumSpeed,
         skillShellLifeTime: raceMode.skillShellLifeTime,
         skillShellCanPierce: raceMode.skillShellCanPierce,
         skillCooldown: raceMode.skillCooldown,
@@ -276,6 +299,7 @@ export const raceModeFromJson = (json: RaceModeJson | undefined) => {
         setRaceSkillMonster('banana', json.skillBananaMonster) || setRaceSkillMonster('banana', undefined)
         setRaceSkillMonster('shell', json.skillShellMonster) || setRaceSkillMonster('shell', undefined)
         setRaceSkillShellSpeed(json.skillShellSpeed)
+        setRaceSkillShellMinimumSpeed(json.skillShellMinimumSpeed)
         setRaceSkillShellLifeTime(json.skillShellLifeTime)
         setRaceSkillShellCanPierce(json.skillShellCanPierce)
         setRaceSkillCooldown(json.skillCooldown)

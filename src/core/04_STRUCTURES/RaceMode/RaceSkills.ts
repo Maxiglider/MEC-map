@@ -15,6 +15,7 @@ import {
     getRaceSkillReadySound,
     getRaceSkillShellCanPierce,
     getRaceSkillShellLifeTime,
+    getRaceSkillShellMinimumSpeed,
     getRaceSkillShellMonster,
     getRaceSkillShellSpeed,
     isRaceModeActive,
@@ -239,8 +240,9 @@ const throwBanana = (
 }
 
 /**
- * Where the hero looks, faster than it slides - and never slower than its slide terrain, even almost stopped or on a
- * mirror slide. Thrown further by the ground the hero covered since it pressed the key, which an async hero did.
+ * Where the hero looks, faster than it slides - and never slower than skillShellMinimumSpeed times its slide's normal
+ * speed, even almost stopped or on a mirror slide. Thrown further by the ground the hero covered since it pressed the
+ * key, which an async hero did.
  */
 const throwShell = (
     escaper: Escaper,
@@ -252,8 +254,10 @@ const throwShell = (
     slideSpeedBase: number,
     elapsed: number
 ) => {
-    const heroSpeed = RMaxBJ(RAbsBJ(slideSpeed), RAbsBJ(slideSpeedBase)) || Constants.HERO_SLIDE_SPEED
-    const shellSpeed = heroSpeed * getRaceSkillShellSpeed()
+    const heroSpeed = RAbsBJ(slideSpeed)
+    const shellSpeed =
+        RMaxBJ(heroSpeed * getRaceSkillShellSpeed(), RAbsBJ(slideSpeedBase) * getRaceSkillShellMinimumSpeed()) ||
+        Constants.HERO_SLIDE_SPEED * getRaceSkillShellSpeed()
     const distance = getSafeDistance(monsterType, escaper) + RMaxBJ(slideSpeed, 0) * elapsed
     // its unit back by its hitbox offset, as a banana's
     const shell = new CasterShot(

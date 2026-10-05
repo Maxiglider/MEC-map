@@ -35,6 +35,7 @@ import {
     RACE_DEFAULT_SKILL_READY_SOUND,
     RACE_DEFAULT_SKILL_SHELL_CAN_PIERCE,
     RACE_DEFAULT_SKILL_SHELL_LIFE_TIME,
+    RACE_DEFAULT_SKILL_SHELL_MINIMUM_SPEED,
     RACE_DEFAULT_SKILL_SHELL_SPEED,
     RACE_DEFAULT_START_SOUND,
     RACE_MIN_SKILL_SHELL_SPEED,
@@ -49,6 +50,7 @@ import {
     setRaceSkillReadySound,
     setRaceSkillShellCanPierce,
     setRaceSkillShellLifeTime,
+    setRaceSkillShellMinimumSpeed,
     setRaceSkillShellSpeed,
 } from '../../04_STRUCTURES/RaceMode/RaceMode'
 import { HorizontalRegionDirection } from '../../04_STRUCTURES/Region/HorizontalRectangleRegion'
@@ -152,6 +154,9 @@ export const initExecuteCommandMax = () => {
             ', ' +
             RACE_DEFAULT_SKILL_SHELL_SPEED +
             ' by default. ' +
+            'skillShellMinimumSpeed <ratio>|default: the slowest a shell flies, however slow its hero slides, as a ratio of the normal speed of the slide the hero is on, ' +
+            RACE_DEFAULT_SKILL_SHELL_MINIMUM_SPEED +
+            ' by default. ' +
             'skillShellLifeTime <time>|default: in seconds, ' +
             RACE_DEFAULT_SKILL_SHELL_LIFE_TIME +
             ' by default. ' +
@@ -212,6 +217,13 @@ export const initExecuteCommandMax = () => {
                         raceMode.skillShellSpeed !== undefined ? String(raceMode.skillShellSpeed) : undefined,
                         String(RACE_DEFAULT_SKILL_SHELL_SPEED)
                     ),
+                skillShellMinimumSpeed: () =>
+                    defaultOr(
+                        raceMode.skillShellMinimumSpeed !== undefined
+                            ? String(raceMode.skillShellMinimumSpeed)
+                            : undefined,
+                        String(RACE_DEFAULT_SKILL_SHELL_MINIMUM_SPEED)
+                    ),
                 skillShellLifeTime: () =>
                     defaultOr(
                         raceMode.skillShellLifeTime !== undefined
@@ -267,6 +279,14 @@ export const initExecuteCommandMax = () => {
                             return true
                         }
                         isDefault && setRaceSkillShellSpeed(undefined)
+                        break
+
+                    case 'skillShellMinimumSpeed':
+                        if (!isDefault && !setRaceSkillShellMinimumSpeed(S2R(value))) {
+                            Text.erP(p, 'the shell minimum speed ratio must be above 0')
+                            return true
+                        }
+                        isDefault && setRaceSkillShellMinimumSpeed(undefined)
                         break
 
                     case 'skillShellLifeTime':
@@ -325,6 +345,7 @@ export const initExecuteCommandMax = () => {
                     'skillBananaMonster',
                     'skillShellMonster',
                     'skillShellSpeed',
+                    'skillShellMinimumSpeed',
                     'skillShellLifeTime',
                     'skillShellCanPierce',
                     'skillCooldown',
