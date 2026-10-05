@@ -177,7 +177,10 @@ const canUseSkill = (escaper: Escaper | null, skill: RaceSkill): escaper is Esca
     escaper.isSliding() &&
     !!getMonsterOf(skill)
 
-/** Far enough from the hero for the monster not to touch it */
+/**
+ * Far enough from the hero for the monster not to touch it: from the centre of its hitbox, which its unit stands off
+ * by the hitbox offset of its type (see HitboxOffset), so this is where the hitbox goes, not the unit
+ */
 const getSafeDistance = (monsterType: MonsterType, escaper: Escaper) =>
     monsterType.getImmolationRadius() + escaper.getHeroCollisionSize() + SAFETY_MARGIN
 
@@ -192,8 +195,9 @@ const throwBanana = (
 ) => {
     const angle = slideSpeed >= 0 ? facing + 180 : facing
     const distance = getSafeDistance(monsterType, escaper)
-    const bananaX = x + distance * CosBJ(angle)
-    const bananaY = y + distance * SinBJ(angle)
+    // its unit back by its hitbox offset: thrown the other way, the offset would have brought it nearer or further
+    const bananaX = x + distance * CosBJ(angle) - monsterType.getHitboxOffsetX()
+    const bananaY = y + distance * SinBJ(angle) - monsterType.getHitboxOffsetY()
     const banana = NewImmobileMonster(monsterType, bananaX, bananaY, angle + 180)
 
     registerSpawnedMonster(banana, monsterType)
@@ -251,10 +255,11 @@ const throwShell = (
     const heroSpeed = RMaxBJ(RAbsBJ(slideSpeed), RAbsBJ(slideSpeedBase)) || Constants.HERO_SLIDE_SPEED
     const shellSpeed = heroSpeed * getRaceSkillShellSpeed()
     const distance = getSafeDistance(monsterType, escaper) + RMaxBJ(slideSpeed, 0) * elapsed
+    // its unit back by its hitbox offset, as a banana's
     const shell = new CasterShot(
         monsterType,
-        x + distance * CosBJ(facing),
-        y + distance * SinBJ(facing),
+        x + distance * CosBJ(facing) - monsterType.getHitboxOffsetX(),
+        y + distance * SinBJ(facing) - monsterType.getHitboxOffsetY(),
         facing,
         shellSpeed,
         shellSpeed * getRaceSkillShellLifeTime()
