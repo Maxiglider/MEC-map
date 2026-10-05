@@ -47,6 +47,8 @@ export class SaveMapInCache {
         jsonGameData.gameData.slideSpeedControlMin = globals.slideSpeedControlMin
         jsonGameData.gameData.slideSpeedControlAcceleration = globals.slideSpeedControlAcceleration
         jsonGameData.gameData.slideSpeedControlBraking = globals.slideSpeedControlBraking
+        // only the ones set: a map keeps following the engine's own
+        jsonGameData.gameData.slideAnimations = globals.slideAnimations
         jsonGameData.gameData.canSlideOverPathingBlockers = globals.canSlideOverPathingBlockers
         jsonGameData.gameData.animOnRevive = globals.animOnRevive
         jsonGameData.gameData.wanderMinTime = globals.wanderMinTime

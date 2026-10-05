@@ -1,14 +1,23 @@
 import { globals } from '../../../../globals'
 import { ServiceManager } from '../../../Services'
+import { parseEffectAnimation } from '../../../Utils/EffectAnimation'
 import { IsBoolString, S2B } from '../../01_libraries/Basic_functions'
 import { Text } from '../../01_libraries/Text'
 import type { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
 import { refreshStartZoneHints } from '../../08_GAME/Init_game/Start_zone_hints'
+import { parseTextAfterParams, USAGE } from '../Helpers/Command_functions'
 
 /**
  * The commands setting the slide speed control, the game constants a hero sliding async speeds up and slows down
  * with (see SlideSpeedControl). -showSlideSpeed, a display setting of each player, stays with -showNames in 1_all.
  */
+
+/** The animations -setAnimation sets, with the engine's own each one plays when not set */
+const SLIDE_ANIMATION_DEFAULTS: { [type: string]: string } = {
+    accelerate: 'walk',
+    brake: 'spell channel',
+    slide: 'stand',
+}
 
 /** A real written by the player, or undefined: S2R reads anything that is not a number as 0 */
 const readRatio = (param: string): number | undefined => {
@@ -164,5 +173,54 @@ export const initExecuteCommandMake_speed_control = () => {
                 () => globals.slideSpeedControlBraking,
                 ratio => (globals.slideSpeedControlBraking = ratio)
             ),
+    })
+
+    //-setAnimation(setan) [<brake|accelerate|slide> [<animation>]]   --> "between quotes" if it has spaces
+    registerCommand({
+        name: 'setAnimation',
+        alias: ['setan'],
+        group,
+        argDescription: '[<brake|accelerate|slide> [<animation>]]',
+        description:
+            'The animation of a hero sliding as an effect with the slide speed control, while it brakes (spell channel by default), accelerates (walk, at the pace of its speed) or slides on (stand). An animation type and its sub-animations, "between double quotes" if it has spaces: -setan brake "spell slam". Without an animation, back to the default one; without anything, tells the three. Saved by -smic',
+        cb: ({ cmd, nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                for (const shown of ['brake', 'accelerate', 'slide'] as const) {
+                    const name = globals.slideAnimations[shown]
+                    Text.mkP(
+                        escaper.getPlayer(),
+                        'slide animation ' +
+                            shown +
+                            ': ' +
+                            (name !== undefined ? name : 'default (' + SLIDE_ANIMATION_DEFAULTS[shown] + ')')
+                    )
+                }
+                return true
+            }
+
+            const type = param1 as keyof typeof globals.slideAnimations
+            if (SLIDE_ANIMATION_DEFAULTS[type] === undefined) {
+                return USAGE
+            }
+
+            if (nbParam === 1) {
+                globals.slideAnimations[type] = undefined
+                Text.A('slide animation ' + type + ' back to the default one: ' + SLIDE_ANIMATION_DEFAULTS[type])
+                return true
+            }
+
+            const name = parseTextAfterParams(cmd, 1)
+            if (!name || !parseEffectAnimation(name)) {
+                Text.erP(
+                    escaper.getPlayer(),
+                    'unknown animation: an animation type (stand, walk, attack, spell, birth, death, morph...) and its sub-animations (channel, slam, alternate, fast...)'
+                )
+                return true
+            }
+
+            globals.slideAnimations[type] = name
+            Text.A('slide animation ' + type + ' set to ' + name)
+            return true
+        },
     })
 }

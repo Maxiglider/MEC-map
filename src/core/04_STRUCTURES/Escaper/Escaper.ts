@@ -1,5 +1,6 @@
 import { ServiceManager } from 'Services'
 import { animUtils } from 'Utils/AnimUtils'
+import { parseEffectAnimation, playEffectAnimation } from 'Utils/EffectAnimation'
 import { EffectUtils } from 'Utils/EffectUtils'
 import { GetLocZ, GetUnitZEx } from 'Utils/LocationUtils'
 import { IPoint, createPoint } from 'Utils/Point'
@@ -1790,15 +1791,28 @@ export class Escaper extends EscaperMake {
         }
 
         if (hasChanged) {
-            BlzSpecialEffectClearSubAnimations(heroEffect)
+            // the one of -setAnimation, or the engine's own
+            const name =
+                state === SLIDE_SPEED_CONTROL.accelerating
+                    ? globals.slideAnimations.accelerate
+                    : state === SLIDE_SPEED_CONTROL.braking
+                      ? globals.slideAnimations.brake
+                      : globals.slideAnimations.slide
+            const animation = name !== undefined ? parseEffectAnimation(name) : undefined
 
-            if (state === SLIDE_SPEED_CONTROL.accelerating) {
-                BlzPlaySpecialEffect(heroEffect, ANIM_TYPE_WALK)
-            } else if (state === SLIDE_SPEED_CONTROL.braking) {
-                BlzSpecialEffectAddSubAnimation(heroEffect, SUBANIM_TYPE_CHANNEL)
-                BlzPlaySpecialEffect(heroEffect, ANIM_TYPE_SPELL)
+            if (animation) {
+                playEffectAnimation(heroEffect, animation)
             } else {
-                BlzPlaySpecialEffect(heroEffect, ANIM_TYPE_STAND)
+                BlzSpecialEffectClearSubAnimations(heroEffect)
+
+                if (state === SLIDE_SPEED_CONTROL.accelerating) {
+                    BlzPlaySpecialEffect(heroEffect, ANIM_TYPE_WALK)
+                } else if (state === SLIDE_SPEED_CONTROL.braking) {
+                    BlzSpecialEffectAddSubAnimation(heroEffect, SUBANIM_TYPE_CHANNEL)
+                    BlzPlaySpecialEffect(heroEffect, ANIM_TYPE_SPELL)
+                } else {
+                    BlzPlaySpecialEffect(heroEffect, ANIM_TYPE_STAND)
+                }
             }
         }
 

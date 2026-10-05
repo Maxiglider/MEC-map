@@ -115,6 +115,14 @@ export class LoadMapFromCache {
                         globals.slideSpeedControlBraking = gameData.gameData.slideSpeedControlBraking
                     }
 
+                    if (gameData.gameData.slideAnimations !== undefined) {
+                        globals.slideAnimations = {
+                            accelerate: gameData.gameData.slideAnimations.accelerate,
+                            brake: gameData.gameData.slideAnimations.brake,
+                            slide: gameData.gameData.slideAnimations.slide,
+                        }
+                    }
+
                     if (gameData.gameData.canSlideOverPathingBlockers !== undefined) {
                         globals.canSlideOverPathingBlockers = gameData.gameData.canSlideOverPathingBlockers
                     }

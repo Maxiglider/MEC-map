@@ -65,6 +65,12 @@ export const globals: {
     slideSpeedControlAcceleration: number
     /** How much a held left click takes off the slide speed each second, as a ratio of the base slide speed */
     slideSpeedControlBraking: number
+    /**
+     * The animations of a hero's effect while it slides with the slide speed control (-setAnimation), by name as a
+     * unit's would be. Each one undefined is the engine's own: walk to accelerate, spell channel to brake, stand to
+     * slide
+     */
+    slideAnimations: { accelerate?: string; brake?: string; slide?: string }
     USE_VTOTO_SLIDE_LOGIC: boolean
     coopCircles: boolean
     heroToEscaperHandles: { [heroId: number]: number }
@@ -104,6 +110,7 @@ export const globals: {
     slideSpeedControlMin: 0.5,
     slideSpeedControlAcceleration: 0.2,
     slideSpeedControlBraking: 0.4,
+    slideAnimations: {},
     USE_VTOTO_SLIDE_LOGIC: true,
     coopCircles: true,
     heroToEscaperHandles: {},
