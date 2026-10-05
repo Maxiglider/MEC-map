@@ -179,11 +179,11 @@ export const initExecuteCommandMax = () => {
         cb: ({ nbParam, param1, param2 }, escaper) => {
             const p = escaper.getPlayer()
 
-            const tellEnabled = () => Text.P(p, 'Race mode is ' + (raceMode.enabled ? 'on' : 'off'))
+            const tellEnabled = () => Text.mkP(p, 'Race mode is ' + (raceMode.enabled ? 'on' : 'off'))
 
             const tellDeathTerrain = () => {
                 const used = getRaceModeDeathTerrain()
-                Text.P(
+                Text.mkP(
                     p,
                     'Race mode death terrain: ' +
                         (raceMode.deathTerrain && raceMode.deathTerrain === used
@@ -193,13 +193,13 @@ export const initExecuteCommandMax = () => {
             }
 
             const tellStartSound = () =>
-                Text.P(
+                Text.mkP(
                     p,
                     'Race mode start sound: ' + (raceMode.startSound ?? 'default (' + RACE_DEFAULT_START_SOUND + ')')
                 )
 
             const tellAutoreviveDelay = () =>
-                Text.P(
+                Text.mkP(
                     p,
                     'Race mode autorevive delay (coop): ' +
                         (raceMode.autoreviveDelay !== undefined
@@ -265,7 +265,7 @@ export const initExecuteCommandMax = () => {
             }
 
             const tellSkillSetting = (setting: string) =>
-                Text.P(p, 'Race mode ' + setting + ': ' + skillSettings[setting]())
+                Text.mkP(p, 'Race mode ' + setting + ': ' + skillSettings[setting]())
 
             /** USAGE, an error told, or done */
             const setSkillSetting = (setting: string, value: string): true | typeof USAGE => {
