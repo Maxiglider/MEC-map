@@ -14,6 +14,7 @@ export const raceMode: {
     autoreviveDelay?: number
     skillBananaMonster?: MonsterType
     skillShellMonster?: MonsterType
+    skillBananaLifeTime?: number
     skillShellSpeed?: number
     skillShellMinimumSpeed?: number
     skillShellLifeTime?: number
@@ -38,6 +39,8 @@ export const raceMode: {
      */
     skillBananaMonster: undefined,
     skillShellMonster: undefined,
+    /** In seconds, how long a banana stays when it kills nobody */
+    skillBananaLifeTime: undefined,
     /** The speed of a shell, as a ratio of the speed its hero slides at */
     skillShellSpeed: undefined,
     /**
@@ -57,6 +60,7 @@ export const raceMode: {
     skillReadySound: undefined,
 }
 
+export const RACE_DEFAULT_SKILL_BANANA_LIFE_TIME = 60
 export const RACE_DEFAULT_SKILL_SHELL_SPEED = 1.5
 export const RACE_MIN_SKILL_SHELL_SPEED = 1.1
 /** As a ratio of the normal speed of the slide: a shell never slower than that slide */
@@ -73,6 +77,7 @@ const registeredMonsterType = (monsterType: MonsterType | undefined) =>
 
 export const getRaceSkillBananaMonster = () => registeredMonsterType(raceMode.skillBananaMonster)
 export const getRaceSkillShellMonster = () => registeredMonsterType(raceMode.skillShellMonster)
+export const getRaceSkillBananaLifeTime = () => raceMode.skillBananaLifeTime ?? RACE_DEFAULT_SKILL_BANANA_LIFE_TIME
 export const getRaceSkillShellSpeed = () => raceMode.skillShellSpeed ?? RACE_DEFAULT_SKILL_SHELL_SPEED
 /** As a ratio of the normal speed of the slide */
 export const getRaceSkillShellMinimumSpeed = () =>
@@ -121,6 +126,16 @@ export const setRaceSkillShellMinimumSpeed = (ratio: number | undefined): boolea
     }
 
     raceMode.skillShellMinimumSpeed = ratio
+    return true
+}
+
+/** false when not above 0 */
+export const setRaceSkillBananaLifeTime = (lifeTime: number | undefined): boolean => {
+    if (lifeTime !== undefined && lifeTime <= 0) {
+        return false
+    }
+
+    raceMode.skillBananaLifeTime = lifeTime
     return true
 }
 
@@ -256,6 +271,7 @@ type RaceModeJson = {
     autoreviveDelay?: number
     skillBananaMonster?: string
     skillShellMonster?: string
+    skillBananaLifeTime?: number
     skillShellSpeed?: number
     skillShellMinimumSpeed?: number
     skillShellLifeTime?: number
@@ -274,6 +290,7 @@ export const raceModeToJson = () => {
         autoreviveDelay: raceMode.autoreviveDelay,
         skillBananaMonster: raceMode.skillBananaMonster?.label,
         skillShellMonster: raceMode.skillShellMonster?.label,
+        skillBananaLifeTime: raceMode.skillBananaLifeTime,
         skillShellSpeed: raceMode.skillShellSpeed,
         skillShellMinimumSpeed: raceMode.skillShellMinimumSpeed,
         skillShellLifeTime: raceMode.skillShellLifeTime,
@@ -298,6 +315,7 @@ export const raceModeFromJson = (json: RaceModeJson | undefined) => {
         setRaceModeAutoreviveDelay(json.autoreviveDelay)
         setRaceSkillMonster('banana', json.skillBananaMonster) || setRaceSkillMonster('banana', undefined)
         setRaceSkillMonster('shell', json.skillShellMonster) || setRaceSkillMonster('shell', undefined)
+        setRaceSkillBananaLifeTime(json.skillBananaLifeTime)
         setRaceSkillShellSpeed(json.skillShellSpeed)
         setRaceSkillShellMinimumSpeed(json.skillShellMinimumSpeed)
         setRaceSkillShellLifeTime(json.skillShellLifeTime)

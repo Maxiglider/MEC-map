@@ -40,7 +40,7 @@ Mario Kart style, in `RaceSkills.ts`: a hero sliding, alive, throws a **banana**
 
 - **One cooldown** for both (`skillCooldown`, 20 s by default). It starts at the `Go!` of each race start, or at once when there is nothing to count down, and again at each use. It keeps running while the hero is dead. A race being prepared (a level start, a team revival) resets it.
 - **Ready**: an aura (`skillReadyAuraModel`) follows the hero, or its effect while it slides async, seen by its player only, hidden while the hero is dead. The effect exists on every machine, with an empty model but for that player, since its handle is game state. When the skills get ready while the hero slides, its player alone hears `skillReadySound` (`none` for no sound).
-- **Banana**: an immobile monster laid behind where the hero slides to (behind where it looks, or in front on a mirror slide), just past the reach of the monster and the hero (immolation radius + hero collision + 16). It stays until it kills a hero - it then dies there, and its body goes 2 s later - or until the level ends or the team is revived at the start.
+- **Banana**: an immobile monster laid behind where the hero slides to (behind where it looks, or in front on a mirror slide), just past the reach of the monster and the hero (immolation radius + hero collision + 16). It stays until it kills a hero - it then dies there, and its body goes 2 s later - until `skillBananaLifeTime` seconds have gone by (60 by default), or until the level ends or the team is revived at the start.
 - **Shell**: a projectile (a `CasterShot`) thrown where the hero looks, from just past that same reach, at `skillShellSpeed` (at least 1.1, 1.5 by default) times the hero slide speed, never slower than `skillShellMinimumSpeed` (1 by default) times the normal speed of the slide the hero is on. It flies for `skillShellLifeTime` seconds (3 by default), straight, through everything. When it kills a hero it stops and dies there, its body going 2 s later, unless `skillShellCanPierce`.
 - **No immunity**: a hero can die of its own banana or shell.
 
@@ -63,6 +63,7 @@ The tiles held are marked in `BurningTiles`, as the fire's are. So a fire does n
 | `startSound <soundFile>\|default`            | The sound at `Go!`. Default: `Sound\Interface\GameFound.wav`               |
 | `autoreviveDelay <time>\|default`            | In coop, how long after its death a hero revives by itself. Default: `1` s |
 | `skillBananaMonster <monsterLabel>\|default` | The banana. Default: none, no banana                                       |
+| `skillBananaLifeTime <time>\|default`        | In seconds, for a banana that kills nobody. Default: 60                    |
 | `skillShellMonster <monsterLabel>\|default`  | The shell. Default: none, no shell                                         |
 | `skillShellSpeed <ratio>\|default`           | At least 1.1. Default: 1.5                                                 |
 | `skillShellMinimumSpeed <ratio>\|default`    | Above 0, of the normal slide speed. Default: 1                             |

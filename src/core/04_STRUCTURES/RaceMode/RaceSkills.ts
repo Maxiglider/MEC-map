@@ -9,6 +9,7 @@ import { forgetSpawnedUnitInChunks, registerSpawnedUnitInChunks } from '../Monst
 import { NewImmobileMonster } from '../Monster/Monster_functions'
 import type { MonsterType } from '../Monster/MonsterType'
 import {
+    getRaceSkillBananaLifeTime,
     getRaceSkillBananaMonster,
     getRaceSkillCooldown,
     getRaceSkillReadyAuraModel,
@@ -214,6 +215,7 @@ const throwBanana = (
 
     let isDestroyed = false
     let bodyTimer: Timer | undefined
+    let lifeTimer: Timer | undefined
 
     const destroy = () => {
         if (isDestroyed) {
@@ -222,6 +224,7 @@ const throwBanana = (
 
         isDestroyed = true
         bodyTimer?.destroy()
+        lifeTimer?.destroy()
         clearOnKillHandler(banana)
         unregisterSpawnedMonster(banana)
         forgetSpawnedUnitInChunks(banana)
@@ -233,8 +236,13 @@ const throwBanana = (
     setOnKillHandler(banana, () => {
         clearOnKillHandler(banana)
         KillUnit(banana)
+        lifeTimer?.destroy()
+        lifeTimer = undefined
         bodyTimer = createTimer(BODY_DURATION, false, destroy)
     })
+
+    // one that killed nobody goes at the end of its life time
+    lifeTimer = createTimer(getRaceSkillBananaLifeTime(), false, destroy)
 
     addObject(getUdgLevels().getCurrentLevel(escaper).getId(), { destroy })
 }

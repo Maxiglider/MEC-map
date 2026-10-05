@@ -30,6 +30,7 @@ import {
     getRaceModeDeathTerrain,
     getRaceModeStartSound,
     RACE_DEFAULT_AUTOREVIVE_DELAY,
+    RACE_DEFAULT_SKILL_BANANA_LIFE_TIME,
     RACE_DEFAULT_SKILL_COOLDOWN,
     RACE_DEFAULT_SKILL_READY_AURA_MODEL,
     RACE_DEFAULT_SKILL_READY_SOUND,
@@ -44,6 +45,7 @@ import {
     setRaceModeDeathTerrain,
     setRaceModeEnabled,
     setRaceModeStartSound,
+    setRaceSkillBananaLifeTime,
     setRaceSkillCooldown,
     setRaceSkillMonster,
     setRaceSkillReadyAuraModel,
@@ -148,6 +150,9 @@ export const initExecuteCommandMax = () => {
             ' s by default); no life is lost. ' +
             'Skills, thrown while sliding, numpad 0 for the banana, numpad 1 for the shell, one cooldown for both, started at "Go!": ' +
             'skillBananaMonster <monsterLabel>|default: the immobile monster laid behind the hero, none by default (no banana). It goes once it has killed. ' +
+            'skillBananaLifeTime <time>|default: in seconds, how long a banana that kills nobody stays, ' +
+            RACE_DEFAULT_SKILL_BANANA_LIFE_TIME +
+            ' by default. ' +
             'skillShellMonster <monsterLabel>|default: the monster thrown in front of the hero, none by default (no shell). ' +
             'skillShellSpeed <ratio>|default: the speed of a shell as a ratio of the hero slide speed, at least ' +
             RACE_MIN_SKILL_SHELL_SPEED +
@@ -210,6 +215,13 @@ export const initExecuteCommandMax = () => {
             const skillSettings: { [setting: string]: () => string } = {
                 skillBananaMonster: () =>
                     raceMode.skillBananaMonster ? raceMode.skillBananaMonster.label : 'default (none: no banana)',
+                skillBananaLifeTime: () =>
+                    defaultOr(
+                        raceMode.skillBananaLifeTime !== undefined
+                            ? String(raceMode.skillBananaLifeTime) + ' s'
+                            : undefined,
+                        String(RACE_DEFAULT_SKILL_BANANA_LIFE_TIME) + ' s'
+                    ),
                 skillShellMonster: () =>
                     raceMode.skillShellMonster ? raceMode.skillShellMonster.label : 'default (none: no shell)',
                 skillShellSpeed: () =>
@@ -271,6 +283,14 @@ export const initExecuteCommandMax = () => {
                             Text.erP(p, 'unknown monster type "' + value + '", or one made with a destructable')
                             return true
                         }
+                        break
+
+                    case 'skillBananaLifeTime':
+                        if (!isDefault && !setRaceSkillBananaLifeTime(S2R(value))) {
+                            Text.erP(p, 'the banana life time must be above 0')
+                            return true
+                        }
+                        isDefault && setRaceSkillBananaLifeTime(undefined)
                         break
 
                     case 'skillShellSpeed':
@@ -343,6 +363,7 @@ export const initExecuteCommandMax = () => {
                 tellAutoreviveDelay()
                 for (const setting of [
                     'skillBananaMonster',
+                    'skillBananaLifeTime',
                     'skillShellMonster',
                     'skillShellSpeed',
                     'skillShellMinimumSpeed',
