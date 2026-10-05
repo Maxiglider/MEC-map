@@ -537,6 +537,7 @@ export class LevelArray extends BaseArray<Level> {
         if (monster) {
             m.jumpPad && monster.setJumpPad(m.jumpPad)
             m.jumpPadEffect && monster.setJumpPadEffect(m.jumpPadEffect)
+            m.destructableVariation !== undefined && monster.setDestructableVariation(m.destructableVariation)
 
             if (m.attackGroundX && m.attackGroundY) {
                 monster.setAttackGroundPos(m.attackGroundX, m.attackGroundY, m.attackGroundDelay || 0)

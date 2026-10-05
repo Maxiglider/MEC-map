@@ -4,6 +4,11 @@ import type { ChunkEntry } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { forEachMonsterAround } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { hitboxCenter } from '../../04_STRUCTURES/Monster/HitboxOffset'
 import { killRectPushedPoint, pushOutOfKillRect } from '../../04_STRUCTURES/Monster/KillRectGeometry'
+import {
+    getMonsterWidgetFacing,
+    getMonsterWidgetZ,
+    isMonsterWidgetStanding,
+} from '../../04_STRUCTURES/Monster/MonsterWidget'
 import type { MutablePoint } from '../../04_STRUCTURES/Region/RectangleRegion'
 
 /**
@@ -37,14 +42,15 @@ const avoidObstacle = (entry: ChunkEntry) => {
         return
     }
 
-    const unit = entry.unit
+    // its unit, or the destructable it stands as
+    const unit = entry.widget
 
     // a removed unit reads as a position of 0, 0
-    if (GetUnitTypeId(unit) === 0 || !IsUnitAliveBJ(unit) || IsUnitHidden(unit)) {
+    if (!isMonsterWidgetStanding(unit)) {
         return
     }
 
-    if (RAbsBJ(queried.heroZ - (BlzGetUnitZ(unit) + GetUnitFlyHeight(unit))) >= queried.unitSize) {
+    if (RAbsBJ(queried.heroZ - getMonsterWidgetZ(unit)) >= queried.unitSize) {
         return
     }
 
@@ -85,7 +91,7 @@ const avoidObstacle = (entry: ChunkEntry) => {
             pushOutOfKillRect(
                 centerX,
                 centerY,
-                GetUnitFacing(unit),
+                getMonsterWidgetFacing(unit),
                 entry.killRectWidth,
                 entry.killRectLength,
                 point.x,

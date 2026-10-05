@@ -5,14 +5,15 @@ import { Constants } from './Constants'
 
 let udg_currentMonsterPlayerId = 0
 
-export const IsUnitBetweenLocs = (u: unit, x1: number, y1: number, x2: number, y2: number): boolean => {
+/** For a unit, or any widget: the destructable a monster stands as */
+export const IsUnitBetweenLocs = (u: widget, x1: number, y1: number, x2: number, y2: number): boolean => {
     let minX = RMinBJ(x1, x2)
     let maxX = RMaxBJ(x1, x2)
     let minY = RMinBJ(y1, y2)
     let maxY = RMaxBJ(y1, y2)
 
-    let x = GetUnitX(u)
-    let y = GetUnitY(u)
+    let x = GetWidgetX(u)
+    let y = GetWidgetY(u)
 
     return minX < x && maxX > x && minY < y && maxY > y
 }

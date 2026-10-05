@@ -38,6 +38,10 @@ export const initExecuteCommandMake_spawns = () => {
                 Text.erP(escaper.getPlayer(), 'unknown monster type "' + param2 + '"')
                 return true
             }
+            if (monsterType.isDestructable()) {
+                Text.erP(escaper.getPlayer(), `"${param2}" is a destructable: it can only make immobile monsters`)
+                return true
+            }
 
             let kind: MakeMonsterSpawnKind = 'up'
             if (!['up', 'down', 'left', 'right', 'line', 'rect', 'parallelogram', 'trapeze'].includes(param3)) {
@@ -118,6 +122,10 @@ export const initExecuteCommandMake_spawns = () => {
             const monsterType = getUdgMonsterTypes().getByLabel(param2)
             if (!monsterType) {
                 Text.erP(escaper.getPlayer(), 'unknown monster type "' + param2 + '"')
+                return true
+            }
+            if (monsterType.isDestructable()) {
+                Text.erP(escaper.getPlayer(), `"${param2}" is a destructable: it can only make immobile monsters`)
                 return true
             }
 

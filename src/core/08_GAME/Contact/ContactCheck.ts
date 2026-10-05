@@ -7,9 +7,10 @@ import type { ChunkEntry } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { forEachMonsterAround, MAX_SWEPT_STEP } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { hitboxCenter } from '../../04_STRUCTURES/Monster/HitboxOffset'
 import { killRectHalfDiagonal, squaredDistanceStepToKillRect } from '../../04_STRUCTURES/Monster/KillRectGeometry'
+import { getMonsterWidgetFacing, isMonsterWidgetStanding } from '../../04_STRUCTURES/Monster/MonsterWidget'
 import type { RectangleRegion } from '../../04_STRUCTURES/Region/RectangleRegion'
 import { previewKillingEffect } from '../Death/AsyncKillingEffects'
-import { applyContact, awaitKillingContact, CONTACT_KIND, findContactUnit, sendAsyncContact } from './AsyncHeroSync'
+import { applyContact, awaitKillingContact, CONTACT_KIND, findContactWidget, sendAsyncContact } from './AsyncHeroSync'
 
 /**
  * Finds what a hero touches, by hand, which is how a contact is found at all: the monsters carry no
@@ -161,7 +162,7 @@ const anticipateKillingContact = (escaper: Escaper, kind: number, id: number, he
         return
     }
 
-    const touched = findContactUnit(kind, id)
+    const touched = findContactWidget(kind, id)
 
     if (!touched) {
         return
@@ -217,7 +218,7 @@ const getContext = (escaper: Escaper) => {
  */
 const testCandidate = (
     context: ContactContext,
-    candidate: unit | undefined,
+    candidate: widget | undefined,
     contactRadius: number,
     kind: number,
     id: number,
@@ -251,9 +252,9 @@ const testCandidate = (
 }
 
 /** Counts a contact found by distance, once the engine says the unit is still there to be touched */
-const addTouchedIfThere = (context: ContactContext, candidate: unit, kind: number, id: number) => {
+const addTouchedIfThere = (context: ContactContext, candidate: widget, kind: number, id: number) => {
     // a removed unit reads as a position of 0, 0, so this still has to be asked before it counts
-    if (GetUnitTypeId(candidate) === 0 || !IsUnitAliveBJ(candidate) || IsUnitHidden(candidate)) {
+    if (!isMonsterWidgetStanding(candidate)) {
         return
     }
 
@@ -289,8 +290,8 @@ const touchesKillRegion = (context: ContactContext, killRegion: RectangleRegion)
  * its facing is even read.
  */
 const touchesMovingKillRect = (context: ContactContext, entry: ChunkEntry) => {
-    const unit = entry.unit
-    const center = hitboxCenter(unit, entry.offsetX, entry.offsetY)
+    const widget = entry.widget
+    const center = hitboxCenter(widget, entry.offsetX, entry.offsetY)
     const x = center.x
     const y = center.y
     const radius = context.heroRadius
@@ -304,7 +305,7 @@ const touchesMovingKillRect = (context: ContactContext, entry: ChunkEntry) => {
         squaredDistanceStepToKillRect(
             x,
             y,
-            GetUnitFacing(unit),
+            getMonsterWidgetFacing(widget),
             entry.killRectWidth,
             entry.killRectLength,
             context.fromX,
@@ -332,16 +333,16 @@ const testChunkEntry = (entry: ChunkEntry) => {
 
     // touched by its kill rect, the monster is not asked about its reach as well: it would count twice
     if (entry.killRegion !== undefined && touchesKillRegion(queried.context, entry.killRegion)) {
-        addTouchedIfThere(queried.context, entry.unit, entry.kind, entry.id)
+        addTouchedIfThere(queried.context, entry.widget, entry.kind, entry.id)
         return
     }
 
     if (entry.killRectLength > 0 && touchesMovingKillRect(queried.context, entry)) {
-        addTouchedIfThere(queried.context, entry.unit, entry.kind, entry.id)
+        addTouchedIfThere(queried.context, entry.widget, entry.kind, entry.id)
         return
     }
 
-    testCandidate(queried.context, entry.unit, entry.reach, entry.kind, entry.id, entry.offsetX, entry.offsetY)
+    testCandidate(queried.context, entry.widget, entry.reach, entry.kind, entry.id, entry.offsetX, entry.offsetY)
 }
 
 /**

@@ -9,6 +9,7 @@ import { hitboxCenterAt } from './HitboxOffset'
 import { computeKillRectCorners } from './KillRectGeometry'
 import { Monster } from './Monster'
 import { MonsterType } from './MonsterType'
+import { getMonsterWidgetFacing } from './MonsterWidget'
 import { NewImmobileMonster } from './Monster_functions'
 
 export class MonsterNoMove extends Monster {
@@ -47,6 +48,14 @@ export class MonsterNoMove extends Monster {
         this.wander()
         this.startCreateTerrain()
         this.applyKillRegion()
+    }
+
+    canBeDestructable(): boolean {
+        return !this.circleMobParent
+    }
+
+    protected getDestructablePlace() {
+        return this.canBeDestructable() ? { x: this.x, y: this.y, angle: this.angle } : undefined
     }
 
     private moveTimer: Timer | null = null
@@ -266,7 +275,13 @@ export class MonsterNoMove extends Monster {
     }
 
     /** The angle its kill rect is turned by: a monster made with a random angle has the one its unit was given */
-    getKillRectAngle = () => (this.angle === -1 ? (this.u ? GetUnitFacing(this.u) : 0) : this.angle)
+    getKillRectAngle = () => {
+        if (this.angle !== -1) {
+            return this.angle
+        }
+        const widget = this.getWidget()
+        return widget ? getMonsterWidgetFacing(widget) : 0
+    }
 
     protected hasMovePoints() {
         return true

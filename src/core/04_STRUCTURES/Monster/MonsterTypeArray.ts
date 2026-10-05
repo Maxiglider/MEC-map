@@ -43,7 +43,9 @@ export class MonsterTypeArray extends BaseArray<MonsterType> {
 
     newFromJson = (monsterTypesJson: { [x: string]: any }[]) => {
         for (let mt of monsterTypesJson) {
-            const unitTypeId = FourCC(mt.unitTypeId)
+            // unitTypeId in the maps saved before a monster type could be a destructable
+            const typeIdStr: string = mt.widgetTypeId ?? mt.unitTypeId
+            const unitTypeId = FourCC(typeIdStr)
             let monsterType: MonsterType | undefined
 
             // a type that cannot be made (its unit missing from this map, mostly) is left out, and only it: the levels
@@ -52,13 +54,16 @@ export class MonsterTypeArray extends BaseArray<MonsterType> {
             try {
                 monsterType = this.new(mt.label, unitTypeId, mt.scale, mt.immolationRadius, mt.speed, mt.isClickable)
             } catch (error) {
-                Text.erA(`monster type "${mt.label}" (unit ${mt.unitTypeId}) not loaded: ${error}`)
+                Text.erA(`monster type "${mt.label}" (type ${typeIdStr}) not loaded: ${error}`)
             }
 
             if (!monsterType) {
                 continue
             }
 
+            if (mt.destructableNumberOfVariations) {
+                monsterType.setDestructableNumberOfVariations(mt.destructableNumberOfVariations)
+            }
             monsterType.setHeight(mt.height)
             monsterType.setNbMeteorsToKill(mt.nbMeteorsToKill)
             if (mt.alias) {

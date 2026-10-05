@@ -5,6 +5,7 @@ import type { RectangleRegion } from '../Region/RectangleRegion'
 import { hitboxOffsetLength } from './HitboxOffset'
 import { killRectHalfDiagonal } from './KillRectGeometry'
 import type { Monster } from './Monster'
+import { isMonsterWidgetStanding } from './MonsterWidget'
 
 /**
  * Where every monster can be found, without looking at all of them.
@@ -80,7 +81,8 @@ const CONTACT_KIND_SPAWNED_MONSTER = 1
  * shared by every chunk it sits in and reused when it registers again.
  */
 export type ChunkEntry = {
-    unit: unit
+    /** Its unit, or the destructable a monster of a destructable type stands as (see MonsterWidget) */
+    widget: widget
     reach: number
     kind: number
     id: number
@@ -386,7 +388,7 @@ const getSpawnedMembership = (handleId: number) => {
 /** One entry per monster, reused every time it registers again rather than made anew */
 const getEntry = (
     membership: Membership,
-    unit: unit,
+    widget: widget,
     reach: number,
     kind: number,
     id: number,
@@ -401,7 +403,7 @@ const getEntry = (
     const existing = membership.entry
 
     if (existing !== undefined) {
-        existing.unit = unit
+        existing.widget = widget
         existing.reach = reach
         existing.kind = kind
         existing.id = id
@@ -417,7 +419,7 @@ const getEntry = (
     }
 
     const entry: ChunkEntry = {
-        unit,
+        widget,
         reach,
         kind,
         id,
@@ -503,7 +505,7 @@ const leaveChunks = (membership: Membership) => {
  */
 const joinChunks = (
     membership: Membership,
-    unit: unit,
+    widget: widget,
     reach: number,
     kind: number,
     id: number,
@@ -528,7 +530,7 @@ const joinChunks = (
 
         const entry = getEntry(
             membership,
-            unit,
+            widget,
             reach,
             kind,
             id,
@@ -581,7 +583,9 @@ const paddingOf = (reach: number, offsetX: number, offsetY: number, killRectWidt
 export const registerMonsterInChunks = (monster: Monster) => {
     unregisterMonsterFromChunks(monster)
 
-    if (!state.isInitialized || monster.u === undefined) {
+    const widget = monster.getWidget()
+
+    if (!state.isInitialized || widget === undefined) {
         return
     }
 
@@ -612,7 +616,7 @@ export const registerMonsterInChunks = (monster: Monster) => {
     if (
         joinChunks(
             membership,
-            monster.u,
+            widget,
             reach,
             CONTACT_KIND_LEVEL_MONSTER,
             monster.getId(),
@@ -791,8 +795,8 @@ export const rebuildContactChunks = (isAsked = false) => {
 
         if (entry !== undefined) {
             registerSpawnedUnitInChunks(
-                entry.unit,
-                udg_spawned_monsters[GetHandleId(entry.unit)]?.getImmolationRadius() ?? entry.reach,
+                entry.widget as unit,
+                udg_spawned_monsters[GetHandleId(entry.widget)]?.getImmolationRadius() ?? entry.reach,
                 membership.spawnedX1,
                 membership.spawnedY1,
                 membership.spawnedX2,
@@ -920,7 +924,7 @@ export const getContactChunkStats = () => {
     for (const [_, monster] of pairs(udg_monsters)) {
         definedMonsters++
 
-        if (monster.u !== undefined) {
+        if (monster.hasWidget()) {
             monstersWithUnit++
 
             if ((monster.getMonsterType()?.getImmolationRadius() ?? 0) <= 0) {
@@ -973,12 +977,12 @@ export const getContactChunkStats = () => {
 const isStandingInItsOwnChunks = (membership: Membership) => {
     const entry = membership.entry
 
-    if (entry === undefined || membership.count === 0 || GetUnitTypeId(entry.unit) === 0) {
+    if (entry === undefined || membership.count === 0 || !isMonsterWidgetStanding(entry.widget)) {
         return true
     }
 
-    const x = GetUnitX(entry.unit)
-    const y = GetUnitY(entry.unit)
+    const x = GetWidgetX(entry.widget)
+    const y = GetWidgetY(entry.widget)
 
     for (let tierIndex = 0; tierIndex < state.tiers.length; tierIndex++) {
         const bucket = getContactChunkBucket(tierIndex, x, y)
@@ -1025,7 +1029,7 @@ const countOffender = (label: string) => {
 const repairSpawnedUnit = (membership: Membership) => {
     const entry = membership.entry
 
-    if (entry === undefined || GetUnitTypeId(entry.unit) === 0) {
+    if (entry === undefined || GetUnitTypeId(entry.widget as unit) === 0) {
         return
     }
 
@@ -1036,12 +1040,12 @@ const repairSpawnedUnit = (membership: Membership) => {
     shape.count = 0
     shape.padding = paddingOf(entry.reach, entry.offsetX, entry.offsetY, entry.killRectWidth, entry.killRectLength)
     areaBuilder.addSegment(membership.spawnedX1, membership.spawnedY1, membership.spawnedX2, membership.spawnedY2)
-    areaBuilder.addPoint(GetUnitX(entry.unit), GetUnitY(entry.unit))
+    areaBuilder.addPoint(GetWidgetX(entry.widget), GetWidgetY(entry.widget))
 
     if (
         joinChunks(
             membership,
-            entry.unit,
+            entry.widget,
             entry.reach,
             entry.kind,
             entry.id,
@@ -1069,7 +1073,7 @@ const countOffenders = (repair: boolean) => {
     for (const [_, monster] of pairs(udg_monsters)) {
         const membership = state.memberships[monster.getId()]
 
-        if (monster.u !== undefined && membership !== undefined && !isStandingInItsOwnChunks(membership)) {
+        if (monster.hasWidget() && membership !== undefined && !isStandingInItsOwnChunks(membership)) {
             countOffender(monster.getContactAreaLabel())
             total++
 
@@ -1141,10 +1145,10 @@ export const auditContactChunks = () => {
     for (const [_, monster] of pairs(udg_monsters)) {
         const membership = state.memberships[monster.getId()]
 
-        if (monster.u !== undefined && membership !== undefined && !isStandingInItsOwnChunks(membership)) {
+        if (monster.hasWidget() && membership !== undefined && !isStandingInItsOwnChunks(membership)) {
             offenders[offenders.length] =
                 `  monster ${monster.getId()} (${monster.constructor.name}) at ` +
-                `${Math.floor(GetUnitX(monster.u))}, ${Math.floor(GetUnitY(monster.u))}`
+                `${Math.floor(GetWidgetX(monster.getWidget()!))}, ${Math.floor(GetWidgetY(monster.getWidget()!))}`
         }
     }
 
@@ -1154,7 +1158,7 @@ export const auditContactChunks = () => {
 
             offenders[offenders.length] =
                 `  spawned monster ${entry!.id} at ` +
-                `${Math.floor(GetUnitX(entry!.unit))}, ${Math.floor(GetUnitY(entry!.unit))}, told to walk ` +
+                `${Math.floor(GetWidgetX(entry!.widget))}, ${Math.floor(GetWidgetY(entry!.widget))}, told to walk ` +
                 `${Math.floor(membership.spawnedX1)}, ${Math.floor(membership.spawnedY1)} -> ` +
                 `${Math.floor(membership.spawnedX2)}, ${Math.floor(membership.spawnedY2)}`
         }

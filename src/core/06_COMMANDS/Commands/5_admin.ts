@@ -256,7 +256,7 @@ export const initExecuteCommandMax = () => {
                                 isDefault ? undefined : value
                             )
                         ) {
-                            Text.erP(p, 'unknown monster type "' + value + '"')
+                            Text.erP(p, 'unknown monster type "' + value + '", or one made with a destructable')
                             return true
                         }
                         break

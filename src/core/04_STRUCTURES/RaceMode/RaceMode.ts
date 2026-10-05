@@ -73,11 +73,14 @@ export const getRaceSkillReadyAuraModel = () => raceMode.skillReadyAuraModel ?? 
 /** '' for none */
 export const getRaceSkillReadySound = () => raceMode.skillReadySound ?? RACE_DEFAULT_SKILL_READY_SOUND
 
-/** false when the label is no monster type. undefined: none, the skill cannot be used */
+/**
+ * false when the label is no monster type, or one made with a destructable: those are thrown units, which a
+ * destructable laid on them would not follow. undefined: none, the skill cannot be used
+ */
 export const setRaceSkillMonster = (skill: 'banana' | 'shell', label: string | undefined): boolean => {
     const monsterType = label === undefined ? undefined : (getUdgMonsterTypes().getByLabel(label) ?? undefined)
 
-    if (label !== undefined && !monsterType) {
+    if (label !== undefined && (!monsterType || monsterType.isDestructable())) {
         return false
     }
 

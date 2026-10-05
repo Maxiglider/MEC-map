@@ -1,4 +1,5 @@
 import { Constants } from 'core/01_libraries/Constants'
+import { Text } from 'core/01_libraries/Text'
 import { MemoryHandler } from 'Utils/MemoryHandler'
 import { Timer } from 'w3ts'
 import { udg_monsters } from '../../../../globals'
@@ -31,6 +32,12 @@ import { hitboxCenter } from './HitboxOffset'
 import { isImmolationSystemEnabled } from './Immolation_system'
 import { computeKillRectCorners } from './KillRectGeometry'
 import { MonsterType } from './MonsterType'
+import {
+    getMonsterWidgetFacing,
+    isMonsterWidgetStanding,
+    registerMonsterDestructable,
+    unregisterMonsterDestructable,
+} from './MonsterWidget'
 import { monstersClickable } from './trig_Monsters_clickable_set_life'
 
 /** How a kill rect is drawn by -debugCollisions, as the ones of the immobile monsters and of the doors */
@@ -59,6 +66,16 @@ export abstract class Monster {
 
     id: number
     u?: unit
+    /**
+     * What it stands as, in place of its unit, when its type is a destructable (see createDestructable). Only ever one
+     * of u and d: getWidget() gives whichever it has.
+     */
+    d?: destructable
+    /** The variation of its destructable, drawn once and saved with it; -1 before it is drawn */
+    private destructableVariation = -1
+    /** What a destructable cannot be asked: where it faces, and the height a hero touches it at */
+    private destructableFacing = 0
+    private destructableZ = 0
     mt?: MonsterType
     level?: Level
     life: number
@@ -222,7 +239,7 @@ export abstract class Monster {
             return false
         }
 
-        if (this.u) {
+        if (this.hasWidget()) {
             this.removeUnit()
             this.createUnit()
         }
@@ -246,6 +263,14 @@ export abstract class Monster {
     }
 
     removeUnit() {
+        if (this.d) {
+            unregisterMonsterFromChunks(this)
+            unregisterMonsterDestructable(this.d)
+            RemoveDestructable(this.d)
+            delete this.d
+            this.refreshCollisionLandmark()
+        }
+
         if (this.u) {
             removeMortarSensor(this)
             unregisterMonsterFromChunks(this)
@@ -262,6 +287,143 @@ export abstract class Monster {
             KillUnit(this.u)
             this.refreshCollisionLandmark()
         }
+
+        if (this.d && GetWidgetLife(this.d) > 0.405) {
+            SetDestructableInvulnerable(this.d, false)
+            KillDestructable(this.d)
+            this.refreshCollisionLandmark()
+        }
+    }
+
+    /** What it stands as on the map: its unit, or its destructable when its type is one */
+    getWidget = (): widget | undefined => this.u ?? this.d
+
+    /** Whether it stands on the map, alive or dead */
+    hasWidget = () => this.u !== undefined || this.d !== undefined
+
+    isWidgetAlive = () => {
+        if (this.u) {
+            return IsUnitAliveBJ(this.u)
+        }
+        return this.d !== undefined && GetWidgetLife(this.d) > 0.405
+    }
+
+    getDestructableFacing = () => this.destructableFacing
+
+    getDestructableZ = () => this.destructableZ
+
+    getDestructableVariation = () => this.destructableVariation
+
+    /** The one saved with it (-smic), taken before its destructable is made */
+    setDestructableVariation = (variation: number) => {
+        this.destructableVariation = variation
+    }
+
+    /**
+     * Where its destructable stands, for a kind of monster that can stand as one (see canBeDestructable): undefined
+     * otherwise. An angle of -1 is a random one.
+     */
+    protected getDestructablePlace(): { x: number; y: number; angle: number } | undefined {
+        return undefined
+    }
+
+    /**
+     * Makes the destructable of its type, which it stands as instead of a unit. The variation is drawn the first
+     * time, and again when its type has no longer that many: a draw made where the monsters are made, on every
+     * machine alike.
+     *
+     * Not in the immolation mode: the immolation is an ability, which a destructable cannot carry, and nothing would
+     * kill there.
+     */
+    private createDestructable() {
+        const mt = this.mt
+        const place = this.getDestructablePlace()
+        if (!mt || !place) {
+            return
+        }
+
+        if (isImmolationSystemEnabled()) {
+            Text.erA(`monster ${this.id} of type "${mt.label}" not created: a destructable can't kill by immolation`)
+            return
+        }
+
+        // where the hook onBeforeCreateMonsterUnit may have put it, as NewImmobileMonsterForPlayer does for a unit
+        const x = Monster.forceXforNextMonster !== 0 ? Monster.forceXforNextMonster : place.x
+        const y = Monster.forceYforNextMonster !== 0 ? Monster.forceYforNextMonster : place.y
+        Monster.forceXforNextMonster = 0
+        Monster.forceYforNextMonster = 0
+        Monster.forceUnitTypeIdForNextMonster = 0
+
+        const nbVariations = mt.getDestructableNumberOfVariations()
+        if (this.destructableVariation < 0 || this.destructableVariation >= nbVariations) {
+            this.destructableVariation = GetRandomInt(0, nbVariations - 1)
+        }
+
+        this.destructableFacing = place.angle === -1 ? GetRandomDirectionDeg() : place.angle
+        const scale = mt.getScale() === -1 ? 1 : mt.getScale()
+        const height = mt.getHeight() === -1 ? 0 : mt.getHeight()
+        this.destructableZ = GetLocZ(x, y) + height
+
+        const d =
+            height === 0
+                ? CreateDestructable(
+                      mt.getUnitTypeId(),
+                      x,
+                      y,
+                      this.destructableFacing,
+                      scale,
+                      this.destructableVariation
+                  )
+                : CreateDestructableZ(
+                      mt.getUnitTypeId(),
+                      x,
+                      y,
+                      this.destructableZ,
+                      this.destructableFacing,
+                      scale,
+                      this.destructableVariation
+                  )
+
+        if (d) {
+            // only the monster's death kills it: nothing of the game is to destroy it
+            SetDestructableInvulnerable(d, true)
+            registerMonsterDestructable(d, this)
+            this.d = d
+        }
+    }
+
+    /**
+     * Draws another variation of its destructable, and lays it again (-randomizeMonsterUnitVariation). False when its
+     * type is no destructable with several variations.
+     */
+    randomizeDestructableVariation = (): boolean => {
+        const nbVariations = this.mt?.isDestructable() ? this.mt.getDestructableNumberOfVariations() : 0
+        if (nbVariations < 2) {
+            return false
+        }
+
+        // one of the others: the draw skips the one it has
+        let variation = GetRandomInt(0, nbVariations - 2)
+        variation >= this.destructableVariation && variation++
+        this.destructableVariation = variation
+
+        // made again, as alive or dead as it was
+        if (this.d) {
+            const isAlive = this.isWidgetAlive()
+            this.removeUnit()
+            this.createUnit()
+            isAlive || this.killUnit()
+        }
+
+        return true
+    }
+
+    /**
+     * Whether it can stand as a destructable, which cannot move: an immobile monster that no circle mob carries
+     * around, as each kind that can says.
+     */
+    canBeDestructable(): boolean {
+        return false
     }
 
     createUnit(createUnitFunc?: () => unit | undefined) {
@@ -319,12 +481,17 @@ export abstract class Monster {
         }
         MemoryHandler.destroyArray(hookArray)
 
-        let previouslyEnabled = !!this.u
-        let isMonsterAlive = this.u && IsUnitAliveBJ(this.u)
+        let previouslyEnabled = this.hasWidget()
+        let isMonsterAlive = this.isWidgetAlive()
         if (previouslyEnabled) {
             this.removeUnit()
         }
-        this.u = this.createUnitFunc()
+
+        if (this.mt?.isDestructable()) {
+            this.createDestructable()
+        } else {
+            this.u = this.createUnitFunc()
+        }
 
         this.u && SetUnitUserData(this.u, this.id)
 
@@ -404,7 +571,8 @@ export abstract class Monster {
         // somewhere else than where its level had it - the onBeforeCreateMonsterUnit hook is given
         // the chance to force a position - and a monster is only ever registered once its unit is
         // there, so this is the one thing that cannot be wrong.
-        this.u && area.addPoint(GetUnitX(this.u), GetUnitY(this.u))
+        const widget = this.getWidget()
+        widget && area.addPoint(GetWidgetX(widget), GetWidgetY(widget))
 
         const circleMobParent = this.circleMobParent
 
@@ -439,7 +607,8 @@ export abstract class Monster {
 
     /** Reimplement in children that move on their own. By default a monster stays where it stands. */
     protected describeOwnContactArea(area: ContactAreaBuilder) {
-        this.u && area.addPoint(GetUnitX(this.u), GetUnitY(this.u))
+        const widget = this.getWidget()
+        widget && area.addPoint(GetWidgetX(widget), GetWidgetY(widget))
     }
 
     /**
@@ -447,11 +616,12 @@ export abstract class Monster {
      * hitboxCenterPoint, to be read at once. Undefined without a unit.
      */
     getHitboxCenter() {
-        if (!this.u) {
+        const widget = this.getWidget()
+        if (!widget) {
             return undefined
         }
         const monsterType = this.getMonsterType()
-        return hitboxCenter(this.u, monsterType?.getHitboxOffsetX() ?? 0, monsterType?.getHitboxOffsetY() ?? 0)
+        return hitboxCenter(widget, monsterType?.getHitboxOffsetX() ?? 0, monsterType?.getHitboxOffsetY() ?? 0)
     }
 
     /** Where the monster kills besides its reach, whatever its angle. Reimplemented by the monsters that have one. */
@@ -481,10 +651,11 @@ export abstract class Monster {
             delete this.collisionLandmarkEffect
         }
 
-        if (this.u && IsUnitAliveBJ(this.u) && !this.isDisabledB && !this.isDeleted() && !IsUnitHidden(this.u)) {
+        const widget = this.getWidget()
+        if (widget && isMonsterWidgetStanding(widget) && !this.isDisabledB && !this.isDeleted()) {
             // getMonsterType(), not this.mt: a caster has none of its own and answers with the one it shoots from
             const radius = this.getMonsterType()?.getImmolationRadius() ?? 0
-            this.collisionLandmarkEffect = createCollisionLandmark(GetUnitX(this.u), GetUnitY(this.u), radius)
+            this.collisionLandmarkEffect = createCollisionLandmark(GetWidgetX(widget), GetWidgetY(widget), radius)
             this.landmarkZOffset = collisionLandmarkZOffset(radius)
             this.isLandmarkHiddenLocally && this.applyLandmarkVisibility()
             // not placed yet: the next move places it whatever these are
@@ -505,12 +676,12 @@ export abstract class Monster {
         }
         this.movingKillRectLines = []
 
+        const widget = this.getWidget()
         const isShown =
-            !!this.u &&
-            IsUnitAliveBJ(this.u) &&
+            !!widget &&
+            isMonsterWidgetStanding(widget) &&
             !this.isDisabledB &&
             !this.isDeleted() &&
-            !IsUnitHidden(this.u) &&
             isAnyoneDisplayingCollisionLandmarks()
 
         // an immobile monster's kill rect, laid once: its region draws itself
@@ -598,18 +769,19 @@ export abstract class Monster {
 
     /** Local: run only where the landmarks are shown */
     moveCollisionLandmark = () => {
-        if ((!this.collisionLandmarkEffect && this.movingKillRectLines.length === 0) || !this.u) {
+        const widget = this.getWidget()
+        if ((!this.collisionLandmarkEffect && this.movingKillRectLines.length === 0) || !widget) {
             return
         }
 
         // where its reach is centred, which a hitbox offset moves off the unit
         const monsterType = this.getMonsterType()
-        const center = hitboxCenter(this.u, monsterType?.getHitboxOffsetX() ?? 0, monsterType?.getHitboxOffsetY() ?? 0)
+        const center = hitboxCenter(widget, monsterType?.getHitboxOffsetX() ?? 0, monsterType?.getHitboxOffsetY() ?? 0)
         const x = center.x
         const y = center.y
-        const flyHeight = GetUnitFlyHeight(this.u)
+        const flyHeight = this.u ? GetUnitFlyHeight(this.u) : this.destructableZ - GetLocZ(x, y)
         // the kill rect it carries turns with it, standing still or not
-        const facing = this.movingKillRectLines.length > 0 ? GetUnitFacing(this.u) : 0
+        const facing = this.movingKillRectLines.length > 0 ? getMonsterWidgetFacing(widget) : 0
         if (
             x === this.landmarkX &&
             y === this.landmarkY &&
@@ -649,7 +821,7 @@ export abstract class Monster {
     }
 
     delete = () => {
-        if (this.u) {
+        if (this.hasWidget()) {
             this.removeUnit()
         }
 
@@ -683,7 +855,7 @@ export abstract class Monster {
     }
 
     setMonsterType = (mt: MonsterType): boolean => {
-        if (mt === this.mt) {
+        if (mt === this.mt || (mt.isDestructable() && !this.canBeDestructable())) {
             return false
         }
         this.mt = mt
@@ -878,7 +1050,7 @@ export abstract class Monster {
     }
 
     destroy() {
-        if (this.u) {
+        if (this.hasWidget()) {
             this.removeUnit()
         }
 
@@ -918,6 +1090,10 @@ export abstract class Monster {
             output['attackGroundX'] = this.attackGroundX
             output['attackGroundY'] = this.attackGroundY
             output['attackGroundDelay'] = this.attackGroundDelay
+
+            if (this.mt?.isDestructable() && this.destructableVariation >= 0) {
+                output['destructableVariation'] = this.destructableVariation
+            }
             return output
         }
     }

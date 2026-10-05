@@ -187,9 +187,9 @@ export const displayTerrainSaveEventDetail = (event: TerrainSaveEvent, p: player
     Text.P_timed(p, Constants.TERRAIN_DATA_DISPLAY_TIME, text)
 
     if (event.condition.kind === 'monsterTouch' || event.condition.kind === 'monsterDeath') {
-        const monster = udg_monsters[event.condition.monsterId]
-        if (monster?.u) {
-            SetCameraPositionForPlayer(p, GetUnitX(monster.u), GetUnitY(monster.u))
+        const widget = udg_monsters[event.condition.monsterId]?.getWidget()
+        if (widget) {
+            SetCameraPositionForPlayer(p, GetWidgetX(widget), GetWidgetY(widget))
         }
     }
 }

@@ -7,6 +7,12 @@ import { Ascii2String } from 'core/01_libraries/Ascii'
 import { Constants } from 'core/01_libraries/Constants'
 import { hitboxCenter } from 'core/04_STRUCTURES/Monster/HitboxOffset'
 import { Monster } from 'core/04_STRUCTURES/Monster/Monster'
+import {
+    getMonsterOfDestructable,
+    getMonsterWidgetTypeId,
+    getMonsterWidgetZ,
+    isMonsterWidgetAlive,
+} from 'core/04_STRUCTURES/Monster/MonsterWidget'
 import { onUnitKilledHero } from 'core/04_STRUCTURES/RaceMode/RaceSkillKills'
 import { hooks } from 'core/API/GeneralHooks'
 import { setDeathCause } from 'core/Log/DeathCause'
@@ -14,6 +20,17 @@ import { getUdgEscapers, getUdgTerrainSaves, udg_monsters, udg_spawned_monsters 
 import type { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { cancelKillingEffectPreview, getKillingEffectIndex, rememberKillingEffectOfDeath } from './AsyncKillingEffects'
+
+/**
+ * What a hero touches: a unit (a monster's, a spawned one's, the dummy of a power circle), or the destructable a
+ * monster of a destructable type stands as (see MonsterWidget), which carries no user data.
+ */
+const isPowerCircle = (touched: widget) =>
+    !getMonsterOfDestructable(touched) && GetUnitTypeId(touched as unit) === Constants.DUMMY_POWER_CIRCLE
+
+/** The monster of a level it is: by its destructable, or by the user data of its unit */
+const getTouchedMonster = (touched: widget) =>
+    getMonsterOfDestructable(touched) ?? (udg_monsters[GetUnitUserData(touched as unit)] as Monster | undefined)
 
 const InitTrig_InvisUnit_is_getting_damage = () => {
     let TAILLE_UNITE = 100
@@ -28,7 +45,12 @@ const InitTrig_InvisUnit_is_getting_damage = () => {
      * have some of them see the contact and the others not: a dead ally revived on some machines
      * only, which is a desync.
      */
-    const onEscaperTouchingUnit = (escaper: Escaper, touchedUnit: unit, damage: number, heroZ = escaper.getHeroZ()) => {
+    const onEscaperTouchingUnit = (
+        escaper: Escaper,
+        touchedUnit: widget,
+        damage: number,
+        heroZ = escaper.getHeroZ()
+    ) => {
         const hero = escaper.getHero()
 
         if (!hero || !escaper.isAlive()) {
@@ -36,14 +58,14 @@ const InitTrig_InvisUnit_is_getting_damage = () => {
         }
 
         const hauteurHero = heroZ
-        const hauteurKillingUnit = BlzGetUnitZ(touchedUnit) + GetUnitFlyHeight(touchedUnit)
+        const hauteurKillingUnit = getMonsterWidgetZ(touchedUnit)
 
         if (RAbsBJ(hauteurHero - hauteurKillingUnit) >= TAILLE_UNITE) {
             return
         }
 
-        if (GetUnitTypeId(touchedUnit) === Constants.DUMMY_POWER_CIRCLE) {
-            const targetPlayer = GetUnitUserData(touchedUnit)
+        if (isPowerCircle(touchedUnit)) {
+            const targetPlayer = GetUnitUserData(touchedUnit as unit)
             const targetEscaper = getUdgEscapers().get(targetPlayer)
 
             // Two rescuers sliding as effects may each tell their contact with the circle before either
@@ -74,7 +96,7 @@ const InitTrig_InvisUnit_is_getting_damage = () => {
         // A dead monster touches nobody, as the contact check already reads it. Asked again here for a contact told
         // by the machine of an async hero, which may come after the monster died: a banana or a shell of the race
         // mode dies as it kills, and two heroes touching it on the same turn would both die of it
-        if (!IsUnitAliveBJ(touchedUnit)) {
+        if (!isMonsterWidgetAlive(touchedUnit)) {
             return
         }
 
@@ -118,20 +140,20 @@ const InitTrig_InvisUnit_is_getting_damage = () => {
      * no, and so does a mortar, which only kills once its damage adds up. The touch events of a monster
      * are only known then: that machine stopped for one of them lets the effect go when it comes back.
      */
-    const doesTouchKill = (escaper: Escaper, touchedUnit: unit, heroZ: number): boolean => {
+    const doesTouchKill = (escaper: Escaper, touchedUnit: widget, heroZ: number): boolean => {
         if (!escaper.getHero() || !escaper.isAlive() || escaper.isGodModeOn() || escaper.isCoopInvul()) {
             return false
         }
 
-        if (RAbsBJ(heroZ - (BlzGetUnitZ(touchedUnit) + GetUnitFlyHeight(touchedUnit))) >= TAILLE_UNITE) {
+        if (RAbsBJ(heroZ - getMonsterWidgetZ(touchedUnit)) >= TAILLE_UNITE) {
             return false
         }
 
-        if (GetUnitTypeId(touchedUnit) === Constants.DUMMY_POWER_CIRCLE) {
+        if (isPowerCircle(touchedUnit)) {
             return false
         }
 
-        const monster = udg_monsters[GetUnitUserData(touchedUnit)] as Monster | undefined
+        const monster = getTouchedMonster(touchedUnit)
 
         return !(
             monster &&
@@ -145,12 +167,12 @@ const InitTrig_InvisUnit_is_getting_damage = () => {
     }
 
     /** The killing effect of touching that unit when touching it kills the hero for sure, and nothing otherwise */
-    const getKillingEffectOfTouch = (escaper: Escaper, touchedUnit: unit, heroZ: number): string | undefined => {
+    const getKillingEffectOfTouch = (escaper: Escaper, touchedUnit: widget, heroZ: number): string | undefined => {
         if (!doesTouchKill(escaper, touchedUnit, heroZ)) {
             return undefined
         }
 
-        const monster = udg_monsters[GetUnitUserData(touchedUnit)] as Monster | undefined
+        const monster = getTouchedMonster(touchedUnit)
 
         return (
             monster?.getMonsterType()?.getKillingEffectStr() ||
@@ -174,9 +196,9 @@ const InitTrig_InvisUnit_is_getting_damage = () => {
  * from where this machine sees the hero - which, for a hero sliding as an effect, only its own machine
  * sees right.
  */
-const describeContactDeath = (escaper: Escaper, killingUnit: unit, monster: Monster | undefined) => {
-    const x = GetUnitX(killingUnit)
-    const y = GetUnitY(killingUnit)
+const describeContactDeath = (escaper: Escaper, killingUnit: widget, monster: Monster | undefined) => {
+    const x = GetWidgetX(killingUnit)
+    const y = GetWidgetY(killingUnit)
     const dx = x - escaper.getHeroX()
     const dy = y - escaper.getHeroY()
     const what = monster
@@ -184,9 +206,9 @@ const describeContactDeath = (escaper: Escaper, killingUnit: unit, monster: Mons
         : `spawned unit (${udg_spawned_monsters[GetHandleId(killingUnit)]?.label ?? '?'})`
 
     return string.format(
-        'contact with %s, unit type %s, at %d,%d, %d from the hero',
+        'contact with %s, type %s, at %d,%d, %d from the hero',
         what,
-        Ascii2String(GetUnitTypeId(killingUnit)),
+        Ascii2String(getMonsterWidgetTypeId(killingUnit)),
         math.floor(x),
         math.floor(y),
         math.floor(SquareRoot(dx * dx + dy * dy))
@@ -194,13 +216,13 @@ const describeContactDeath = (escaper: Escaper, killingUnit: unit, monster: Mons
 }
 
 /** Where a monster's model is seen, of a level or spawned: its unit, moved by the hitbox offset of its type */
-const monsterUnitHitboxCenter = (u: unit) => {
-    const monsterType = udg_spawned_monsters[GetHandleId(u)] ?? udg_monsters[GetUnitUserData(u)]?.getMonsterType()
+const monsterUnitHitboxCenter = (u: widget) => {
+    const monsterType = udg_spawned_monsters[GetHandleId(u)] ?? getTouchedMonster(u)?.getMonsterType()
     return hitboxCenter(u, monsterType?.getHitboxOffsetX() ?? 0, monsterType?.getHitboxOffsetY() ?? 0)
 }
 
 /** What touching a monster does, telling whether it went the way that kills */
-const touchMonster = (escaper: Escaper, killingUnit: unit, damage: number): boolean => {
+const touchMonster = (escaper: Escaper, killingUnit: widget, damage: number): boolean => {
     const hero = escaper.getHero()
 
     if (!hero) {
@@ -211,7 +233,7 @@ const touchMonster = (escaper: Escaper, killingUnit: unit, damage: number): bool
         return false
     }
 
-    const monster = udg_monsters[GetUnitUserData(killingUnit)] as Monster | undefined
+    const monster = getTouchedMonster(killingUnit)
 
     if (monster) {
         const clearMob = monster.getClearMob()
@@ -260,7 +282,8 @@ const touchMonster = (escaper: Escaper, killingUnit: unit, damage: number): bool
             if (monster) {
                 monster.killUnit() //on ne tue pas directement le monstre, pour pouvoir exécuter des actions secondaires éventuelles de la méthode killUnit
             } else {
-                KillUnit(killingUnit)
+                // a spawned unit: a monster standing as a destructable is always a monster of a level
+                KillUnit(killingUnit as unit)
             }
         }
 
@@ -292,7 +315,7 @@ const touchMonster = (escaper: Escaper, killingUnit: unit, damage: number): bool
             setDeathCause(escaper.getId(), describeContactDeath(escaper, killingUnit, monster))
             escaper.kill()
             // a banana or a shell of the race mode goes once it has killed
-            onUnitKilledHero(killingUnit)
+            onUnitKilledHero(killingUnit as unit)
         }
 
         //effet de tuation du héros par le monstre, suivant le type du monstre
@@ -307,7 +330,7 @@ const touchMonster = (escaper: Escaper, killingUnit: unit, damage: number): bool
     return false
 }
 
-const onEscaperTouchingMonster = (escaper: Escaper, killingUnit: unit, damage: number) => {
+const onEscaperTouchingMonster = (escaper: Escaper, killingUnit: widget, damage: number) => {
     // the killing effect the machine of an async hero showed at once goes back under the ground,
     // unless this touch does go the way that kills
     if (!touchMonster(escaper, killingUnit, damage)) {

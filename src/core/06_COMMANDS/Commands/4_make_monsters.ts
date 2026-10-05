@@ -1,4 +1,11 @@
-import { getUdgCasterTypes, getUdgMonsterTypes, getUdgTerrainTypes, globals } from '../../../../globals'
+import {
+    getUdgCasterTypes,
+    getUdgLevels,
+    getUdgMonsterTypes,
+    getUdgTerrainTypes,
+    globals,
+    udg_monsters,
+} from '../../../../globals'
 import { ServiceManager } from '../../../Services'
 import { String2Ascii } from '../../01_libraries/Ascii'
 import { convertTextToAngle, IsBoolString, S2B } from '../../01_libraries/Basic_functions'
@@ -16,11 +23,84 @@ import {
 } from '../../04_STRUCTURES/Caster/CasterType'
 import { requestContactChunksRebuild } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { IMMOLATION_SKILLS } from '../../04_STRUCTURES/Monster/Immolation_skills'
+import { isImmolationSystemEnabled } from '../../04_STRUCTURES/Monster/Immolation_system'
 import { MONSTER_TELEPORT_PERIOD_MAX, MONSTER_TELEPORT_PERIOD_MIN } from '../../04_STRUCTURES/Monster/MonsterTeleport'
-import { MAX_IDLE_PERIOD, MAX_MONSTER_SIGHT, MIN_IDLE_PERIOD } from '../../04_STRUCTURES/Monster/MonsterType'
+import {
+    MAX_DESTRUCTABLE_VARIATIONS,
+    MAX_IDLE_PERIOD,
+    MAX_MONSTER_SIGHT,
+    MIN_IDLE_PERIOD,
+    MonsterType,
+} from '../../04_STRUCTURES/Monster/MonsterType'
 import { CLEAR_MOB_MAX_DURATION, FRONT_MONTANT_DURATION } from '../../04_STRUCTURES/Monster_properties/ClearMob'
+import { getRaceSkillBananaMonster, getRaceSkillShellMonster } from '../../04_STRUCTURES/RaceMode/RaceMode'
 import { MakeMonsterSimplePatrol } from '../../05_MAKE_STRUCTURES/Make_create_monsters/MakeMonsterSimplePatrol'
 import { CmdParam, USAGE } from '../Helpers/Command_functions'
+
+/** A destructable stands still: its monster type makes immobile monsters only, and true says it was refused */
+export const refuseDestructableMonsterType = (p: player, monsterType: MonsterType | null | undefined) => {
+    if (monsterType?.isDestructable()) {
+        Text.erP(p, `"${monsterType.label}" is a destructable: it can only make immobile monsters`)
+        return true
+    }
+    return false
+}
+
+/**
+ * Why a monster type made with a unit can't be made with a destructable instead, which stands still and carries no
+ * ability: undefined when it can. Its monsters already made, of any level, have to be immobile ones; nothing that
+ * moves or throws its monsters may use it.
+ */
+const whyMonsterTypeCannotBecomeDestructable = (monsterType: MonsterType): string | undefined => {
+    if (isImmolationSystemEnabled()) {
+        return "a destructable can't kill by immolation, which is on"
+    }
+
+    if (monsterType.isClickable()) {
+        return 'it is clickable'
+    }
+
+    if (monsterType.isWanderable()) {
+        return 'it is wanderable'
+    }
+
+    // whichever is found first: any of them is enough to refuse, so the order of the walk tells nothing
+    for (const [_, monster] of pairs(udg_monsters)) {
+        if (monster.mt === monsterType && !monster.canBeDestructable()) {
+            return `monster ${monster.getId()} of it isn't an immobile monster (or is carried by a circle mob)`
+        }
+    }
+
+    let reason: string | undefined
+    getUdgLevels().forAll(level => {
+        for (const [_, monsterSpawn] of pairs(level.monsterSpawns.getAll())) {
+            if (!reason && monsterSpawn.getMonsterType() === monsterType) {
+                reason = `monster spawn "${monsterSpawn.getLabel()}" of level ${level.getId()} uses it`
+            }
+        }
+    })
+    if (reason) {
+        return reason
+    }
+
+    getUdgCasterTypes().forAll(casterType => {
+        if (
+            !reason &&
+            (casterType.getCasterMonsterType() === monsterType || casterType.getProjectileMonsterType() === monsterType)
+        ) {
+            reason = `caster type "${casterType.label}" uses it`
+        }
+    })
+    if (reason) {
+        return reason
+    }
+
+    if (getRaceSkillBananaMonster() === monsterType || getRaceSkillShellMonster() === monsterType) {
+        return 'the race mode throws it'
+    }
+
+    return undefined
+}
 
 export const initExecuteCommandMake_monsters = () => {
     const { registerCommand } = ServiceManager.getService('Cmd')
@@ -32,7 +112,8 @@ export const initExecuteCommandMake_monsters = () => {
         alias: ['newm'],
         group,
         argDescription: '<label> <unitTypeId> [<immolationRadius> [<speed> [<scale> [<isClickable>]]]]',
-        description: 'Add a new monster',
+        description:
+            'Add a new monster. The type id can be a destructable one: its monsters can then only be immobile ones, and cannot be clickable',
         cb: ({ cmd, nbParam, param1, param2, param3 }, escaper) => {
             if (nbParam < 2 || nbParam > 6) {
                 return true
@@ -46,7 +127,7 @@ export const initExecuteCommandMake_monsters = () => {
             if (
                 !(StringLength(param2) === 6 && SubStringBJ(param2, 1, 1) === "'" && SubStringBJ(param2, 6, 6) === "'")
             ) {
-                Text.erP(escaper.getPlayer(), "Wrong unit type id (exemple : 'hfoo')")
+                Text.erP(escaper.getPlayer(), "Wrong unit or destructable type id (exemple : 'hfoo')")
                 return true
             }
 
@@ -110,14 +191,19 @@ export const initExecuteCommandMake_monsters = () => {
                 }
             }
 
-            getUdgMonsterTypes().new(
-                param1,
-                String2Ascii(SubStringBJ(param2, 2, 5) ?? ''),
-                scale,
-                immoRadius,
-                speed,
-                clickable
-            )
+            try {
+                getUdgMonsterTypes().new(
+                    param1,
+                    String2Ascii(SubStringBJ(param2, 2, 5) ?? ''),
+                    scale,
+                    immoRadius,
+                    speed,
+                    clickable
+                )
+            } catch (error) {
+                Text.erP(escaper.getPlayer(), `${error}`)
+                return true
+            }
 
             Text.mkP(escaper.getPlayer(), 'Monster type "' + param1 + '" created')
 
@@ -180,8 +266,9 @@ export const initExecuteCommandMake_monsters = () => {
         name: 'setMonsterUnit',
         alias: ['setmu'],
         group,
-        argDescription: '<monsterLabel> <unitType>',
-        description: 'Change the unit type of a monster',
+        argDescription: '<monsterLabel> <unitOrDestructableType>',
+        description:
+            "Change the unit type of a monster, or give it a destructable type: refused while monsters of it that can't stand as a destructable (moving ones) are made, or a spawn, a caster or the race mode uses it",
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
                 return true
@@ -195,18 +282,86 @@ export const initExecuteCommandMake_monsters = () => {
             if (
                 !(StringLength(param2) === 6 && SubStringBJ(param2, 1, 1) === "'" && SubStringBJ(param2, 6, 6) === "'")
             ) {
-                Text.erP(escaper.getPlayer(), "wrong unit type id (exemple : 'hfoo')")
+                Text.erP(escaper.getPlayer(), "wrong unit or destructable type id (exemple : 'hfoo')")
                 return true
             }
-            if (
-                getUdgMonsterTypes()
-                    .getByLabel(param1)
-                    ?.setUnitTypeId(String2Ascii(SubStringBJ(param2, 2, 5) ?? ''))
-            ) {
-                Text.mkP(escaper.getPlayer(), 'unit type changed')
-            } else {
-                Text.erP(escaper.getPlayer(), "this unit type doesn't exist")
+
+            const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            const typeId = String2Ascii(SubStringBJ(param2, 2, 5) ?? '')
+            const widgetType = MonsterType.getWidgetTypeOf(typeId)
+            if (!monsterType || !widgetType) {
+                Text.erP(escaper.getPlayer(), "this unit or destructable type doesn't exist")
+                return true
             }
+
+            if (widgetType === 'destructable' && !monsterType.isDestructable()) {
+                const reason = whyMonsterTypeCannotBecomeDestructable(monsterType)
+                if (reason) {
+                    Text.erP(escaper.getPlayer(), `can't be made with a destructable: ${reason}`)
+                    return true
+                }
+            }
+
+            monsterType.setUnitTypeId(typeId)
+            Text.mkP(
+                escaper.getPlayer(),
+                widgetType === 'destructable' ? 'destructable type changed' : 'unit type changed'
+            )
+            return true
+        },
+    })
+
+    //-setMonsterVariations(setmv) <monsterLabel> <nbVariations>
+    registerCommand({
+        name: 'setMonsterVariations',
+        alias: ['setmv'],
+        group,
+        argDescription: '<monsterLabel> <nbVariations>',
+        description: `For a monster type made with a destructable: how many variations its destructable has (1 to ${MAX_DESTRUCTABLE_VARIATIONS}), each monster being given one of them at random`,
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam !== 2) {
+                return USAGE
+            }
+
+            const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (!monsterType) {
+                Text.erP(escaper.getPlayer(), 'unknown monster type')
+                return true
+            }
+
+            if (!monsterType.isDestructable()) {
+                Text.erP(escaper.getPlayer(), `"${monsterType.label}" isn't made with a destructable`)
+                return true
+            }
+
+            if (!IsPositiveInteger(param2) || !monsterType.setDestructableNumberOfVariations(S2I(param2))) {
+                Text.erP(
+                    escaper.getPlayer(),
+                    `the number of variations should be an integer between 1 and ${MAX_DESTRUCTABLE_VARIATIONS}`
+                )
+                return true
+            }
+
+            Text.mkP(escaper.getPlayer(), 'number of variations changed')
+            return true
+        },
+    })
+
+    //-randomizeMonsterUnitVariation(rdmmuv)
+    registerCommand({
+        name: 'randomizeMonsterUnitVariation',
+        alias: ['rdmmuv'],
+        group,
+        argDescription: '',
+        description:
+            'Gives another variation, at random, to every monster you click whose monster type is made with a destructable of several variations',
+        cb: ({ noParam }, escaper) => {
+            if (!noParam) {
+                return USAGE
+            }
+
+            escaper.makeRandomizeMonsterUnitVariation()
+            Text.mkP(escaper.getPlayer(), 'randomizing monster variation on')
             return true
         },
     })
@@ -441,7 +596,7 @@ export const initExecuteCommandMake_monsters = () => {
     //-setMonsterIdle(setmi) <monsterLabel> <period>|none [<animation> [<effect>]]
     registerCommand({
         name: 'setMonsterIdle',
-        alias: ['setmi'],
+        alias: ['setmidle'],
         group,
         argDescription: '<monsterLabel> <period>|none [<animation> [<effect>]]',
         description:
@@ -876,6 +1031,13 @@ export const initExecuteCommandMake_monsters = () => {
             }
 
             const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (monsterType?.isDestructable() && isImmolationSystemEnabled()) {
+                Text.erP(
+                    escaper.getPlayer(),
+                    `"${monsterType.label}" is a destructable, which can't kill by immolation`
+                )
+                return true
+            }
             monsterType && escaper.makeCreateNoMoveMonsters(monsterType, facingAngle)
 
             Text.mkP(escaper.getPlayer(), 'monster making on')
@@ -901,6 +1063,9 @@ export const initExecuteCommandMake_monsters = () => {
             }
 
             const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (refuseDestructableMonsterType(escaper.getPlayer(), monsterType)) {
+                return true
+            }
             monsterType && escaper.makeCreateSimplePatrolMonsters('normal', monsterType)
 
             Text.mkP(escaper.getPlayer(), 'monster making on')
@@ -927,6 +1092,9 @@ export const initExecuteCommandMake_monsters = () => {
             }
 
             const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (refuseDestructableMonsterType(escaper.getPlayer(), monsterType)) {
+                return true
+            }
             monsterType && escaper.makeCreateSimplePatrolMonsters('string', monsterType)
 
             Text.mkP(escaper.getPlayer(), 'monster making on')
@@ -960,6 +1128,9 @@ export const initExecuteCommandMake_monsters = () => {
             }
 
             const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (refuseDestructableMonsterType(escaper.getPlayer(), monsterType)) {
+                return true
+            }
             monsterType && escaper.makeCreateSimplePatrolMonsters('auto', monsterType, angle)
 
             Text.mkP(escaper.getPlayer(), 'monster making on')
@@ -1009,6 +1180,9 @@ export const initExecuteCommandMake_monsters = () => {
             }
 
             const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (refuseDestructableMonsterType(escaper.getPlayer(), monsterType)) {
+                return true
+            }
             monsterType && escaper.makeCreateMultiplePatrolsMonsters('normal', monsterType)
 
             Text.mkP(escaper.getPlayer(), 'monster making on')
@@ -1035,6 +1209,9 @@ export const initExecuteCommandMake_monsters = () => {
             }
 
             const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (refuseDestructableMonsterType(escaper.getPlayer(), monsterType)) {
+                return true
+            }
             monsterType && escaper.makeCreateMultiplePatrolsMonsters('string', monsterType)
             Text.mkP(escaper.getPlayer(), 'monster making on')
             return true
@@ -1076,6 +1253,9 @@ export const initExecuteCommandMake_monsters = () => {
             }
 
             const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (refuseDestructableMonsterType(escaper.getPlayer(), monsterType)) {
+                return true
+            }
             monsterType && escaper.makeCreateTeleportMonsters('normal', monsterType, x, S2R(param3))
 
             Text.mkP(escaper.getPlayer(), 'monster making on')
@@ -1118,6 +1298,9 @@ export const initExecuteCommandMake_monsters = () => {
             }
 
             const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (refuseDestructableMonsterType(escaper.getPlayer(), monsterType)) {
+                return true
+            }
             monsterType && escaper.makeCreateTeleportMonsters('string', monsterType, x, S2R(param3))
 
             Text.mkP(escaper.getPlayer(), 'monster making on')
@@ -1500,6 +1683,12 @@ export const initExecuteCommandMake_monsters = () => {
             //apply command
             const casterMonsterType = getUdgMonsterTypes().getByLabel(param2)
             const projectileMonsterType = getUdgMonsterTypes().getByLabel(param3)
+            if (
+                refuseDestructableMonsterType(escaper.getPlayer(), casterMonsterType) ||
+                refuseDestructableMonsterType(escaper.getPlayer(), projectileMonsterType)
+            ) {
+                return true
+            }
 
             casterMonsterType &&
                 projectileMonsterType &&
@@ -1590,6 +1779,9 @@ export const initExecuteCommandMake_monsters = () => {
             }
             //apply command
             const monsterType = getUdgMonsterTypes().getByLabel(param2)
+            if (refuseDestructableMonsterType(escaper.getPlayer(), monsterType)) {
+                return true
+            }
             monsterType && getUdgCasterTypes().getByLabel(param1)?.setCasterMonsterType(monsterType)
             Text.mkP(escaper.getPlayer(), 'caster monster type changed')
             return true
@@ -1619,6 +1811,9 @@ export const initExecuteCommandMake_monsters = () => {
             }
             //apply command
             const monsterType = getUdgMonsterTypes().getByLabel(param2)
+            if (refuseDestructableMonsterType(escaper.getPlayer(), monsterType)) {
+                return true
+            }
             monsterType && getUdgCasterTypes().getByLabel(param1)?.setProjectileMonsterType(monsterType)
             Text.mkP(escaper.getPlayer(), 'projectile monster type changed')
             return true

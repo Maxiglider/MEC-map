@@ -63,7 +63,8 @@ export class MakeMonsterHitboxOffset extends Make {
             this.release()
 
             // its unit may be gone since the first click: its level ended, or it was deleted
-            if (!monster.u || !monsterType) {
+            const widget = monster.getWidget()
+            if (!widget || !monsterType) {
                 Text.erP(this.makerOwner, 'that monster is no longer on the map: click another one')
                 return
             }
@@ -71,8 +72,8 @@ export class MakeMonsterHitboxOffset extends Make {
             // the very point clicked, not rounded to the grid of -roundToGrid: an offset is a matter of a few units
             const x = GetOrderTarget() ? this.orderX : GetOrderPointX()
             const y = GetOrderTarget() ? this.orderY : GetOrderPointY()
-            const offsetX = R2I(x - GetUnitX(monster.u))
-            const offsetY = R2I(y - GetUnitY(monster.u))
+            const offsetX = R2I(x - GetWidgetX(widget))
+            const offsetY = R2I(y - GetWidgetY(widget))
 
             monsterType.setHitboxOffset(offsetX, offsetY)
             // the spawned monsters already on the map were put in the contact chunks with the previous offset
@@ -88,7 +89,7 @@ export class MakeMonsterHitboxOffset extends Make {
         const monster = this.escaper.getMakingLevel().monsters.getMonsterNear(this.orderX, this.orderY)
         const monsterType = monster?.getMonsterType()
 
-        if (!monster || !monster.u || !monsterType) {
+        if (!monster || !monster.hasWidget() || !monsterType) {
             Text.erP(this.makerOwner, 'no monster found near click location (max range: ' + MONSTER_NEAR_DIFF_MAX + ')')
             return
         }

@@ -3,6 +3,7 @@ import { createEvent } from 'Utils/mapUtils'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { Hero2Escaper, IsHero } from '../Escaper/Escaper_functions'
 import { isDoor } from '../KeyAndDoor/KeyAndDoor'
+import { getMonsterOfDestructable } from '../Monster/MonsterWidget'
 import { MeteorFunctions } from './Meteor_functions'
 
 export const InitTrig_Right_click_on_widget = () => {
@@ -23,7 +24,8 @@ export const InitTrig_Right_click_on_widget = () => {
                     !escaper.isSliding() &&
                     !escaper.getMake() &&
                     !!door &&
-                    isDoor(door)
+                    // a monster standing as a destructable is the ground there as well
+                    (isDoor(door) || !!getMonsterOfDestructable(door))
                 )
             },
         ],

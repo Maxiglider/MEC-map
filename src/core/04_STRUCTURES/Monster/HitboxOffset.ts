@@ -10,9 +10,12 @@
 /** The answer of hitboxCenter, held here until its next call: asked fifty times a second per hero, it makes no table */
 export const hitboxCenterPoint = { x: 0, y: 0 }
 
-/** The centre of the hitbox of a unit, in hitboxCenterPoint. Without an offset, it is the point of the unit. */
-export const hitboxCenter = (u: unit, offsetX: number, offsetY: number) =>
-    hitboxCenterAt(GetUnitX(u), GetUnitY(u), offsetX, offsetY)
+/**
+ * The centre of the hitbox of a unit, or of the destructable a monster stands as, in hitboxCenterPoint. Without an
+ * offset, it is its point.
+ */
+export const hitboxCenter = (w: widget, offsetX: number, offsetY: number) =>
+    hitboxCenterAt(GetWidgetX(w), GetWidgetY(w), offsetX, offsetY)
 
 /** The centre of a hitbox whose unit stands at x, y, in hitboxCenterPoint */
 export const hitboxCenterAt = (x: number, y: number, offsetX: number, offsetY: number) => {

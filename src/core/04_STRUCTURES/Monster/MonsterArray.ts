@@ -86,9 +86,10 @@ export class MonsterArray extends BaseArray<Monster> {
         const filteredMonsters = MemoryHandler.getEmptyArray<Monster>()
 
         for (const [_, monster] of pairs(this.data)) {
-            if (monster.u) {
+            const widget = monster.getWidget()
+            if (widget) {
                 if (!filterMonsterClassNameArr || filterMonsterClassNameArr.includes(monster.constructor.name)) {
-                    if (IsUnitBetweenLocs(monster.u, x1, y1, x2, y2)) {
+                    if (IsUnitBetweenLocs(widget, x1, y1, x2, y2)) {
                         arrayPush(filteredMonsters, monster)
                     }
                 }
@@ -146,11 +147,16 @@ export class MonsterArray extends BaseArray<Monster> {
             if (monster.getMonsterType() !== mt) {
                 continue
             }
-            const u = monster.u
-            if (!u || monster.isDisabled() || !IsUnitAliveBJ(u)) {
+            // its unit, or the destructable it stands as
+            const u = monster.getWidget()
+            if (!u || monster.isDisabled() || !monster.isWidgetAlive()) {
                 continue
             }
-            animation && SetUnitAnimation(u, animation)
+            if (animation) {
+                monster.u
+                    ? SetUnitAnimation(monster.u, animation)
+                    : monster.d && SetDestructableAnimation(monster.d, animation)
+            }
             if (effect) {
                 const e = AddSpecialEffectTarget(effect, u, 'overhead')
                 e && DestroyEffect(e)

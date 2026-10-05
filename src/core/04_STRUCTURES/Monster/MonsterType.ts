@@ -20,10 +20,29 @@ export const MAX_MONSTER_SIGHT = 2000
 /** The smallest side of a kill rect: a RectangleRegion needs 31 from one corner to the next */
 export const KILL_RECT_MINIMUM_SIZE = 32
 
+/** As many variations as a destructable type may be told to have (-setMonsterVariations) */
+export const MAX_DESTRUCTABLE_VARIATIONS = 32
+
+/** Whether a unit type exists: made and removed at once. CreateUnit itself, not the asserting Natives.UCreateUnit. */
+const isUnitType = (typeId: number) => {
+    const u = CreateUnit(Constants.NEUTRAL_PLAYER, typeId, 0, 0, 0)
+    if (!u) return false
+    RemoveUnit(u)
+    return true
+}
+
+/** Whether a destructable type exists: made and removed at once */
+const isDestructableType = (typeId: number) => {
+    const d = CreateDestructable(typeId, 0, 0, 0, 1, 0)
+    if (!d) return false
+    RemoveDestructable(d)
+    return true
+}
+
 export class MonsterType {
     label: string
     theAlias?: string
-    private unitTypeId: number
+    private widgetTypeId: number
     private scale: number //influe sur la taille de l'unité ; 1.0 donne une taille normale
     private immolationRadius = 0
     private immolationSkill: number | null
@@ -35,6 +54,13 @@ export class MonsterType {
     private height: number
     private createTerrainLabel?: string
     private killRectDimensions?: { width: number; height: number }
+    /**
+     * What its monsters stand as. A destructable cannot be given an order: its monsters can only be immobile ones,
+     * standing as their destructable without a unit (see Monster.createDestructable).
+     */
+    private widgetType: 'unit' | 'destructable'
+    /** How many variations its destructable has, each monster drawing one of them (-setMonsterVariations) */
+    private destructableNumberOfVariations: number = 1
     /**
      * Where the model is drawn from the point of the unit, for a model not centred on it, along the X and Y of the map
      * whatever the facing of the unit. Its hitbox is moved by as much (see HitboxOffset).
@@ -90,20 +116,21 @@ export class MonsterType {
             throw `${this.constructor.name} - '${label}' - '${unitTypeId}' - wrong immolation radius - '${immolationRadius}'`
         }
 
-        // CreateUnit itself, not the asserting Natives.UCreateUnit: its own error would not say which type it is
-        const testMonster = CreateUnit(Constants.NEUTRAL_PLAYER, unitTypeId, 0, 0, 0)
-        if (!testMonster) {
-            throw `Unit type unknown: ${label}`
-        } else {
-            RemoveUnit(testMonster)
+        const widgetType = MonsterType.getWidgetTypeOf(unitTypeId)
+        if (!widgetType) {
+            throw `Unit type or destructable type unknown: ${label}`
         }
+        this.widgetType = widgetType
 
         this.label = label
-        this.unitTypeId = unitTypeId
+        this.widgetTypeId = unitTypeId
         this.scale = scale
         this.immolationRadius = immolationRadius
         this.immolationSkill = IMMOLATION_SKILLS[immolationRadius]
         this.speed = speed
+        if (isClickable && this.isDestructable()) {
+            throw `a monster type made with a destructable can't be clickable: ${label}`
+        }
         this.isClickableB = isClickable
         this.isWanderableB = false
         this.maxLife = 10000
@@ -171,18 +198,46 @@ export class MonsterType {
     }
 
     getUnitTypeId = (): number => {
-        return this.unitTypeId
+        return this.widgetTypeId
     }
 
+    isDestructable = () => this.widgetType === 'destructable'
+
+    /** Whether a type id is one of a unit, of a destructable, or of nothing known */
+    static getWidgetTypeOf = (typeId: number): 'unit' | 'destructable' | undefined => {
+        if (isUnitType(typeId)) return 'unit'
+        if (isDestructableType(typeId)) return 'destructable'
+        return undefined
+    }
+
+    /**
+     * A unit type or a destructable type, whichever this one was. Whether its monsters, its spawns and the rest can
+     * all stand as a destructable is for the caller to ask first (-setMonsterUnit).
+     */
     setUnitTypeId = (unitTypeId: number): boolean => {
-        let testMonster = CreateUnit(Constants.NEUTRAL_PLAYER, unitTypeId, 0, 0, 0)
-        if (!testMonster) {
+        const widgetType = MonsterType.getWidgetTypeOf(unitTypeId)
+        if (!widgetType) {
             return false
         }
 
-        RemoveUnit(testMonster)
+        this.widgetType = widgetType
+        if (widgetType === 'destructable') {
+            this.isClickableB = false
+            this.isWanderableB = false
+        }
+        this.widgetTypeId = unitTypeId
+        this.refresh()
+        return true
+    }
 
-        this.unitTypeId = unitTypeId
+    getDestructableNumberOfVariations = () => this.destructableNumberOfVariations
+
+    /** For a destructable type only. Its monsters drawn a variation past the new number draw another one. */
+    setDestructableNumberOfVariations = (nbVariations: number): boolean => {
+        if (!this.isDestructable() || nbVariations < 1 || nbVariations > MAX_DESTRUCTABLE_VARIATIONS) {
+            return false
+        }
+        this.destructableNumberOfVariations = nbVariations
         this.refresh()
         return true
     }
@@ -246,7 +301,7 @@ export class MonsterType {
     }
 
     setIsClickable = (isClickable: boolean): boolean => {
-        if (this.isClickableB === isClickable) {
+        if (this.isClickableB === isClickable || (isClickable && this.isDestructable())) {
             return false
         }
         this.isClickableB = isClickable
@@ -257,7 +312,8 @@ export class MonsterType {
     isWanderable = () => this.isWanderableB
 
     setIsWanderable = (isWanderable: boolean): boolean => {
-        if (this.isWanderableB === isWanderable) {
+        // a destructable cannot be ordered to wander
+        if (this.isWanderableB === isWanderable || (isWanderable && this.isDestructable())) {
             return false
         }
         this.isWanderableB = isWanderable
@@ -507,7 +563,7 @@ export class MonsterType {
         } else {
             heightDisplay = I2S(R2I(this.height)) ?? ''
         }
-        display = display + Ascii2String(this.unitTypeId) + "'"
+        display = display + Ascii2String(this.widgetTypeId) + "'"
         display =
             display +
             space +
@@ -522,6 +578,10 @@ export class MonsterType {
             space +
             'height_' +
             heightDisplay
+        if (this.isDestructable()) {
+            display =
+                display + space + 'destructable' + space + 'variations_' + I2S(this.destructableNumberOfVariations)
+        }
         if (this.killingEffectStr) {
             display = display + space + this.killingEffectStr
         }
@@ -584,7 +644,10 @@ export class MonsterType {
 
         output['label'] = this.label
         output['alias'] = this.theAlias
-        output['unitTypeId'] = Ascii2String(this.unitTypeId)
+        output['widgetTypeId'] = Ascii2String(this.widgetTypeId)
+        // the same again under its former name, for a MEC core older than the destructable monster types, which reads
+        // only that one (a destructable type is still unknown to it, and left out with an error)
+        output['unitTypeId'] = output['widgetTypeId']
         output['scale'] = this.scale
         output['immolationRadius'] = S2I(this.getImmolationRadiusStr())
         output['speed'] = R2I(this.speed)
@@ -595,6 +658,10 @@ export class MonsterType {
         output['height'] = R2I(this.height)
         output['createTerrainLabel'] = this.createTerrainLabel
         output['color'] = this.baseColorStr
+
+        if (this.isDestructable() && this.destructableNumberOfVariations > 1) {
+            output['destructableNumberOfVariations'] = this.destructableNumberOfVariations
+        }
 
         if (this.sightRadius > 0) {
             output['sightRadius'] = this.sightRadius

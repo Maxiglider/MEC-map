@@ -173,9 +173,10 @@ export const ASYNC_HERO_EVENT = {
     godModeLeftStaticSlide: 2,
 }
 
-export const findContactUnit = (kind: number, id: number) => {
+/** What a contact was with: a unit, or the destructable a monster of a level stands as (see MonsterWidget) */
+export const findContactWidget = (kind: number, id: number): widget | undefined => {
     if (kind === CONTACT_KIND.levelMonster) {
-        return udg_monsters[id]?.u
+        return udg_monsters[id]?.getWidget()
     }
 
     if (kind === CONTACT_KIND.spawnedMonster) {
@@ -369,7 +370,7 @@ export const forgetAwaitedKillingContacts = (escaperId: number) => {
  */
 export const applyContact = (escaperId: number, kind: number, id: number, heroZ?: number) => {
     const escaper = getUdgEscapers().get(escaperId)
-    const touched = findContactUnit(kind, id)
+    const touched = findContactWidget(kind, id)
 
     escaper &&
         touched &&

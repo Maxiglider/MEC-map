@@ -16,7 +16,8 @@ export class MakeGetMonsterInfo extends Make {
             const level = this.escaper.getMakingLevel()
             const monster = level.monsters.getMonsterNear(this.orderX, this.orderY)
 
-            if (!monster || !monster.u) {
+            const widget = monster?.getWidget()
+            if (!monster || !widget) {
                 if (!this.findAndDisplayMonsterSpawnInfo()) {
                     Text.erP(
                         this.makerOwner,
@@ -27,8 +28,8 @@ export class MakeGetMonsterInfo extends Make {
             }
 
             const monsterType = monster.getMonsterType()
-            const xMob = GetUnitX(monster.u)
-            const yMob = GetUnitY(monster.u)
+            const xMob = GetWidgetX(widget)
+            const yMob = GetWidgetY(widget)
             const distance = R2I(SquareRoot((this.orderX - xMob) ** 2 + (this.orderY - yMob) ** 2))
 
             Text.DisplayLineToPlayer(this.makerOwner)
@@ -47,7 +48,18 @@ export class MakeGetMonsterInfo extends Make {
                 }
                 Text.P_timed(this.makerOwner, Constants.TERRAIN_DATA_DISPLAY_TIME, display)
 
-                display = udg_colorCode[Constants.GREY] + 'Unit: ' + Ascii2String(monsterType.getUnitTypeId())
+                display =
+                    udg_colorCode[Constants.GREY] +
+                    (monsterType.isDestructable() ? 'Destructable: ' : 'Unit: ') +
+                    Ascii2String(monsterType.getUnitTypeId())
+                if (monsterType.isDestructable()) {
+                    display +=
+                        space +
+                        'Variation: ' +
+                        I2S(monster.getDestructableVariation()) +
+                        '/' +
+                        I2S(monsterType.getDestructableNumberOfVariations())
+                }
                 display += space + 'Speed: ' + I2S(R2I(monsterType.getUnitMoveSpeed()))
                 display += space + 'Immolation: ' + monsterType.getImmolationRadiusStr()
                 const killRect = monsterType.getKillRectDimensions()

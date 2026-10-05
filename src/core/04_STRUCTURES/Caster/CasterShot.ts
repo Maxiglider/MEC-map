@@ -7,6 +7,7 @@ import { hitboxCenter } from '../Monster/HitboxOffset'
 import { killRectPushedPoint, pushOutOfKillRect } from '../Monster/KillRectGeometry'
 import { NewImmobileMonster } from '../Monster/Monster_functions'
 import { MonsterType } from '../Monster/MonsterType'
+import { getMonsterWidgetFacing, isMonsterWidgetStanding } from '../Monster/MonsterWidget'
 import type { MutablePoint } from '../Region/RectangleRegion'
 
 const PERIOD = 0.01
@@ -167,12 +168,12 @@ export class CasterShot {
 const bounceOffObstacle = (entry: ChunkEntry) => {
     const shot = bouncing.shot
     // a temporarily disabled obstacle is out of the way, as it is for a hero
-    if (!shot || !entry.obstacle || entry.unit === shot.unite || entry.monster?.isDisabled()) {
+    if (!shot || !entry.obstacle || entry.widget === shot.unite || entry.monster?.isDisabled()) {
         return
     }
 
-    const unit = entry.unit
-    if (GetUnitTypeId(unit) === 0 || !IsUnitAliveBJ(unit) || IsUnitHidden(unit)) {
+    const unit = entry.widget
+    if (!isMonsterWidgetStanding(unit)) {
         return
     }
 
@@ -207,7 +208,7 @@ const bounceOffObstacle = (entry: ChunkEntry) => {
             pushOutOfKillRect(
                 centerX,
                 centerY,
-                GetUnitFacing(unit),
+                getMonsterWidgetFacing(unit),
                 entry.killRectWidth,
                 entry.killRectLength,
                 shot.x,

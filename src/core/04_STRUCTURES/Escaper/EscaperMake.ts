@@ -48,6 +48,7 @@ import { MakeMonsterSpawnRemoveHideRegion } from '../../05_MAKE_STRUCTURES/Make_
 import { MakeSetMonsterSpawnZone } from '../../05_MAKE_STRUCTURES/Make_monster_spawn/MakeSetMonsterSpawnZone'
 import { MakeMoveMonster } from '../../05_MAKE_STRUCTURES/Make_move_monsters/MakeMoveMonster'
 import { MakeGetUnitTeleportPeriod } from '../../05_MAKE_STRUCTURES/Make_set_unit_properties/MakeGetUnitTeleportPeriod'
+import { MakeRandomizeMonsterUnitVariation } from '../../05_MAKE_STRUCTURES/Make_set_unit_properties/MakeRandomizeMonsterUnitVariation'
 import { MakeSetUnitMonsterType } from '../../05_MAKE_STRUCTURES/Make_set_unit_properties/MakeSetUnitMonsterType'
 import { MakeSetUnitTeleportPeriod } from '../../05_MAKE_STRUCTURES/Make_set_unit_properties/MakeSetUnitTeleportPeriod'
 import { MakeEnd } from '../../05_MAKE_STRUCTURES/Make_start_end_visibilityModifier/MakeEnd'
@@ -389,6 +390,11 @@ export abstract class EscaperMake {
     makeGetUnitTeleportPeriod = () => {
         this.destroyMake()
         if (this.hero) this.make = new MakeGetUnitTeleportPeriod(this.hero)
+    }
+
+    makeRandomizeMonsterUnitVariation = () => {
+        this.destroyMake()
+        if (this.hero) this.make = new MakeRandomizeMonsterUnitVariation(this.hero)
     }
 
     makeSetUnitMonsterType(mode: string, mt: MonsterType) {
