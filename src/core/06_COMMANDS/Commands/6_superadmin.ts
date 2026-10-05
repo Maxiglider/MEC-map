@@ -7,7 +7,6 @@ import { createTimer } from '../../../Utils/mapUtils'
 import { IsBoolString, S2B } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
 import { Text } from '../../01_libraries/Text'
-import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { isPlayerId, resolvePlayerId } from '../Helpers/Command_functions'
 
 export const initExecuteCommandTrueMax = () => {
@@ -109,43 +108,6 @@ export const initExecuteCommandTrueMax = () => {
                 MemoryHandler.printDebugInfo()
             } else {
                 print(`Mem: ${debugObjects}`)
-            }
-
-            return true
-        },
-    })
-
-    //-exec
-    registerCommand({
-        name: 'exec',
-        alias: ['e'],
-        group,
-        argDescription: '<string>',
-        description: 'Executes raw lua code',
-        cb: ({ name }, escaper) => {
-            const args = Natives.UGetEventPlayerChatString().substring(name.length + 2)
-
-            const [func, err] = load(`return function() return ${args} end`)
-
-            if (func) {
-                const [ok, f] = pcall(func)
-
-                if (ok) {
-                    Text.P(escaper.getPlayer(), `Ran: '${args}'`)
-                    const out = f()
-
-                    if (out) {
-                        Text.P(escaper.getPlayer(), `Out: '${out}'`)
-                    }
-                } else {
-                    Text.erP(escaper.getPlayer(), `Execution error: ${f}`)
-                }
-            } else {
-                if (typeof err === 'string') {
-                    Text.erP(escaper.getPlayer(), err)
-                } else {
-                    Text.erP(escaper.getPlayer(), 'Syntax error')
-                }
             }
 
             return true
