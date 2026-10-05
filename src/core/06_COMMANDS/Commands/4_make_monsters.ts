@@ -35,7 +35,7 @@ import {
 import { CLEAR_MOB_MAX_DURATION, FRONT_MONTANT_DURATION } from '../../04_STRUCTURES/Monster_properties/ClearMob'
 import { getRaceSkillBananaMonster, getRaceSkillShellMonster } from '../../04_STRUCTURES/RaceMode/RaceMode'
 import { MakeMonsterSimplePatrol } from '../../05_MAKE_STRUCTURES/Make_create_monsters/MakeMonsterSimplePatrol'
-import { CmdParam, USAGE } from '../Helpers/Command_functions'
+import { CmdParam, parseTextAfterParams, USAGE } from '../Helpers/Command_functions'
 
 /** A destructable stands still: its monster type makes immobile monsters only, and true says it was refused */
 export const refuseDestructableMonsterType = (p: player, monsterType: MonsterType | null | undefined) => {
@@ -1910,16 +1910,18 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setCasterAnimation(setcan) <casterLabel> <animation>
+    //-setCasterAnimation(setcan) <casterLabel> <animation>   --> "between quotes" if it has spaces
     registerCommand({
         name: 'setCasterAnimation',
         alias: ['setcan'],
         group,
         argDescription: '<casterLabel> <animation>',
-        description: 'Change the animation of a caster monster',
-        cb: ({ nbParam, param1, param2 }, escaper) => {
-            if (nbParam < 2) {
-                return true
+        description:
+            'Change the animation of a caster monster. "Between double quotes" if it has spaces: -setcan <casterLabel> "attack slam"',
+        cb: ({ cmd, nbParam, param1 }, escaper) => {
+            const animation = nbParam >= 2 ? parseTextAfterParams(cmd, 1) : null
+            if (!animation) {
+                return USAGE
             }
             //checkParam 1
             if (!getUdgCasterTypes().isLabelAlreadyUsed(param1)) {
@@ -1927,7 +1929,7 @@ export const initExecuteCommandMake_monsters = () => {
                 return true
             }
             //apply command
-            getUdgCasterTypes().getByLabel(param1)?.setAnimation(param2)
+            getUdgCasterTypes().getByLabel(param1)?.setAnimation(animation)
             Text.mkP(escaper.getPlayer(), 'caster animation changed')
             return true
         },

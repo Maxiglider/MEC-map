@@ -152,8 +152,27 @@ export const NbParam = (str: string): number => {
  * The text given to a command: a single word, or any text between double quotes (spaces and commas included, the
  * command line not splitting a command on the commas between quotes). Null if neither.
  */
-export const parseText = (cmd: string): string | null => {
-    const raw = CmdParam(cmd, 0)
+export const parseText = (cmd: string): string | null => parseRawText(CmdParam(cmd, 0))
+
+/**
+ * The same, for the text given after the first `skippedParams` params of a command: -setCasterAnimation <label>
+ * "<animation>". Null if there is none.
+ */
+export const parseTextAfterParams = (cmd: string, skippedParams: number): string | null => {
+    let raw = CmdParam(cmd, 0)
+
+    for (let i = 0; i < skippedParams; i++) {
+        const spaceIndex = raw.indexOf(' ')
+        if (spaceIndex === -1) {
+            return null
+        }
+        raw = raw.substring(spaceIndex + 1)
+    }
+
+    return parseRawText(raw)
+}
+
+const parseRawText = (raw: string): string | null => {
     const length = StringLength(raw)
 
     if (SubString(raw, 0, 1) === '"') {

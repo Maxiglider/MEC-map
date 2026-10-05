@@ -34,7 +34,7 @@ import { setSlideTurnDebugEnabled } from '../../Async_slide/SlideTurnDebug'
 import { PRESS_TIME_TO_ENABLE_FOLLOW_MOUSE } from '../../Follow_mouse/Follow_mouse'
 import { GetStringAssignedFromCommand, KeyboardShortcut } from '../../Keyboard_shortcuts/KeyboardShortcut'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
-import { glowCb, isPlayerId, resolvePlayerId, resolvePlayerIds, USAGE } from '../Helpers/Command_functions'
+import { glowCb, isPlayerId, parseText, resolvePlayerId, resolvePlayerIds, USAGE } from '../Helpers/Command_functions'
 import { cameraFieldMap, updateAsyncNeeds } from '../Helpers/commands-helpers'
 
 /**
@@ -547,13 +547,14 @@ export const initCommandAll = () => {
         },
     })
 
-    //-animation(an) <string>   --> makes your hero doing an animation
+    //-animation(an) <animation>   --> makes your hero doing an animation, "between quotes" if it has spaces
     registerCommand({
         name: 'animation',
         alias: ['an'],
         group,
-        argDescription: '<string>',
-        description: 'Makes your hero doing an animation',
+        argDescription: '<animation>',
+        description:
+            'Makes your hero doing an animation, by its name or its index. "Between double quotes" if it has spaces: -an "attack slam"',
         cb: ({ cmd, noParam, param1 }, escaper) => {
             if (noParam || !escaper.isAlive()) {
                 return true
@@ -562,8 +563,9 @@ export const initCommandAll = () => {
             const hero = escaper.getHero()
 
             if (hero) {
+                // between quotes, or every word given as before
                 const spaceIndex = cmd.indexOf(' ')
-                const args = spaceIndex !== -1 ? cmd.substring(spaceIndex + 1) : param1
+                const args = parseText(cmd) ?? (spaceIndex !== -1 ? cmd.substring(spaceIndex + 1) : param1)
 
                 animUtils.setAnimation(hero, args)
 
