@@ -59,6 +59,7 @@ import {
 } from '../../04_STRUCTURES/RaceMode/RaceMode'
 import { HorizontalRegionDirection } from '../../04_STRUCTURES/Region/HorizontalRectangleRegion'
 import { MakeMECRegionMode } from '../../05_MAKE_STRUCTURES/Make_create_region/MakeMECRegion'
+import { AUTO_SMIC_MIN_PERIOD, startAutoSmic, stopAutoSmic } from '../../07_TRIGGERS/Save_map_in_gamecache/AutoSmic'
 import { SaveMapInCache } from '../../07_TRIGGERS/Save_map_in_gamecache/SaveMapInCache'
 import { ReinitTerrains } from '../../07_TRIGGERS/Triggers_to_modify_terrains/Reinit_terrains'
 import { ReinitTerrainsPositions } from '../../07_TRIGGERS/Triggers_to_modify_terrains/Reinit_terrains_position_Change_variations_and_ut_at_beginning'
@@ -976,6 +977,51 @@ export const initExecuteCommandMax = () => {
             } else {
                 SaveMapInCache.smic(escaper.getPlayer(), withTerrain, `MEC/mec-smic-data-custom_${param1}.txt`)
             }
+            return true
+        },
+    })
+
+    //-autoSaveMapInCache(autosmic) <name> <period> <lastSavesToKeep> | off
+    registerCommand({
+        name: 'autoSaveMapInCache',
+        alias: ['autosmic'],
+        group,
+        argDescription: '<name> <period> <lastSavesToKeep> | off',
+        description:
+            'Saves the map in cache every period seconds (10 at least), as -smic <name> does, into the files <name>-autosave-1 up to <name>-autosave-<lastSavesToKeep>, then from 1 again over the oldest one. Only tells each save is done. off stops it.',
+        cb: ({ nbParam, param1, param2, param3 }, escaper) => {
+            const p = escaper.getPlayer()
+
+            if (nbParam === 1 && param1 === 'off') {
+                if (stopAutoSmic(p)) {
+                    Text.mkP(p, 'autosmic stopped')
+                } else {
+                    Text.erP(p, 'autosmic is not on')
+                }
+                return true
+            }
+
+            if (nbParam !== 3) {
+                return USAGE
+            }
+
+            const period = S2R(param2)
+            if (period < AUTO_SMIC_MIN_PERIOD) {
+                Text.erP(p, `wrong period "${param2}": it has to be at least ${AUTO_SMIC_MIN_PERIOD} seconds`)
+                return true
+            }
+
+            if (!IsPositiveInteger(param3) || S2I(param3) < 1) {
+                Text.erP(p, `wrong number of saves to keep "${param3}": it has to be a whole number, at least 1`)
+                return true
+            }
+
+            const savesToKeep = S2I(param3)
+            startAutoSmic(p, param1, period, savesToKeep)
+            Text.mkP(
+                p,
+                `autosmic every ${R2S(period)} s into "${param1}-autosave-1" up to "${param1}-autosave-${savesToKeep}"`
+            )
             return true
         },
     })

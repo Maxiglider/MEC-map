@@ -1,13 +1,13 @@
 import { MemoryHandler } from 'Utils/MemoryHandler'
 import { Ascii2String } from 'core/01_libraries/Ascii'
 import { Constants } from 'core/01_libraries/Constants'
-import { Text } from 'core/01_libraries/Text'
 import { getRealTerrainTypeId } from 'core/04_STRUCTURES/TerrainType/TerrainBurn/BurningTiles'
 import type { TerrainType } from 'core/04_STRUCTURES/TerrainType/TerrainType'
 import { getUdgTerrainTypes, globals } from '../../../../globals'
 import { arrayPush } from '../../01_libraries/Basic_functions'
 import { I2CustomBase64String } from '../../01_libraries/Functions_on_numbers'
 import { terrainHeightModifications } from '../../04_STRUCTURES/TerrainHeight/TerrainHeightModifications'
+import { logSmicStep } from './smicLog'
 
 let terrainTypeIds: number[] = []
 let nbTerrainTypesUsed: number
@@ -19,7 +19,7 @@ const SaveTerrainsUsed = (json: { [x: string]: any }) => {
         arrayPush(json.terrainsUsed, Ascii2String(terrainTypeIds[i]))
     }
 
-    Text.A('terrains used saved')
+    logSmicStep('terrains used saved')
 }
 
 const SaveMapDimensionsAndCenterOffset = (json: { [x: string]: any }) => {
@@ -104,7 +104,7 @@ const SaveTerrain = (json: { [x: string]: any }) => {
     json.terrainTypes = terrainTypesArr.join('')
     MemoryHandler.destroyArray(terrainTypesArr)
 
-    Text.A('terrain saved')
+    logSmicStep('terrain saved')
 }
 
 const SaveBoundsInfo = (json: { [x: string]: any }) => {

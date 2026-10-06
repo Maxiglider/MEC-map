@@ -16,6 +16,7 @@ import { doorTypes, keyForDoorTypes } from '../../04_STRUCTURES/KeyAndDoor/KeyAn
 import { raceModeToJson } from '../../04_STRUCTURES/RaceMode/RaceMode'
 import { Gravity } from '../Slide_and_CheckTerrain_triggers/Gravity'
 import { PushTerrainDataIntoJson } from './Save_terrain'
+import { logSmicStep, smicLog } from './smicLog'
 
 export class SaveMapInCache {
     public static lastSaveFile = ''
@@ -29,7 +30,7 @@ export class SaveMapInCache {
         //terrain types, order, height
         if (withTerrainData) {
             PushTerrainDataIntoJson(jsonTerrain)
-            Text.A('map terrain saved')
+            logSmicStep('map terrain saved')
         }
 
         //FOR GAME DATA
@@ -64,7 +65,7 @@ export class SaveMapInCache {
 
         //terrain config
         jsonGameData.terrainTypesMec = getUdgTerrainTypes().toJson()
-        Text.A('MEC terrain configuration saved')
+        logSmicStep('MEC terrain configuration saved')
 
         //race mode, its death terrain by label
         jsonGameData.raceMode = raceModeToJson()
@@ -78,19 +79,19 @@ export class SaveMapInCache {
         //door and key types
         jsonGameData.doorTypes = doorTypes.toJson()
         jsonGameData.keyForDoorTypes = keyForDoorTypes.toJson()
-        Text.A('monster types saved')
+        logSmicStep('monster types saved')
 
         //caster types
         jsonGameData.casterTypes = getUdgCasterTypes().toJson()
-        Text.A('caster types saved')
+        logSmicStep('caster types saved')
 
         //save levels
         jsonGameData.levels = getUdgLevels().toJson()
-        Text.A('levels saved')
+        logSmicStep('levels saved')
 
         //terrain saves
         jsonGameData.terrainSaves = getUdgTerrainSaves().toJson()
-        Text.A('terrain saves saved')
+        logSmicStep('terrain saves saved')
 
         //output
         const objData = MemoryHandler.getEmptyObject<{ [x: string]: any }>()
@@ -115,25 +116,37 @@ export class SaveMapInCache {
      *
      * The export also builds its JSON out of dozens of tables, taken from outside the MemoryHandler pool: taken from
      * the pool, on one machine only, they would offset every machine's pool (docs/CAUSES_OF_DESYNCS.md, cause 6).
+     *
+     * quiet tells only that it is done, and in how long (-autosmic): not each step.
      */
-    public static smic = (p: player | null = null, withTerrain = true, fileName?: string) => {
-        SaveMapInCache.exportOnItsMachine(p, withTerrain, fileName)
+    public static smic = (p: player | null = null, withTerrain = true, fileName?: string, quiet = false) => {
+        SaveMapInCache.exportOnItsMachine(p, withTerrain, fileName, quiet)
     }
 
-    private static exportOnItsMachine = (p: player | null, withTerrain: boolean, fileName?: string) => {
+    private static exportOnItsMachine = (
+        p: player | null,
+        withTerrain: boolean,
+        fileName: string | undefined,
+        quiet: boolean
+    ) => {
         if (p === null || GetLocalPlayer() == p) {
             const startTime = os.clock()
 
-            SaveMapInCache.smicStringObj.str = MemoryHandler.withLocalTables(() =>
-                SaveMapInCache.gameAsJsonString(withTerrain)
-            )
+            smicLog.quiet = quiet
+            try {
+                SaveMapInCache.smicStringObj.str = MemoryHandler.withLocalTables(() =>
+                    SaveMapInCache.gameAsJsonString(withTerrain)
+                )
+            } finally {
+                smicLog.quiet = false
+            }
             fileName = fileName || Constants.MEC_SMIC_DATA_FILE_DATE_TPL.replace('[date]', os.date('%Y-%m-%d_%H-%M-%S'))
 
             SaveLoad.saveFile(fileName, p, SaveMapInCache.smicStringObj.str, false)
 
             SaveMapInCache.lastSaveFile = fileName
 
-            Text.A('saving game data to file "' + fileName + '" done')
+            !quiet && Text.A('saving game data to file "' + fileName + '" done')
 
             const time = os.clock() - startTime
 
