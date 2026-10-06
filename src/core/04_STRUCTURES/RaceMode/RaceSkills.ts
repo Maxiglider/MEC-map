@@ -21,7 +21,7 @@ import {
     getRaceSkillShellSpeed,
     isRaceModeActive,
 } from './RaceMode'
-import { clearOnKillHandler, setOnKillHandler } from './RaceSkillKills'
+import { clearOnKillHandler, setOnKillHandler, setThrowerImmunity } from './RaceSkillKills'
 import { playRaceSound } from './RaceSounds'
 
 /**
@@ -36,7 +36,7 @@ import { playRaceSound } from './RaceSounds'
  *
  * Two of them meeting, a shell hitting a banana or another shell, both die there.
  *
- * No immunity: a hero can die of its own banana or shell. Both die where they have killed, unless a shell pierces, and their body goes BODY_DURATION later.
+ * Almost no immunity: a hero can die of its own banana, and of its own shell once SHELL_THROWER_IMMUNITY is over. Both die where they have killed, unless a shell pierces, and their body goes BODY_DURATION later.
  */
 
 type RaceSkill = 'banana' | 'shell'
@@ -49,6 +49,12 @@ const FIELD_SEPARATOR = '|'
 
 /** Past the reach of the monster and the hero, so that throwing never kills the thrower */
 const SAFETY_MARGIN = 16
+/**
+ * How long a shell cannot touch its thrower, in seconds. The machine of a hero sliding async places it from where
+ * the hero was when the key was pressed, carried on in a straight line at the speed it had: a hero that turned or
+ * sped up meanwhile is elsewhere, and could run into it. After that it can, a shell bouncing back at it included.
+ */
+const SHELL_THROWER_IMMUNITY = 0.5
 const AURA_PERIOD = 0.02
 /**
  * How often the bananas and shells are asked whether two of them meet: at each step of the shells (CasterShot), so
@@ -363,7 +369,20 @@ const throwShell = (
     // off the obstacles as a ball off a wall, as fast
     shell.bouncesOnObstacles = true
 
-    shell.onDestroy = () => clearOnKillHandler(shellUnit)
+    // its thrower is safe from it a moment, on a timer every machine starts on the same turn
+    setThrowerImmunity(shellUnit, escaper.getId())
+    let immunityTimer: Timer | undefined = createTimer(SHELL_THROWER_IMMUNITY, false, () => {
+        immunityTimer = undefined
+        setThrowerImmunity(shellUnit, undefined)
+    })
+
+    shell.onDestroy = () => {
+        clearOnKillHandler(shellUnit)
+        // its handle id will be given to another unit
+        immunityTimer?.destroy()
+        immunityTimer = undefined
+        setThrowerImmunity(shellUnit, undefined)
+    }
 
     let bodyTimer: Timer | undefined
 

@@ -13,7 +13,7 @@ import {
     getMonsterWidgetZ,
     isMonsterWidgetAlive,
 } from 'core/04_STRUCTURES/Monster/MonsterWidget'
-import { onUnitKilledHero } from 'core/04_STRUCTURES/RaceMode/RaceSkillKills'
+import { isThrowerImmune, onUnitKilledHero } from 'core/04_STRUCTURES/RaceMode/RaceSkillKills'
 import { hooks } from 'core/API/GeneralHooks'
 import { setDeathCause } from 'core/Log/DeathCause'
 import { getUdgEscapers, getUdgTerrainSaves, udg_monsters, udg_spawned_monsters } from '../../../../globals'
@@ -100,6 +100,11 @@ const InitTrig_InvisUnit_is_getting_damage = () => {
             return
         }
 
+        // a shell just thrown does not touch its thrower yet
+        if (isThrowerImmune(touchedUnit, escaper.getId())) {
+            return
+        }
+
         // TODO; monsterSpawn mobs are null here, need a reference somehow as they're not in udg_monsters
         onEscaperTouchingMonster(escaper, touchedUnit, damage)
     }
@@ -146,6 +151,10 @@ const InitTrig_InvisUnit_is_getting_damage = () => {
         }
 
         if (RAbsBJ(heroZ - getMonsterWidgetZ(touchedUnit)) >= TAILLE_UNITE) {
+            return false
+        }
+
+        if (isThrowerImmune(touchedUnit, escaper.getId())) {
             return false
         }
 
