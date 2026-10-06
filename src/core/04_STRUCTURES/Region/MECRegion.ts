@@ -18,9 +18,22 @@ export type StartAndEndPoints = {
 
 const WATCH_TIMER_PERIOD = 0.05
 
+/**
+ * The time the watch of every region takes, summed while enabled (-debugWaypointWatchBench). Read from os.clock,
+ * each machine its own: displayed only, never deciding anything.
+ */
+export const regionWatchTiming = { enabled: false, seconds: 0, ticks: 0 }
+
 const WatchForEventsTimerCallback = () => {
+    const start = regionWatchTiming.enabled ? os.clock() : 0
+
     for (const [_, mecRegion] of pairs(MECRegion.allMecRegions)) {
         mecRegion.watchForEventsTimerCallback()
+    }
+
+    if (regionWatchTiming.enabled) {
+        regionWatchTiming.seconds += os.clock() - start
+        regionWatchTiming.ticks++
     }
 }
 

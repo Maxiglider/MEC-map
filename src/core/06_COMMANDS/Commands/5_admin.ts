@@ -71,6 +71,7 @@ import { setDesyncProbeEnabled } from '../../Log/DesyncProbe'
 import { flushLogs } from '../../Log/log'
 import { startTurnMeasure } from '../../Log/TurnMeasure'
 import { e2e } from '../../Test/e2e-tests/base/e2e-tests-base'
+import { startWaypointWatchBench, stopWaypointWatchBench } from '../../Test/waypointWatchBench'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { countInLevels, FORCE_FLAG, isPlayerId, resolvePlayerId, USAGE } from '../Helpers/Command_functions'
 import { ActivateTeleport, DisableTeleport } from '../Helpers/Teleport'
@@ -1777,6 +1778,32 @@ export const initExecuteCommandMax = () => {
 
             globals.debugLongDistanceMoves = S2B(param1)
             Text.mkP(escaper.getPlayer(), 'debugLongDistanceMoves set to ' + param1)
+
+            return true
+        },
+    })
+
+    //-debugWaypointWatchBench(debwwb) <count> <boolean> --> count hidden units cross the map, watched by the waypoint system of the long distance moves if the boolean is true, standing still if false; tells every 5 s the time the region watch takes; 0 removes them
+    registerCommand({
+        name: 'debugWaypointWatchBench',
+        alias: ['debwwb'],
+        group,
+        argDescription: '<count> <boolean>',
+        description:
+            'count hidden units cross the map, watched by the waypoint system of the long distance moves if the boolean is true, standing still if false; tells every 5 s the time the region watch takes; 0 removes them',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1 && param1 === '0') {
+                stopWaypointWatchBench()
+                Text.mkP(escaper.getPlayer(), 'waypoint watch bench stopped')
+                return true
+            }
+
+            if (nbParam !== 2 || !IsPositiveInteger(param1) || S2I(param1) === 0 || !IsBoolString(param2)) {
+                return USAGE
+            }
+
+            startWaypointWatchBench(S2I(param1), S2B(param2))
+            Text.mkP(escaper.getPlayer(), 'waypoint watch bench started')
 
             return true
         },
