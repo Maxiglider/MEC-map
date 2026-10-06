@@ -276,6 +276,8 @@ export class TrapezeRegion extends MECRegion {
         this.y2 += deltaY
         this.x3 += deltaX
         this.y3 += deltaY
+        this.x4 += deltaX
+        this.y4 += deltaY
 
         this.redefineZone()
         this.refreshDebuggingRects()
