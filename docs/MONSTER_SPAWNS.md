@@ -38,6 +38,8 @@ On every tick (module-level function, keyed by trigger handle ID via `MonsterSpa
 
 A spawned unit is removed as it leaves its spawn zone (unless `timedUnspawn` removes it), and hidden while inside a dead zone. The zone and the dead zones used to watch every unit of the spawn every 0.05 s, as MEC regions. A spawned unit walks a straight line, though — no pathing, every waypoint of its order on that line — so `SpawnWalkWatch` (`src/core/04_STRUCTURES/MonsterSpawn/SpawnWalkWatch.ts`) works out, when it starts, where that line crosses each of them: every `MECRegion` is convex, and `getSegmentInsideInterval` gives the stretch of a segment inside it (clipping by each side for the `TrapezeRegion` family, the circle equation for `CircleRegion`). The crossings are ordered along the line; the unit's progress is its position projected on it, checked only when it can be reaching the next crossing, on the same planned checks as the waypoints (`PlannedChecks.ts`, see [Movement](#movement-longdistancemoveorder)).
 
+The ends of the parts of a walk cut by `-setMonsterSpawnMoveSpeeds` (each part walked at its own speed) are crossings of the same line, measured from where the unit set off; the spawn used to look at all its monsters every 0.05 s for them.
+
 The dead zones a unit is in are counted rather than tested again at each crossing, so that the shape of a region never leaves a unit hidden: it is hidden as it enters its first one and shown as it leaves its last. Adding or removing a dead zone watches every walking unit again from where it stands. A unit whose corpse is removed counts as leaving its zone, as the region watch saw it.
 
 ## Positioning within the zone

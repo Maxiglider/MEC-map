@@ -27,15 +27,11 @@ type FixedSpawnOffset = number | 'auto' | undefined
 const MAXIMUM_SPANWED_MONSTERS_SIMULTANEOUSLY = 500
 
 /**
- * How often the monsters of a spawn with several speeds are looked at, to give each the speed of the part of its walk
- * it reached. Each part is at least MOVE_SPEEDS_MIN_PART_LENGTH long, which even the fastest a unit can walk covers in
- * more than two checks: no part is gone through unseen.
+ * The shortest part of a walk -setMonsterSpawnMoveSpeeds accepts. The parts used to be found by looking at every
+ * monster every 0.05 s, which a shorter part could be gone through between; their ends are crossings planned on the
+ * line now (SpawnWalkWatch), never missed.
  */
-const MOVE_SPEEDS_CHECK_PERIOD = 0.05
 export const MOVE_SPEEDS_MIN_PART_LENGTH = Constants.LARGEUR_CASE
-
-/** Where a monster of a spawn walks, along a line, and the part of it it was last seen in */
-type SpawnWalk = { startX: number; startY: number; dirX: number; dirY: number; squaredLength: number; part: number }
 const HIDE_REGION_DEBUG_COLOR = 'green'
 
 const MonsterSpawn_Actions = errorHandler(() => {
@@ -92,7 +88,7 @@ const MonsterSpawn_Actions = errorHandler(() => {
             // the speed of its first part, and where it goes through the others: to the end of the zone, or as far
             // as it is sent when its time is what unspawns it
             const timedUnspawn = monsterSpawn.getTimedUnspawn() !== undefined
-            monsterSpawn.startWalk(
+            const walkLength = monsterSpawn.startWalk(
                 mobUnit,
                 startAndEndPoints.startX,
                 startAndEndPoints.startY,
@@ -120,7 +116,7 @@ const MonsterSpawn_Actions = errorHandler(() => {
             }
 
             // last: the regions it already starts out of or in are dealt with at once, removing it maybe
-            monsterSpawn.watchWalk(mobUnit, startAndEndPoints.endX, startAndEndPoints.endY)
+            monsterSpawn.watchWalk(mobUnit, startAndEndPoints.endX, startAndEndPoints.endY, walkLength)
 
             if (startAndEndPoints.ephemeral) {
                 MemoryHandler.destroyObject(startAndEndPoints)
@@ -239,14 +235,8 @@ export class MonsterSpawn implements SpawnWalkOwner {
     private mirrored = false
     private spawnIndex = 0
     private forcedDistance: number | undefined
-    /**
-     * Where each of its monsters walks, by unit handle - looked up, never walked through: the group of its monsters
-     * is - and the part of it it was last seen in
-     */
-    private walks = new Map<number, SpawnWalk>()
     /** What each of its monsters crosses on its walk, by unit handle - looked up, never walked through */
     private walkWatches = new Map<number, SpawnWalkWatch>()
-    private moveSpeedsTimer?: Timer
 
     level?: Level
     id: number
@@ -316,7 +306,6 @@ export class MonsterSpawn implements SpawnWalkOwner {
             DestroyTimer(timer)
         }
         MonsterSpawn.anyMonsterUnitId2MonsterSpawn.delete(GetHandleId(monsterUnit))
-        this.walks.delete(GetHandleId(monsterUnit))
 
         const moveOrder = MonsterSpawn.anyMonsterUnitId2MoveOrder.get(GetHandleId(monsterUnit))
         if (moveOrder) {
@@ -328,8 +317,6 @@ export class MonsterSpawn implements SpawnWalkOwner {
     deactivate = () => {
         this._active = false
         this.initialDelayTimer?.pause().destroy()
-        this.moveSpeedsTimer?.destroy()
-        this.moveSpeedsTimer = undefined
 
         if (this.tSpawn) {
             DestroyTrigger(this.tSpawn)
@@ -348,10 +335,6 @@ export class MonsterSpawn implements SpawnWalkOwner {
     activate = () => {
         this._active = true
         this.monsters = Natives.UCreateGroup()
-
-        if (this.moveSpeeds.length > 1) {
-            this.moveSpeedsTimer = createTimer(MOVE_SPEEDS_CHECK_PERIOD, true, () => this.updateMoveSpeeds())
-        }
 
         this.initialDelayTimer = createTimer(this.initialDelay, false, () => {
             this.tSpawn = CreateTrigger()
@@ -485,11 +468,23 @@ export class MonsterSpawn implements SpawnWalkOwner {
         }
     }
 
-    /** Watches what the monster crosses on its way to (endX, endY): its zone's edge, unless a timed unspawn removes it */
-    watchWalk(monsterUnit: unit, endX: number, endY: number) {
+    /**
+     * Watches what the monster crosses on its way to (endX, endY): its zone's edge, unless a timed unspawn removes it,
+     * its hide regions, and the ends of the parts of its walk, walkLength long
+     */
+    watchWalk(monsterUnit: unit, endX: number, endY: number, walkLength: number) {
+        const nbSpeedParts = this.moveSpeeds.length > 1 ? this.moveSpeeds.length : 1
         const walkWatch = new SpawnWalkWatch(this)
         this.walkWatches.set(GetHandleId(monsterUnit), walkWatch)
-        walkWatch.watch(monsterUnit, endX, endY, this.getWatchedSpawnZone(), this.getHideRegionList())
+        walkWatch.watch(
+            monsterUnit,
+            endX,
+            endY,
+            walkLength / nbSpeedParts,
+            nbSpeedParts,
+            this.getWatchedSpawnZone(),
+            this.getHideRegionList()
+        )
     }
 
     /** Its monsters watched again from where they stand: its hide regions changed */
@@ -543,6 +538,10 @@ export class MonsterSpawn implements SpawnWalkOwner {
 
     onMonsterLeavingSpawnZone(monsterUnit: unit) {
         this.removeMonsterUnit(monsterUnit)
+    }
+
+    onMonsterEnteringSpeedPart(monsterUnit: unit, part: number) {
+        SetUnitMoveSpeed(monsterUnit, this.speedOfPart(part))
     }
 
     debugHideRegions(enable: boolean) {
@@ -740,57 +739,16 @@ export class MonsterSpawn implements SpawnWalkOwner {
     }
 
     /**
-     * A monster setting off from start to end: at the speed of the first part of its walk, the speed of its type
-     * without parts - set every time, a unit of the recycler keeping the one it last walked at.
+     * A monster setting off from start to end, at the speed of the first part of its walk - the speed of its type
+     * without parts - set every time, a unit of the recycler keeping the one it last walked at. The length of the walk
+     * its parts cut, returned.
      */
     startWalk = (monsterUnit: unit, startX: number, startY: number, endX: number, endY: number) => {
         SetUnitMoveSpeed(monsterUnit, this.speedOfPart(0))
 
-        if (this.moveSpeeds.length < 2) {
-            this.walks.delete(GetHandleId(monsterUnit))
-            return
-        }
-
-        const dirX = endX - startX
-        const dirY = endY - startY
-        this.walks.set(GetHandleId(monsterUnit), {
-            startX,
-            startY,
-            dirX,
-            dirY,
-            squaredLength: dirX * dirX + dirY * dirY,
-            part: 0,
-        })
-    }
-
-    /** Each monster given the speed of the part of its walk it has reached, as it gets there */
-    private updateMoveSpeeds = () => {
-        if (!this.monsters) {
-            return
-        }
-
-        const nbParts = this.moveSpeeds.length
-
-        ForGroup(this.monsters, () => {
-            const monsterUnit = Natives.UGetEnumUnit()
-            const walk = this.walks.get(GetHandleId(monsterUnit))
-            if (!walk || walk.squaredLength <= 0) {
-                return
-            }
-
-            // how far along its walk it is, from 0 at its start to 1 at its end
-            const progress =
-                ((GetUnitX(monsterUnit) - walk.startX) * walk.dirX +
-                    (GetUnitY(monsterUnit) - walk.startY) * walk.dirY) /
-                walk.squaredLength
-            let part = Math.floor(progress * nbParts)
-            part = part < 0 ? 0 : part > nbParts - 1 ? nbParts - 1 : part
-
-            if (part !== walk.part) {
-                walk.part = part
-                SetUnitMoveSpeed(monsterUnit, this.speedOfPart(part))
-            }
-        })
+        const deltaX = endX - startX
+        const deltaY = endY - startY
+        return SquareRoot(deltaX * deltaX + deltaY * deltaY)
     }
 
     refresh = () => {
