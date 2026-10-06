@@ -36,3 +36,4 @@ Each save is the format `TerrainSave.toJson()` writes and `TerrainSaveArray.newF
 ## History
 
 - 2026-10-06, mariokart (`MEC-marioKart/mariokart.w3m`), Shanghai circuit image: `chinaCircuit165` (164×107 tiles, centre line ~684 tiles) and `chinaCircuit190` (189×123, ~791), next to `barcelona` (~460 tiles). Tightest spot: inside the 01-03 spiral at 165, one death tilepoint between the two parts of the track.
+- 2026-10-06 22:53: the same two saves on the new version of the map from Artus.

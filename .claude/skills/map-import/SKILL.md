@@ -27,3 +27,4 @@ mpqcli gotchas (0.9.6): `add` names the file after the local file and its `-p` i
 
 - 2026-10-06: `MEC-marioKart/folder/test-china-circuit.w3m/war3mapMap.blp` → `minimaps\chinaCircuit165.blp` in `1_Test/MEC2.2_base_map_TEST.w3m`.
 - 2026-10-06: the same file, same path, in `MEC-marioKart/mariokart.w3m`.
+- 2026-10-06 22:53: the same file, same path, in the new version of `MEC-marioKart/mariokart.w3m` from Artus.

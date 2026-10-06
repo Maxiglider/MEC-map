@@ -206,6 +206,11 @@ class MapFiles:
     def backup(self):
         stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
         backup = f'{self.path}.bak-{stamp}'
+        # two runs in the same second must not write over the first backup
+        n = 1
+        while os.path.exists(backup):
+            n += 1
+            backup = f'{self.path}.bak-{stamp}-{n}'
         (shutil.copytree if self.is_folder else shutil.copy2)(self.path, backup)
         return backup
 

@@ -20,3 +20,4 @@ project.log
 .env
 
 /tsconfig.json
+__pycache__/
