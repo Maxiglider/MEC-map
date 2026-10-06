@@ -715,11 +715,7 @@ export class Escaper extends EscaperMake {
             UnitAddAbility(this.hero, FourCC('Aloc'))
         }
 
-        // its own scale, or the one -setHeroBaseScale gives every hero; otherwise the one of its type
-        const unitScale = this.scale ?? globals.customHeroBaseScale
-        if (unitScale !== undefined) {
-            SetUnitScale(this.hero, unitScale, unitScale, unitScale)
-        }
+        this.applyUnitScale()
 
         globals.heroToEscaperHandles[GetHandleId(this.hero)] = this.escaperId
 
@@ -2707,6 +2703,17 @@ export class Escaper extends EscaperMake {
     }
 
     /**
+     * Its own scale, or the one -setHeroBaseScale gives every hero, given to its unit; otherwise it keeps the one of
+     * its type, which a new unit or a switch of skin gives it
+     */
+    private applyUnitScale = () => {
+        const unitScale = this.scale ?? globals.customHeroBaseScale
+        if (this.hero && unitScale !== undefined) {
+            SetUnitScale(this.hero, unitScale, unitScale, unitScale)
+        }
+    }
+
+    /**
      * Takes the shadow of the unit away, on this machine: switching its skin back and forth is the one
      * way known, and nothing but a revival gives it back (the unit has to be made again otherwise).
      * Only what is seen changes, which is why it may differ from one machine to another.
@@ -2720,6 +2727,9 @@ export class Escaper extends EscaperMake {
 
         BlzSetUnitSkin(this.hero, skinId === FourCC('hpea') ? FourCC('hfoo') : FourCC('hpea'))
         BlzSetUnitSkin(this.hero, skinId)
+
+        // a switch of skin gives the unit back the scale of its model: the one it walks at again once on foot
+        this.applyUnitScale()
 
         this.isUnitShadowRemovedHere = true
     }
