@@ -33,7 +33,10 @@ import {
 import { refreshTrigMoveCollisionLandmarks } from '../../07_TRIGGERS/CollisionLandmarks/MoveCollisionLandmarks'
 import { CheckTerrainTrigger } from '../../07_TRIGGERS/Slide_and_CheckTerrain_triggers/CheckTerrain'
 import { SlideTrigger } from '../../07_TRIGGERS/Slide_and_CheckTerrain_triggers/Slide'
-import { SLIDE_SPEED_CONTROL } from '../../07_TRIGGERS/Slide_and_CheckTerrain_triggers/SlideSpeedControl'
+import {
+    SLIDE_SPEED_CONTROL,
+    isSlideSpeedControlled,
+} from '../../07_TRIGGERS/Slide_and_CheckTerrain_triggers/SlideSpeedControl'
 import {
     HERO_ROTATION_SPEED,
     HERO_ROTATION_TIME_FOR_MAXIMUM_SPEED,
@@ -73,6 +76,7 @@ import { StaticSlide } from '../Level/StaticSlide'
 import { METEOR_NORMAL, udg_meteors } from '../Meteor/Meteor'
 import { isImmolationSystemEnabled } from '../Monster/Immolation_system'
 import { computeKillRectCorners } from '../Monster/KillRectGeometry'
+import { getRaceModeSpeedAtRevive, isRaceAutoreviveActive } from '../RaceMode/RaceMode'
 import { isDeathTerrain, type TerrainType } from '../TerrainType/TerrainType'
 import { TerrainTypeSlide } from '../TerrainType/TerrainTypeSlide'
 import { TerrainTypeWalk } from '../TerrainType/TerrainTypeWalk'
@@ -2360,9 +2364,11 @@ export class Escaper extends EscaperMake {
         this.coopReviveTimer?.destroy()
         this.coopReviveTimer = createTimer(COOP_REVIVE_FREEZE_DURATION, false, () => {
             this.stopAbsoluteSlideSpeed()
+            this.slowDownAfterRaceRevive()
             this.hero && SetUnitAnimation(this.hero, 'stand')
 
             mirrorEscaper?.stopAbsoluteSlideSpeed()
+            mirrorEscaper?.slowDownAfterRaceRevive()
             mirrorHero && SetUnitAnimation(mirrorHero, 'stand')
 
             this.coopReviveTimer?.destroy()
@@ -2374,6 +2380,17 @@ export class Escaper extends EscaperMake {
                 this.coopReviveTimer = undefined
             })
         })
+    }
+
+    /**
+     * A hero revived by itself in the race mode sets off again slower than its slide (-setRaceMode speedAtRevive), its
+     * speed to win back with the slide speed control: only when its speed answers that control, or it would stay slow
+     * up to the next slide terrain
+     */
+    private slowDownAfterRaceRevive() {
+        if (isRaceAutoreviveActive() && isSlideSpeedControlled(this)) {
+            this.setSlideSpeed(this.slideSpeedBase * getRaceModeSpeedAtRevive())
+        }
     }
 
     isCoopInvul = () => {
