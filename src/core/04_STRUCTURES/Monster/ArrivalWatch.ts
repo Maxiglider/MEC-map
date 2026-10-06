@@ -3,6 +3,7 @@ import { Constants } from '../../01_libraries/Constants'
 import { DefineDrawLineType, DrawLine } from '../../01_libraries/Draw_lines'
 import { udg_colorCode } from '../../01_libraries/Init_colorCodes'
 import { Text } from '../../01_libraries/Text'
+import { MAX_TICKS_BETWEEN_CHECKS, PlannedCheck, planCheck, ticksToCover } from './PlannedChecks'
 
 /**
  * A unit sent walking to a point, and told when it gets there - the waypoints of the long distance moves
@@ -17,97 +18,13 @@ import { Text } from '../../01_libraries/Text'
  * stopped it: a monster left standing for good at a waypoint was what the region watch could not help. Nothing is
  * meant to stop it, so it is told in orange whenever an admin is in the game, once a walk.
  *
- * Every check is planned on one timer, in a table of ticks walked by index, its checks in the order they were
- * planned: every machine goes through them alike.
+ * The checks are planned on PlannedChecks, with the other checks of walking units.
  */
 
-/** The period of the one timer every watch is checked on */
-const CHECK_PERIOD = 0.05
 /** How close to its point a unit counts as there: half the side of the square that used to watch it */
 const ARRIVAL_DISTANCE = 32
-/** The share of the time its unit needs to arrive at the speed it has that a check waits: arriving faster is rare */
-const ESTIMATE_SHARE = 0.9
-/** The longest wait between two checks, in ticks: a unit sped up meanwhile never waits longer at its point */
-const MAX_TICKS_BETWEEN_CHECKS = 20
 /** OrderId('move'), not asked to the engine at load */
 const ORDER_MOVE = 851986
-
-/**
- * The time the checks take, summed while enabled (-debugWaypointWatchBench). Read from os.clock, each machine its
- * own: displayed only, never deciding anything.
- */
-export const arrivalWatchTiming = { enabled: false, seconds: 0, ticks: 0 }
-
-let currentTick = 0
-/** By tick: the watches to check then, and the version each was planned at - a later one means planned again since */
-const watchesByTick: { [tick: number]: ArrivalWatch[] } = {}
-const versionsByTick: { [tick: number]: number[] } = {}
-/** The arrays of the ticks gone by, kept to be used again rather than left to the garbage collector */
-const spareWatchArrays: ArrivalWatch[][] = []
-const spareVersionArrays: number[][] = []
-
-const schedule = (watch: ArrivalWatch, ticks: number) => {
-    const tick = currentTick + Math.max(1, Math.min(MAX_TICKS_BETWEEN_CHECKS, ticks))
-
-    let watches = watchesByTick[tick]
-    let versions = versionsByTick[tick]
-    if (!watches) {
-        watches = spareWatchArrays.pop() ?? []
-        versions = spareVersionArrays.pop() ?? []
-        watchesByTick[tick] = watches
-        versionsByTick[tick] = versions
-    }
-
-    watches.push(watch)
-    versions.push(watch.getVersion())
-}
-
-const onTick = () => {
-    const start = arrivalWatchTiming.enabled ? os.clock() : 0
-
-    currentTick++
-
-    const watches = watchesByTick[currentTick]
-    if (watches) {
-        const versions = versionsByTick[currentTick]
-        delete watchesByTick[currentTick]
-        delete versionsByTick[currentTick]
-
-        // checked one by one, so that one failing does not leave the others unchecked, their units standing for good
-        for (let i = 0; i < watches.length; i++) {
-            const watch = watches[i]
-            if (watch.getVersion() === versions[i]) {
-                const [ok, error] = pcall(() => watch.check())
-                if (!ok) {
-                    print('Error caught: ArrivalWatch: ' + tostring(error))
-                }
-            }
-        }
-
-        watches.length = 0
-        versions.length = 0
-        spareWatchArrays.push(watches)
-        spareVersionArrays.push(versions)
-    }
-
-    if (arrivalWatchTiming.enabled) {
-        arrivalWatchTiming.seconds += os.clock() - start
-        arrivalWatchTiming.ticks++
-    }
-}
-
-export const init_ArrivalWatch = () => {
-    TimerStart(CreateTimer(), CHECK_PERIOD, true, onTick)
-}
-
-/** How many checks are planned, for -debugWaypointWatchBench: some are of watches planned again since */
-export const countPlannedArrivalChecks = () => {
-    let count = 0
-    for (const [_, watches] of pairs(watchesByTick)) {
-        count += watches.length
-    }
-    return count
-}
 
 const isAnAdminInGame = () => {
     for (const [_, escaper] of pairs(getUdgEscapers().getAll())) {
@@ -118,7 +35,7 @@ const isAnAdminInGame = () => {
     return false
 }
 
-export class ArrivalWatch {
+export class ArrivalWatch implements PlannedCheck {
     private version = 0
     private unit: unit | undefined = undefined
     private targetX = 0
@@ -129,7 +46,9 @@ export class ArrivalWatch {
     /** @param onArrival called once its unit is at its point: it may send it on to another, or let it be */
     constructor(private readonly onArrival: () => void) {}
 
-    getVersion = () => this.version
+    getVersion() {
+        return this.version
+    }
 
     /** Orders the unit to walk to (x, y), and calls onArrival once it is there - any walk it was watched on forgotten */
     walkTo(u: unit, x: number, y: number) {
@@ -175,7 +94,7 @@ export class ArrivalWatch {
 
         // a paused unit until let go: looked at again a while later, not ordered
         if (IsUnitPaused(u)) {
-            schedule(this, MAX_TICKS_BETWEEN_CHECKS)
+            planCheck(this, MAX_TICKS_BETWEEN_CHECKS)
             return
         }
 
@@ -208,12 +127,7 @@ export class ArrivalWatch {
     }
 
     private planFrom(distance: number) {
-        const speed = this.unit ? GetUnitMoveSpeed(this.unit) : 0
-        const ticks =
-            speed > 0
-                ? Math.floor((((distance - ARRIVAL_DISTANCE) / speed) * ESTIMATE_SHARE) / CHECK_PERIOD)
-                : MAX_TICKS_BETWEEN_CHECKS
-        schedule(this, ticks)
+        planCheck(this, ticksToCover(distance - ARRIVAL_DISTANCE, this.unit ? GetUnitMoveSpeed(this.unit) : 0))
     }
 
     /** The square the unit counts as there in, while -debugLongDistanceMoves is on */

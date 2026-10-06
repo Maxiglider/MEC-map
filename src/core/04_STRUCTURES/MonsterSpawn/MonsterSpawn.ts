@@ -19,6 +19,7 @@ import { MonsterType } from '../Monster/MonsterType'
 import { NewImmobileMonster } from '../Monster/Monster_functions'
 import { MECRegion, StartAndEndPoints } from '../Region/MECRegion'
 import { initSimpleUnitRecycler } from './SimpleUnitRecycler'
+import { SpawnWalkOwner, SpawnWalkWatch } from './SpawnWalkWatch'
 
 export type MonsterDirectionMode = 'straight' | 'random'
 type FixedSpawnOffset = number | 'auto' | undefined
@@ -118,6 +119,9 @@ const MonsterSpawn_Actions = errorHandler(() => {
                 TimerStart(unspawnTimer, unspawnTime, false, MonsterUnspawn)
             }
 
+            // last: the regions it already starts out of or in are dealt with at once, removing it maybe
+            monsterSpawn.watchWalk(mobUnit, startAndEndPoints.endX, startAndEndPoints.endY)
+
             if (startAndEndPoints.ephemeral) {
                 MemoryHandler.destroyObject(startAndEndPoints)
             }
@@ -188,31 +192,10 @@ const clampWalkToSpawnRegion = (mecRegion: MECRegion, startX: number, startY: nu
     return clampedEnd
 }
 
-const OnMonsterUnitLeavesSpawnRegion = function (this: any, monsterUnit: unit) {
-    const monsterSpawn = MonsterSpawn.anyMonsterUnitId2MonsterSpawn.get(GetHandleId(monsterUnit))
-    monsterSpawn?.removeMonsterUnit(monsterUnit)
-}
-
-const OnMonsterUnitEntersHideRegion = function (this: any, monsterUnit: unit) {
-    ShowUnit(monsterUnit, false)
-    UnitRemoveAbility(monsterUnit, FourCC('Aloc'))
-}
-
-const OnMonsterUnitLeavesHideRegion = function (this: any, monsterUnit: unit) {
-    const monsterSpawn = MonsterSpawn.anyMonsterUnitId2MonsterSpawn.get(GetHandleId(monsterUnit))
-    if (
-        monsterSpawn?.getMecRegion()?.isUnitInRegion(monsterUnit) &&
-        !monsterSpawn?.isUnitInAnyHideRegion(monsterUnit)
-    ) {
-        ShowUnit(monsterUnit, true)
-        UnitAddAbility(monsterUnit, FourCC('Aloc'))
-    }
-}
-
 /**
  * class MonsterSpawn
  */
-export class MonsterSpawn {
+export class MonsterSpawn implements SpawnWalkOwner {
     static anyTrigId2MonsterSpawn = new Map<number, MonsterSpawn>()
     static anyMonsterUnitId2MonsterSpawn = new Map<number, MonsterSpawn>()
     static anyMonsterUnitId2MoveOrder = new Map<number, LongDistanceMoveOrder>()
@@ -261,6 +244,8 @@ export class MonsterSpawn {
      * is - and the part of it it was last seen in
      */
     private walks = new Map<number, SpawnWalk>()
+    /** What each of its monsters crosses on its walk, by unit handle - looked up, never walked through */
+    private walkWatches = new Map<number, SpawnWalkWatch>()
     private moveSpeedsTimer?: Timer
 
     level?: Level
@@ -306,7 +291,6 @@ export class MonsterSpawn {
     setMECRegion = (newMecRegion: MECRegion) => {
         this.mecRegion && this.mecRegion.destroy()
         this.mecRegion = newMecRegion
-        this.mecRegion.onUnitLeaves(OnMonsterUnitLeavesSpawnRegion)
         this._active && this.refresh()
     }
 
@@ -314,9 +298,10 @@ export class MonsterSpawn {
     removeMonsterUnit(monsterUnit: unit) {
         this.monsters && GroupRemoveUnit(this.monsters, monsterUnit)
 
-        this.mecRegion?.unwatchUnit(monsterUnit)
-        for (const [_, hideRegion] of pairs(this.hideRegions)) {
-            hideRegion.unwatchUnit(monsterUnit)
+        const walkWatch = this.walkWatches.get(GetHandleId(monsterUnit))
+        if (walkWatch) {
+            walkWatch.stop()
+            this.walkWatches.delete(GetHandleId(monsterUnit))
         }
 
         UnitRemoveAbility(monsterUnit, FourCC('Aloc'))
@@ -358,11 +343,6 @@ export class MonsterSpawn {
             DestroyGroup(this.monsters)
             delete this.monsters
         }
-
-        this.mecRegion?.enableWatchUnits(false)
-        for (const [_, hideRegion] of pairs(this.hideRegions)) {
-            hideRegion.enableWatchUnits(false)
-        }
     }
 
     activate = () => {
@@ -379,11 +359,6 @@ export class MonsterSpawn {
             TriggerRegisterTimerEvent(this.tSpawn, 1 / this.frequency, true)
             TriggerAddAction(this.tSpawn, MonsterSpawn_Actions)
             this.initialDelayTimer?.pause().destroy()
-
-            this.mecRegion?.enableWatchUnits(true)
-            for (const [_, hideRegion] of pairs(this.hideRegions)) {
-                hideRegion.enableWatchUnits(true)
-            }
         })
     }
 
@@ -458,14 +433,6 @@ export class MonsterSpawn {
         if (this.monsters) {
             GroupAddUnit(this.monsters, monster)
             MonsterSpawn.anyMonsterUnitId2MonsterSpawn.set(GetHandleId(monster), this)
-
-            if (this.timedUnspawn === undefined) {
-                this.mecRegion?.watchUnit(monster, true)
-            }
-
-            for (const [_, hideRegion] of pairs(this.hideRegions)) {
-                hideRegion.watchUnit(monster)
-            }
         }
 
         //hook after create unit
@@ -492,8 +459,7 @@ export class MonsterSpawn {
     addHideRegion(mecRegion: MECRegion) {
         mecRegion.setDefaultDebugLineColor(HIDE_REGION_DEBUG_COLOR)
         this.hideRegions[mecRegion.getId()] = mecRegion
-        this.addHideRegionCallbacks(mecRegion)
-        this.activateHideRegion(mecRegion)
+        this.watchWalksAgain()
     }
 
     removeHideRegion(mecRegion: MECRegion, destroyRegion = true) {
@@ -508,6 +474,8 @@ export class MonsterSpawn {
         } else {
             mecRegion.disable()
         }
+
+        this.watchWalksAgain()
     }
 
     removeAllHideRegions(destroyRegions = true) {
@@ -517,31 +485,64 @@ export class MonsterSpawn {
         }
     }
 
-    addHideRegionCallbacks(mecRegion: MECRegion) {
-        mecRegion.onUnitEnters(OnMonsterUnitEntersHideRegion)
-        mecRegion.onUnitLeaves(OnMonsterUnitLeavesHideRegion)
+    /** Watches what the monster crosses on its way to (endX, endY): its zone's edge, unless a timed unspawn removes it */
+    watchWalk(monsterUnit: unit, endX: number, endY: number) {
+        const walkWatch = new SpawnWalkWatch(this)
+        this.walkWatches.set(GetHandleId(monsterUnit), walkWatch)
+        walkWatch.watch(monsterUnit, endX, endY, this.getWatchedSpawnZone(), this.getHideRegionList())
     }
 
-    isUnitInAnyHideRegion(monsterUnit: unit): boolean {
-        for (const [_, hideRegion] of pairs(this.hideRegions)) {
-            if (hideRegion.isUnitInRegion(monsterUnit)) {
-                return true
-            }
-        }
-        return false
-    }
-
-    activateHideRegion(mecRegion: MECRegion) {
-        if (!this.isActive() || !this.monsters) {
+    /** Its monsters watched again from where they stand: its hide regions changed */
+    private watchWalksAgain() {
+        if (!this.monsters) {
             return
         }
 
+        const spawnZone = this.getWatchedSpawnZone()
+        const hideRegions = this.getHideRegionList()
+
+        // gathered first: watched again, one may be found out of its zone, and removed from the group
+        const monsterUnits: unit[] = []
         ForGroup(this.monsters, () => {
-            const monsterUnit = Natives.UGetEnumUnit()
-            mecRegion.watchUnit(monsterUnit, true)
+            monsterUnits.push(Natives.UGetEnumUnit())
         })
 
-        mecRegion.enableWatchUnits(true)
+        for (const monsterUnit of monsterUnits) {
+            // shown first: a hide region it may have been hidden by is maybe gone, the ones it is in hide it again
+            if (IsUnitHidden(monsterUnit)) {
+                this.showWalkingMonster(monsterUnit)
+            }
+            this.walkWatches.get(GetHandleId(monsterUnit))?.watchAgain(spawnZone, hideRegions)
+        }
+    }
+
+    private getWatchedSpawnZone() {
+        return this.timedUnspawn === undefined ? this.mecRegion : undefined
+    }
+
+    private getHideRegionList() {
+        const hideRegions: MECRegion[] = []
+        for (const [_, hideRegion] of pairs(this.hideRegions)) {
+            hideRegions.push(hideRegion)
+        }
+        return hideRegions
+    }
+
+    hideWalkingMonster(monsterUnit: unit) {
+        ShowUnit(monsterUnit, false)
+        UnitRemoveAbility(monsterUnit, FourCC('Aloc'))
+    }
+
+    /** Shown again inside its zone only: a monster of a timed unspawn walking past it stays hidden */
+    showWalkingMonster(monsterUnit: unit) {
+        if (this.mecRegion?.isUnitInRegion(monsterUnit)) {
+            ShowUnit(monsterUnit, true)
+            UnitAddAbility(monsterUnit, FourCC('Aloc'))
+        }
+    }
+
+    onMonsterLeavingSpawnZone(monsterUnit: unit) {
+        this.removeMonsterUnit(monsterUnit)
     }
 
     debugHideRegions(enable: boolean) {

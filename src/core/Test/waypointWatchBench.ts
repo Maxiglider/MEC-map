@@ -2,8 +2,8 @@ import { Timer } from 'w3ts'
 import { globals } from '../../../globals'
 import { createTimer } from '../../Utils/mapUtils'
 import { Text } from '../01_libraries/Text'
-import { arrivalWatchTiming, countPlannedArrivalChecks } from '../04_STRUCTURES/Monster/ArrivalWatch'
 import { IssueMoveOrderForLongDistance, LongDistanceMoveOrder } from '../04_STRUCTURES/Monster/LongDistanceMoveOrder'
+import { countPlannedChecks, plannedChecksTiming } from '../04_STRUCTURES/Monster/PlannedChecks'
 import { MECRegion, regionWatchTiming } from '../04_STRUCTURES/Region/MECRegion'
 import { Natives } from '../wc3_natives_unsecured/Natives'
 
@@ -12,12 +12,13 @@ import { Natives } from '../wc3_natives_unsecured/Natives'
  *
  * Units nothing else in the game knows of - not monsters, in no level, with no immolation nor contact check - cross
  * the map from its left edge to its right one. Watched, each walks it through a real LongDistanceMoveOrder, as a
- * spawned monster does, its waypoints watched by the arrival watch (ArrivalWatch) - which stops once it is there.
+ * spawned monster does, its waypoints watched by the arrival watch (ArrivalWatch, on PlannedChecks) - which stops
+ * once it is there.
  * Not watched, the same units stand still: what is left between the two runs is the watch, and the walk of hidden
  * units. They are hidden, so that drawing them weighs on neither run.
  *
- * The time of the region watch (MECRegion) is told too: the waypoints used to be watched by it, and the spawn zones
- * and hide regions still are.
+ * The time of the region watch (MECRegion) is told too: the waypoints, spawn zones and hide regions used to be watched
+ * by it.
  */
 
 const UNIT_TYPE = FourCC('hfoo')
@@ -43,14 +44,14 @@ export const stopWaypointWatchBench = () => {
     reportTimer?.destroy()
     reportTimer = null
     regionWatchTiming.enabled = false
-    arrivalWatchTiming.enabled = false
+    plannedChecksTiming.enabled = false
 }
 
 const resetTimings = () => {
     regionWatchTiming.seconds = 0
     regionWatchTiming.ticks = 0
-    arrivalWatchTiming.seconds = 0
-    arrivalWatchTiming.ticks = 0
+    plannedChecksTiming.seconds = 0
+    plannedChecksTiming.ticks = 0
 }
 
 const toMsPerSecond = (seconds: number) => string.format('%.1f', (seconds * 1000) / REPORT_PERIOD)
@@ -86,7 +87,7 @@ export const startWaypointWatchBench = (count: number, watched: boolean) => {
 
     resetTimings()
     regionWatchTiming.enabled = true
-    arrivalWatchTiming.enabled = true
+    plannedChecksTiming.enabled = true
 
     reportTimer = createTimer(REPORT_PERIOD, true, () => {
         let nbRegions = 0
@@ -96,7 +97,7 @@ export const startWaypointWatchBench = (count: number, watched: boolean) => {
 
         Text.mkA(
             `waypoint watch bench: ${units.length} units, ${watched ? 'watched' : 'not watched'} - ` +
-                `arrival watch ${toMsPerSecond(arrivalWatchTiming.seconds)} ms per second (${countPlannedArrivalChecks()} checks planned), ` +
+                `planned checks ${toMsPerSecond(plannedChecksTiming.seconds)} ms per second (${countPlannedChecks()} checks planned), ` +
                 `region watch ${toMsPerSecond(regionWatchTiming.seconds)} ms per second (${nbRegions} regions)`
         )
 

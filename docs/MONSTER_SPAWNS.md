@@ -3,6 +3,7 @@
 A **Monster Spawn** is a zone-based, recurring monster generator — distinct from a hand-placed "Make" monster (`-createMonster`, `-createMonsterMultiPatrols`, `-createMonsterTeleport`, …, in `src/core/05_MAKE_STRUCTURES/Make_create_monsters/`). Where hand-placed monsters use one of the movement-strategy classes in `src/core/04_STRUCTURES/Monster/` (`MonsterSimplePatrol`, `MonsterMultiplePatrols`, `MonsterTeleport`, `MonsterNoMove`), **a Monster Spawn does not use any of those classes**. It periodically creates plain "immobile" monster units (`NewImmobileMonster`, `src/core/04_STRUCTURES/Monster/Monster_functions.ts`) and manually issues a single move order across its zone via `IssueMoveOrderForLongDistance`. This is a common point of confusion when reading the `Monster/` directory — spawn movement logic actually lives under `MonsterSpawn/` and `Region/`, not `Monster/`.
 
 Core files:
+
 - `src/core/04_STRUCTURES/MonsterSpawn/MonsterSpawn.ts` — the class itself.
 - `src/core/04_STRUCTURES/MonsterSpawn/MonsterSpawnArray.ts` — per-`Level` collection, JSON (de)serialization.
 - `src/core/04_STRUCTURES/MonsterSpawn/SimpleUnitRecycler.ts` — per-spawn unit-handle pool.
@@ -14,22 +15,30 @@ Core files:
 
 A `MonsterSpawn` is constructed with a label, a `MonsterType`, a `MECRegion` (the spawn zone — see [ARCHITECTURE.md](../ARCHITECTURE.md#mec-regions)), a spawn frequency, and a `MonsterDirectionMode` (`'straight' | 'random'`, see below).
 
-- **`activate()`** — starts an `initialDelayTimer` (if `initialDelay` is set); once it fires, creates a WC3 `trigger` on a periodic timer event (`1 / frequency` seconds) whose action is the shared `MonsterSpawn_Actions` callback, and enables unit-watching on the spawn's `MECRegion` and any dead zones.
-- **`deactivate()`** — destroys the spawn trigger, removes every currently-spawned unit (via `removeMonsterUnit`, not `destroy`ing them — see [Unit recycling](#unit-recycling)), and disables region watching.
+- **`activate()`** — starts an `initialDelayTimer` (if `initialDelay` is set); once it fires, creates a WC3 `trigger` on a periodic timer event (`1 / frequency` seconds) whose action is the shared `MonsterSpawn_Actions` callback.
+- **`deactivate()`** — destroys the spawn trigger, removes every currently-spawned unit (via `removeMonsterUnit`, not `destroy`ing them — see [Unit recycling](#unit-recycling)).
 - **`refresh()`** — `deactivate()` + `simpleUnitRecycler.reinit()` (hard-destroys pooled units) + `activate()`. Called automatically whenever the region, monster type, or timed-unspawn setting changes while the spawn is active.
 - **`destroy()`** — `deactivate()`, detaches from the level's `MonsterSpawnArray`, destroys the unit recycler and every region (main + dead zones).
 
 ## Spawn tick (`MonsterSpawn_Actions`)
 
 On every tick (module-level function, keyed by trigger handle ID via `MonsterSpawn.anyTrigId2MonsterSpawn`):
+
 1. Aborts if `currentGroupSize + spawnAmount` would exceed the hardcoded cap `MAXIMUM_SPANWED_MONSTERS_SIMULTANEOUSLY = 500`, or if the spawn's `MECRegion` is missing.
 2. If `timedUnspawn` is set, computes a `forcedDistance` (`monsterSpeed * (unspawnTime + 2)`) so the unit's movement order stops roughly where it should be despawned — the `+2` seconds is explicit slack "to be sure that the monster will be unspawned before reaching the end of their movement".
 3. Loops `spawnAmount` times, each iteration:
-   - Sets `spawnIndex` on the spawn (consumed by the offset math below).
-   - Asks the `MECRegion` for a `{startX, startY, endX, endY}` pair via `generateStartAndEndPoints(this)` (see [Positioning](#positioning-within-the-zone)).
-   - Creates or recycles a unit via `createMob()`.
-   - Issues a move order from start to end via `IssueMoveOrderForLongDistance` (see [Movement](#movement-longdistancemoveorder)).
-   - If `timedUnspawn` is set, starts a one-shot timer that calls `removeMonsterUnit` when it expires.
+    - Sets `spawnIndex` on the spawn (consumed by the offset math below).
+    - Asks the `MECRegion` for a `{startX, startY, endX, endY}` pair via `generateStartAndEndPoints(this)` (see [Positioning](#positioning-within-the-zone)).
+    - Creates or recycles a unit via `createMob()`.
+    - Issues a move order from start to end via `IssueMoveOrderForLongDistance` (see [Movement](#movement-longdistancemoveorder)).
+    - If `timedUnspawn` is set, starts a one-shot timer that calls `removeMonsterUnit` when it expires.
+    - Starts watching what the unit crosses on its line (`watchWalk`, see [Zone exit and dead zones](#zone-exit-and-dead-zones-spawnwalkwatch)).
+
+## Zone exit and dead zones: `SpawnWalkWatch`
+
+A spawned unit is removed as it leaves its spawn zone (unless `timedUnspawn` removes it), and hidden while inside a dead zone. The zone and the dead zones used to watch every unit of the spawn every 0.05 s, as MEC regions. A spawned unit walks a straight line, though — no pathing, every waypoint of its order on that line — so `SpawnWalkWatch` (`src/core/04_STRUCTURES/MonsterSpawn/SpawnWalkWatch.ts`) works out, when it starts, where that line crosses each of them: every `MECRegion` is convex, and `getSegmentInsideInterval` gives the stretch of a segment inside it (clipping by each side for the `TrapezeRegion` family, the circle equation for `CircleRegion`). The crossings are ordered along the line; the unit's progress is its position projected on it, checked only when it can be reaching the next crossing, on the same planned checks as the waypoints (`PlannedChecks.ts`, see [Movement](#movement-longdistancemoveorder)).
+
+The dead zones a unit is in are counted rather than tested again at each crossing, so that the shape of a region never leaves a unit hidden: it is hidden as it enters its first one and shown as it leaves its last. Adding or removing a dead zone watches every walking unit again from where it stands. A unit whose corpse is removed counts as leaving its zone, as the region watch saw it.
 
 ## Positioning within the zone
 
@@ -37,13 +46,13 @@ On every tick (module-level function, keyed by trigger handle ID via `MonsterSpa
 
 Two independent axes control where on those lines a unit spawns/walks to:
 
-- **`monsterDirectionMode` (`'straight' | 'random'`)** — without a `fixedSpawnOffset`, the start-line point is a uniform random offset. In `'straight'` mode the end-line point uses the *same* relative offset (the unit walks straight across); in `'random'` mode the end-line point gets an independently random offset (the unit can walk diagonally to anywhere on the far side). This is the `-setMonsterSpawnMonsterDirectionMode` command, and is the mechanism behind the changelog entry "spawned monsters can move to a random location on the other side of the spawn".
+- **`monsterDirectionMode` (`'straight' | 'random'`)** — without a `fixedSpawnOffset`, the start-line point is a uniform random offset. In `'straight'` mode the end-line point uses the _same_ relative offset (the unit walks straight across); in `'random'` mode the end-line point gets an independently random offset (the unit can walk diagonally to anywhere on the far side). This is the `-setMonsterSpawnMonsterDirectionMode` command, and is the mechanism behind the changelog entry "spawned monsters can move to a random location on the other side of the spawn".
 - **`fixedSpawnOffset` (`number | 'auto' | undefined`)** — when set, positioning becomes deterministic instead of random, via `calcValOffset`/`calculateNextNewSpawnVal`:
-  - `'auto'`: with `spawnAmount === 1`, always centered; with more, evenly distributes `spawnAmount` units across the start line.
-  - a fixed number: each new spawn (or, if `spawnOffset` is also set, each unit *within* one spawn cycle) advances along the line by that amount from `lastSpawnVal`.
-  - **`fixedSpawnOffsetBounce`**: when the running offset would go out of the line's bounds, it reflects back (ping-pong) instead of wrapping, flipping an internal `bouncing` flag.
-  - **`fixedSpawnOffsetMirrored`**: alternates spawns between the offset position and its mirror image on the opposite side of the line.
-- **`spawnOffset`** — separately, the distance *between* individual units when `spawnAmount > 1` (multiple units created in the same tick).
+    - `'auto'`: with `spawnAmount === 1`, always centered; with more, evenly distributes `spawnAmount` units across the start line.
+    - a fixed number: each new spawn (or, if `spawnOffset` is also set, each unit _within_ one spawn cycle) advances along the line by that amount from `lastSpawnVal`.
+    - **`fixedSpawnOffsetBounce`**: when the running offset would go out of the line's bounds, it reflects back (ping-pong) instead of wrapping, flipping an internal `bouncing` flag.
+    - **`fixedSpawnOffsetMirrored`**: alternates spawns between the offset position and its mirror image on the opposite side of the line.
+- **`spawnOffset`** — separately, the distance _between_ individual units when `spawnAmount > 1` (multiple units created in the same tick).
 
 `forcedDistance` (set internally when `timedUnspawn` is active, see above) overrides the computed end point after the fact: it recomputes the end point along the same direction angle but at a fixed distance from the start point, on **both** the random and fixed-offset code paths.
 
@@ -72,16 +81,18 @@ A 10-second recurring timer (`init_LongDistanceMoveOrder_garbageCollector`) swee
 
 ## Dead zones (hide regions)
 
-A spawn can own multiple **hide regions** (`hideRegions: { [regionId]: MECRegion }`, a `MemoryHandler`-pooled object), created in-game via `-createMonsterSpawnDeadZone` / removed via `-deleteMonsterSpawnDeadZones`. While a spawned unit is inside one of its spawn's hide regions:
-- `ShowUnit(monsterUnit, false)` and `UnitRemoveAbility(..., FourCC('Aloc'))` on enter — hidden and no longer able to kill (the `Aloc` ability, re-added on exit, is what makes a monster lethal-on-touch elsewhere in the engine).
-- On leaving a hide region, visibility/lethality is restored **only if** the unit is still inside the spawn's main region *and* not inside any *other* hide region (`isUnitInAnyHideRegion`) — overlapping dead zones are handled correctly.
+A spawn can own multiple **hide regions** (`hideRegions: { [regionId]: MECRegion }`, a `MemoryHandler`-pooled object), created in-game via `-createMonsterSpawnDeadZone` / removed via `-deleteMonsterSpawnDeadZones`. While a spawned unit is inside one of its spawn's hide regions (see [`SpawnWalkWatch`](#zone-exit-and-dead-zones-spawnwalkwatch) for how that is known):
+
+- `ShowUnit(monsterUnit, false)` and `UnitRemoveAbility(..., FourCC('Aloc'))` as it enters the first — hidden and no longer able to kill (the `Aloc` ability, re-added on exit, is what makes a monster lethal-on-touch elsewhere in the engine).
+- As it leaves the last, visibility/lethality is restored **only if** the unit is still inside the spawn's main region — overlapping dead zones are handled correctly.
 
 `getMostLittleHideRegionAtPosition(x, y)` returns the smallest-area hide region containing a point, used by the "remove one at a time by clicking" flow (`-deleteMonsterSpawnDeadZones ... clicks`) so clicking in an overlap removes the most specific region first.
 
 ## Hooks
 
 `createMob()` runs two hook points around unit creation (combining level-scoped and global hooks via `CombineHooks`, see [ARCHITECTURE.md](../ARCHITECTURE.md#hooks)):
-- **`onBeforeCreateMonsterUnit`**: each registered hook receives `{mt}` and can return `false` to cancel spawning this unit entirely, or `{unitTypeId}` to override which unit type gets created (via `Monster.forceUnitTypeIdForNextMonster`, consumed once by `NewImmobileMonster`). Only applies to freshly-created units — the code has a `// todo` noting that a *recycled* unit currently ignores `forceUnitTypeId`.
+
+- **`onBeforeCreateMonsterUnit`**: each registered hook receives `{mt}` and can return `false` to cancel spawning this unit entirely, or `{unitTypeId}` to override which unit type gets created (via `Monster.forceUnitTypeIdForNextMonster`, consumed once by `NewImmobileMonster`). Only applies to freshly-created units — the code has a `// todo` noting that a _recycled_ unit currently ignores `forceUnitTypeId`.
 - **`onAfterCreateMonsterUnit`**: each hook receives `{mt, u}` for post-creation side effects.
 
 ## Persistence (JSON)
@@ -98,22 +109,22 @@ A spawn can own multiple **hide regions** (`hideRegions: { [regionId]: MECRegion
 
 Don't hand-transcribe the full list — run `yarn generate-help` (see [CLAUDE.md](../CLAUDE.md)). All monster-spawn commands are `'make'`-tier, defined in `src/core/06_COMMANDS/Commands/4_make_spawns.ts`:
 
-| Command | Purpose |
-|---|---|
-| `createMonsterSpawn` (`crmsp`) | Create a new spawn: label, monster type, zone kind, optional frequency (0.1–30) and direction mode. |
-| `setMonsterSpawnLabel` (`setmsl`) | Rename. |
-| `setMonsterSpawnMonster` (`setmsm`) | Change which `MonsterType` it spawns. |
-| `setMonsterSpawnZone` (`setmsz`) | Redefine the zone shape/position via clicks. |
-| `setMonsterSpawnFrequency` (`setmsf`) | Spawn ticks per second (0.1–30). |
-| `setMonsterSpawnAmount` (`setmsa`) | Units created per tick (1–500). |
-| `setMonsterSpawnOffset` (`setmso`) | Distance between units within one tick (0–16384). |
-| `setMonsterSpawnFixedSpawnOffset` (`setmsfso`) | Deterministic spacing between spawns, a number or `"auto"` (0–16384). |
-| `setMonsterSpawnFixedSpawnOffsetBounce` (`setmsfsob`) | Toggle ping-pong at zone bounds (requires fixed offset). |
-| `setMonsterSpawnFixedSpawnOffsetMirrored` (`setmsfsom`) | Toggle mirrored alternation (requires fixed offset). |
-| `setMonsterSpawnInitialDelay` (`setmsid`) | Seconds before the spawn starts ticking (1–10). |
-| `setMonsterSpawnTimedUnspawn` (`setmstu`) | Auto-despawn after N seconds instead of on zone-leave (0 disables). |
-| `setMonsterSpawnMonsterDirectionMode` (`setmsmdm`) | `straight` or `random` (no effect on `line` zones). |
-| `createMonsterSpawnDeadZone` (`crmsdz`) | Add a dead/hide zone (`horizRect`\|`rect`\|`parallelogram`\|`trapeze`\|`circle`\|`line`). |
-| `deleteMonsterSpawnDeadZones` (`delmsdz`) | Remove dead zones, one-by-one (`clicks`, smallest-area priority) or `all`. |
-| `displayMonsterSpawns` / `displayMonsterSpawnsDetailled` (`dms`/`dmsd`) | Paginated listing for the current level. |
-| `deleteMonsterSpawn` (`delms`) | Remove entirely. |
+| Command                                                                 | Purpose                                                                                             |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `createMonsterSpawn` (`crmsp`)                                          | Create a new spawn: label, monster type, zone kind, optional frequency (0.1–30) and direction mode. |
+| `setMonsterSpawnLabel` (`setmsl`)                                       | Rename.                                                                                             |
+| `setMonsterSpawnMonster` (`setmsm`)                                     | Change which `MonsterType` it spawns.                                                               |
+| `setMonsterSpawnZone` (`setmsz`)                                        | Redefine the zone shape/position via clicks.                                                        |
+| `setMonsterSpawnFrequency` (`setmsf`)                                   | Spawn ticks per second (0.1–30).                                                                    |
+| `setMonsterSpawnAmount` (`setmsa`)                                      | Units created per tick (1–500).                                                                     |
+| `setMonsterSpawnOffset` (`setmso`)                                      | Distance between units within one tick (0–16384).                                                   |
+| `setMonsterSpawnFixedSpawnOffset` (`setmsfso`)                          | Deterministic spacing between spawns, a number or `"auto"` (0–16384).                               |
+| `setMonsterSpawnFixedSpawnOffsetBounce` (`setmsfsob`)                   | Toggle ping-pong at zone bounds (requires fixed offset).                                            |
+| `setMonsterSpawnFixedSpawnOffsetMirrored` (`setmsfsom`)                 | Toggle mirrored alternation (requires fixed offset).                                                |
+| `setMonsterSpawnInitialDelay` (`setmsid`)                               | Seconds before the spawn starts ticking (1–10).                                                     |
+| `setMonsterSpawnTimedUnspawn` (`setmstu`)                               | Auto-despawn after N seconds instead of on zone-leave (0 disables).                                 |
+| `setMonsterSpawnMonsterDirectionMode` (`setmsmdm`)                      | `straight` or `random` (no effect on `line` zones).                                                 |
+| `createMonsterSpawnDeadZone` (`crmsdz`)                                 | Add a dead/hide zone (`horizRect`\|`rect`\|`parallelogram`\|`trapeze`\|`circle`\|`line`).           |
+| `deleteMonsterSpawnDeadZones` (`delmsdz`)                               | Remove dead zones, one-by-one (`clicks`, smallest-area priority) or `all`.                          |
+| `displayMonsterSpawns` / `displayMonsterSpawnsDetailled` (`dms`/`dmsd`) | Paginated listing for the current level.                                                            |
+| `deleteMonsterSpawn` (`delms`)                                          | Remove entirely.                                                                                    |

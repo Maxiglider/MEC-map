@@ -1,7 +1,6 @@
-import { MECRegion } from './MECRegion'
-import { Constants } from '../../01_libraries/Constants'
-import { MemoryHandler } from '../../../Utils/MemoryHandler'
 import { arrayPush } from '../../01_libraries/Basic_functions'
+import { Constants } from '../../01_libraries/Constants'
+import { MECRegion, segmentInsideInterval } from './MECRegion'
 
 export class CircleRegion extends MECRegion {
     private centerX: number
@@ -22,6 +21,43 @@ export class CircleRegion extends MECRegion {
         const dx = x - this.centerX
         const dy = y - this.centerY
         return dx * dx + dy * dy <= this.radiusSquare
+    }
+
+    getSegmentInsideInterval(x1: number, y1: number, x2: number, y2: number): boolean {
+        const deltaX = x2 - x1
+        const deltaY = y2 - y1
+        const fromCenterX = x1 - this.centerX
+        const fromCenterY = y1 - this.centerY
+
+        // |start + t * delta - center|^2 = radius^2, solved for t
+        const a = deltaX * deltaX + deltaY * deltaY
+        const b = 2 * (deltaX * fromCenterX + deltaY * fromCenterY)
+        const c = fromCenterX * fromCenterX + fromCenterY * fromCenterY - this.radiusSquare
+
+        if (a === 0) {
+            if (c > 0) {
+                return false
+            }
+            segmentInsideInterval.tIn = 0
+            segmentInsideInterval.tOut = 1
+            return true
+        }
+
+        const discriminant = b * b - 4 * a * c
+        if (discriminant < 0) {
+            return false
+        }
+
+        const root = SquareRoot(discriminant)
+        const tIn = Math.max(0, (-b - root) / (2 * a))
+        const tOut = Math.min(1, (-b + root) / (2 * a))
+        if (tIn > tOut) {
+            return false
+        }
+
+        segmentInsideInterval.tIn = tIn
+        segmentInsideInterval.tOut = tOut
+        return true
     }
 
     generateDebugEffects(): effect[] {

@@ -42,6 +42,12 @@ export const init_MECRegions = () => {
     TimerStart(CreateTimer(), WATCH_TIMER_PERIOD, true, WatchForEventsTimerCallback)
 }
 
+/**
+ * Where the last segment given to getSegmentInsideInterval is inside its region, as fractions of it from its start:
+ * written over by each call, read right after it.
+ */
+export const segmentInsideInterval = { tIn: 0, tOut: 0 }
+
 export abstract class MECRegion {
     private static lastId = -1
 
@@ -88,6 +94,12 @@ export abstract class MECRegion {
     }
 
     abstract areCoordsInRegion(x: number, y: number): boolean
+
+    /**
+     * Whether the segment from (x1, y1) to (x2, y2) goes through the region, and if so where, into
+     * segmentInsideInterval. Every region is convex, so what of a segment is inside is a single stretch.
+     */
+    abstract getSegmentInsideInterval(x1: number, y1: number, x2: number, y2: number): boolean
 
     isUnitInRegion(unit: unit): boolean {
         return this.areCoordsInRegion(GetUnitX(unit), GetUnitY(unit))

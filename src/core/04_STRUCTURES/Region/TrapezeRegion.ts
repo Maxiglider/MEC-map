@@ -8,6 +8,7 @@ import {
     END_POINT_OFFSET_AFTER_END_OF_REGION,
     MECRegion,
     OFFSET_FOR_START_LINE_NOT_SPAWNED_MONSTERS_TO_BE_CONSIDERED_OUT,
+    segmentInsideInterval,
     StartAndEndPoints,
 } from './MECRegion'
 
@@ -292,6 +293,62 @@ export class TrapezeRegion extends MECRegion {
             GetTriangleArea(this.x3, this.y3, this.x1, this.y1, x, y)
 
         return Math.abs(areaIfPWouldBeIn - this.area) < 10 // allow some margin of error because of float imprecision
+    }
+
+    /**
+     * The segment clipped by each side of the region in turn (Cyrus-Beck), its corners going round as 1, 2, 4, 3 - the
+     * shape areCoordsInRegion tests
+     */
+    getSegmentInsideInterval(x1: number, y1: number, x2: number, y2: number): boolean {
+        const cornersX = [this.x1, this.x2, this.x4, this.x3]
+        const cornersY = [this.y1, this.y2, this.y4, this.y3]
+
+        // which way the corners go round, for the side of each edge the region is on
+        let doubleArea = 0
+        for (let i = 0; i < 4; i++) {
+            const j = (i + 1) % 4
+            doubleArea += cornersX[i] * cornersY[j] - cornersX[j] * cornersY[i]
+        }
+        if (doubleArea === 0) {
+            return false
+        }
+        const orientation = doubleArea > 0 ? 1 : -1
+
+        const deltaX = x2 - x1
+        const deltaY = y2 - y1
+        let tIn = 0
+        let tOut = 1
+
+        for (let i = 0; i < 4; i++) {
+            const j = (i + 1) % 4
+            // the normal of the edge pointing inside the region
+            const normalX = -(cornersY[j] - cornersY[i]) * orientation
+            const normalY = (cornersX[j] - cornersX[i]) * orientation
+
+            const startSide = normalX * (x1 - cornersX[i]) + normalY * (y1 - cornersY[i])
+            const towardsInside = normalX * deltaX + normalY * deltaY
+
+            if (towardsInside === 0) {
+                if (startSide < 0) {
+                    return false
+                }
+            } else {
+                const t = -startSide / towardsInside
+                if (towardsInside > 0) {
+                    tIn = Math.max(tIn, t)
+                } else {
+                    tOut = Math.min(tOut, t)
+                }
+            }
+        }
+
+        if (tIn > tOut) {
+            return false
+        }
+
+        segmentInsideInterval.tIn = tIn
+        segmentInsideInterval.tOut = tOut
+        return true
     }
 
     generateDebugLightnings(): lightning[] {
