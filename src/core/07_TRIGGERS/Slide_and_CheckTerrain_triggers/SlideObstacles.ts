@@ -1,5 +1,14 @@
 import { ServiceManager } from '../../../Services'
 import type { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
+import type { HeroHitboxSize, OrientedBox } from '../../04_STRUCTURES/Escaper/HeroHitbox'
+import {
+    heroBoxPush,
+    heroBoxTouchesOrientedBox,
+    heroBoxTouchesRotatedRect,
+    moveHeroBoxByPush,
+    pushHeroBoxOutOfCircle,
+    setHeroBoxAt,
+} from '../../04_STRUCTURES/Escaper/HeroHitbox'
 import type { ChunkEntry } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { forEachMonsterAround } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { hitboxCenter } from '../../04_STRUCTURES/Monster/HitboxOffset'
@@ -29,6 +38,8 @@ import type { MutablePoint } from '../../04_STRUCTURES/Region/RectangleRegion'
 
 const queried = {
     heroRadius: 0,
+    /** Its hitbox instead of its circle (-setHeroBaseHitboxSize), its box standing at the point in heroBox */
+    hitbox: undefined as HeroHitboxSize | undefined,
     heroZ: 0,
     unitSize: 0,
     point: { x: 0, y: 0 } as MutablePoint,
@@ -55,6 +66,11 @@ const avoidObstacle = (entry: ChunkEntry) => {
     }
 
     const point = queried.point
+
+    if (queried.hitbox) {
+        avoidObstacleWithHitbox(entry, unit, point)
+        return
+    }
 
     if (entry.reach > 0) {
         const center = hitboxCenter(unit, entry.offsetX, entry.offsetY)
@@ -105,17 +121,56 @@ const avoidObstacle = (entry: ChunkEntry) => {
     }
 }
 
+/** The obstacle box when the hitbox of the hero is tested against a kill rect, so that nothing is made each time */
+const obstacleBox: OrientedBox = { cx: 0, cy: 0, ux: 1, uy: 0, halfU: 0, halfV: 0 }
+
+/** Moves the point, and the box of the hero standing there, by what heroBoxPush says */
+const applyPush = (point: MutablePoint) => {
+    point.x += heroBoxPush.x
+    point.y += heroBoxPush.y
+    moveHeroBoxByPush()
+}
+
+/**
+ * The same with the hitbox of the hero, a rectangle turned with it: moved the least for it to clear each shape, its
+ * circle and its kill rect, the way the circle of the hero is put back at the edge.
+ */
+const avoidObstacleWithHitbox = (entry: ChunkEntry, unit: widget, point: MutablePoint) => {
+    if (entry.reach > 0) {
+        const center = hitboxCenter(unit, entry.offsetX, entry.offsetY)
+        pushHeroBoxOutOfCircle(center.x, center.y, entry.reach) && applyPush(point)
+    }
+
+    if (entry.killRegion !== undefined) {
+        entry.killRegion.writeBox(obstacleBox)
+        heroBoxTouchesOrientedBox(obstacleBox) && applyPush(point)
+    }
+
+    if (entry.killRectLength > 0) {
+        const center = hitboxCenter(unit, entry.offsetX, entry.offsetY)
+        heroBoxTouchesRotatedRect(
+            center.x,
+            center.y,
+            getMonsterWidgetFacing(unit),
+            entry.killRectWidth,
+            entry.killRectLength
+        ) && applyPush(point)
+    }
+}
+
 /**
  * Where the step of a sliding hero from fromX, fromY to toX, toY ends among the obstacles. The answer is held by
  * the returned point until the next call.
  */
 export const avoidSlideObstacles = (escaper: Escaper, fromX: number, fromY: number, toX: number, toY: number) => {
-    queried.heroRadius = escaper.getHeroCollisionSize()
+    queried.hitbox = escaper.getHeroHitbox()
+    queried.heroRadius = escaper.getHeroReach()
     queried.heroZ = escaper.getHeroZ()
     queried.unitSize =
         ServiceManager.getService('InvisUnit_is_getting_damage').Trig_InvisUnit_is_getting_damage.getTailleUnite()
     queried.point.x = toX
     queried.point.y = toY
+    queried.hitbox && setHeroBoxAt(toX, toY, escaper.getHeroFacing(), queried.hitbox)
 
     forEachMonsterAround(fromX, fromY, toX, toY, queried.heroRadius, avoidObstacle)
 

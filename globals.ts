@@ -1,6 +1,7 @@
 import { Constants } from './src/core/01_libraries/Constants'
 import type { CasterTypeArray } from './src/core/04_STRUCTURES/Caster/CasterTypeArray'
 import type { EscaperArray } from './src/core/04_STRUCTURES/Escaper/EscaperArray'
+import type { HeroHitboxSize } from './src/core/04_STRUCTURES/Escaper/HeroHitbox'
 import type { LevelArray } from './src/core/04_STRUCTURES/Level/LevelArray'
 import type { Monster } from './src/core/04_STRUCTURES/Monster/Monster'
 import type { MonsterType } from './src/core/04_STRUCTURES/Monster/MonsterType'
@@ -88,6 +89,11 @@ export const globals: {
     heroBaseScale?: number // hero base scale from unit type ID (Worleditor value)
     /** The base scale of every hero set by -setHeroBaseScale, over the editor's one; undefined: the editor's */
     customHeroBaseScale?: number
+    /**
+     * The hitbox every hero has instead of its collision circle (-setHeroBaseHitboxSize): a rectangle turned with
+     * it, see HeroHitbox. undefined: the circle
+     */
+    heroBaseHitbox?: HeroHitboxSize
     debugLongDistanceMoves: boolean
 } = {
     logStrings: [],
@@ -137,6 +143,7 @@ export const globals: {
     heroModelPath: Constants.HERO_MODEL_PATH,
     heroBaseScale: undefined,
     customHeroBaseScale: undefined,
+    heroBaseHitbox: undefined,
     debugLongDistanceMoves: false,
 }
 
@@ -300,6 +307,16 @@ export const setHeroBaseScale = (scale: number | undefined) => {
 
     getUdgEscapers()?.forAll(escaper => {
         escaper.refreshBaseScale()
+    })
+}
+
+/** undefined gives every hero its collision circle back. Called from a command or a -smic load, on every machine */
+export const setHeroBaseHitbox = (size: HeroHitboxSize | undefined) => {
+    globals.heroBaseHitbox = size
+
+    // the landmarks of -debugCollisions take the new shape
+    getUdgEscapers()?.forAll(escaper => {
+        escaper.refreshCollisionLandmark()
     })
 }
 

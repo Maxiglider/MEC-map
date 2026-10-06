@@ -58,6 +58,8 @@ export class SaveMapInCache {
         jsonGameData.gameData.heroModelPath = globals.heroModelPath
         // only when set: a map keeps the scale of its hero type otherwise
         jsonGameData.gameData.heroBaseScale = globals.customHeroBaseScale
+        // only when set: the heroes keep their collision circle otherwise
+        jsonGameData.gameData.heroBaseHitbox = globals.heroBaseHitbox
         jsonGameData.gameData.mainTileset = getUdgTerrainTypes().getMainTileset()
 
         //terrain config

@@ -21,11 +21,14 @@ import {
 } from '../../../../globals'
 import { EncodingBase64 } from '../../../Utils/SaveLoad/TreeLib/EncodingBase64'
 import { createEvent, createTimer, errorHandler, runInTrigger } from '../../../Utils/mapUtils'
+import { DrawLine, setLineAlpha } from '../../01_libraries/Draw_lines'
 import { RunSoundAtPoint, RunSoundOnUnit } from '../../02_bibliotheques_externes/SoundUtils'
 import { BlzColor2Id, removeHash } from '../../06_COMMANDS/Helpers/Command_functions'
 import {
     createCollisionLandmark,
     destroyCollisionLandmark,
+    isAnyoneDisplayingCollisionLandmarks,
+    isLocallyDisplayingCollisionLandmarks,
 } from '../../07_TRIGGERS/CollisionLandmarks/CollisionLandmarkEffect'
 import { refreshTrigMoveCollisionLandmarks } from '../../07_TRIGGERS/CollisionLandmarks/MoveCollisionLandmarks'
 import { CheckTerrainTrigger } from '../../07_TRIGGERS/Slide_and_CheckTerrain_triggers/CheckTerrain'
@@ -69,6 +72,7 @@ import { DEPART_PAR_DEFAUT } from '../Level/StartAndEnd'
 import { StaticSlide } from '../Level/StaticSlide'
 import { METEOR_NORMAL, udg_meteors } from '../Meteor/Meteor'
 import { isImmolationSystemEnabled } from '../Monster/Immolation_system'
+import { computeKillRectCorners } from '../Monster/KillRectGeometry'
 import { isDeathTerrain, type TerrainType } from '../TerrainType/TerrainType'
 import { TerrainTypeSlide } from '../TerrainType/TerrainTypeSlide'
 import { TerrainTypeWalk } from '../TerrainType/TerrainTypeWalk'
@@ -77,8 +81,13 @@ import { EscaperMake } from './EscaperMake'
 import { EscaperStartCommands } from './Escaper_StartCommands'
 import { EscaperFirstPerson } from './Escaper_firstPerson'
 import { ColorInfo, GetMirrorEscaper } from './Escaper_functions'
+import { heroHitboxReach, setHeroBoxAt, squaredDistanceHeroBoxToPoint } from './HeroHitbox'
 
 const SHOW_REVIVE_EFFECTS = false
+
+/** How the hitbox of a hero (-setHeroBaseHitboxSize) is drawn by -debugCollisions, as the kill rects of the monsters */
+const HITBOX_LANDMARK_LINE_COLOR = 'green'
+const HITBOX_LANDMARK_LINE_WIDTH = 1
 /** How long a hero revived by an ally stays still, playing its revive animation */
 const COOP_REVIVE_FREEZE_DURATION = 1.4
 /** How long it stays invulnerable after that */
@@ -1078,6 +1087,31 @@ export class Escaper extends EscaperMake {
      * so this is the reach the game itself used.
      */
     getHeroCollisionSize = () => this.collisionSize
+
+    /** The rectangle it has instead of its collision circle (-setHeroBaseHitboxSize), undefined for the circle */
+    getHeroHitbox = () => globals.heroBaseHitbox
+
+    /** How far it can be touched from where it stands, whatever its facing: its circle, or the half diagonal of its hitbox */
+    getHeroReach = () => {
+        const hitbox = globals.heroBaseHitbox
+        return hitbox ? heroHitboxReach(hitbox) : this.collisionSize
+    }
+
+    /** How far px, py is from its edge: its circle, or its hitbox turned as it faces; below 0 inside its circle */
+    getHeroDistanceToPoint = (px: number, py: number) => {
+        const hitbox = globals.heroBaseHitbox
+        const x = this.getHeroX()
+        const y = this.getHeroY()
+
+        if (hitbox) {
+            setHeroBoxAt(x, y, this.getHeroFacing(), hitbox)
+            return SquareRoot(squaredDistanceHeroBoxToPoint(px, py))
+        }
+
+        const dx = px - x
+        const dy = py - y
+        return SquareRoot(dx * dx + dy * dy) - this.collisionSize
+    }
 
     getDummyPowerCircle = () => this.dummyPowerCircle
 
@@ -3451,12 +3485,63 @@ export class Escaper extends EscaperMake {
             delete this.collisionLandmarkEffect
         }
 
-        if (this.hero) {
-            this.collisionLandmarkEffect = createCollisionLandmark(this.getHeroX(), this.getHeroY(), this.collisionSize)
+        for (const line of this.hitboxLandmarkLines) {
+            DestroyLightning(line)
         }
+        this.hitboxLandmarkLines = []
+
+        if (!this.hero) {
+            return
+        }
+
+        // its hitbox as four lines turned with it, made on every machine as soon as one player shows the landmarks -
+        // a handle made on some machines only desyncs the game - and seen only where they are shown
+        if (globals.heroBaseHitbox) {
+            if (isAnyoneDisplayingCollisionLandmarks()) {
+                const alpha = isLocallyDisplayingCollisionLandmarks() ? 1 : 0
+                for (let i = 0; i < 4; i++) {
+                    const line = DrawLine(0, 0, 1, 1, HITBOX_LANDMARK_LINE_COLOR, HITBOX_LANDMARK_LINE_WIDTH)
+                    if (line) {
+                        setLineAlpha(line, alpha)
+                        this.hitboxLandmarkLines.push(line)
+                    }
+                }
+                this.moveCollisionLandmark()
+            }
+            return
+        }
+
+        this.collisionLandmarkEffect = createCollisionLandmark(this.getHeroX(), this.getHeroY(), this.collisionSize)
     }
 
+    /** The lines of its hitbox while -debugCollisions shows the landmarks, made by refreshCollisionLandmark */
+    private hitboxLandmarkLines: lightning[] = []
+
     moveCollisionLandmark = () => {
+        const hitbox = globals.heroBaseHitbox
+        if (hitbox && this.hitboxLandmarkLines.length === 4) {
+            // its length along where it looks, its width across
+            const corners = computeKillRectCorners(
+                this.getHeroX(),
+                this.getHeroY(),
+                this.getHeroFacing(),
+                hitbox.width,
+                hitbox.height
+            )
+            for (let i = 0; i < 4; i++) {
+                const next = (i + 1) % 4
+                MoveLightning(
+                    this.hitboxLandmarkLines[i],
+                    false,
+                    corners.x[i],
+                    corners.y[i],
+                    corners.x[next],
+                    corners.y[next]
+                )
+            }
+            return
+        }
+
         if (this.collisionLandmarkEffect && this.hero) {
             const z =
                 GetUnitZEx(this.hero) -

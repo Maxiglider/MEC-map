@@ -69,17 +69,9 @@ const getSplashAreas = (mortarUnit: unit): SplashAreas | undefined => {
  * globals.mortarAreaShift, on MEC's side only: the engine's splash still only has to reach the sensor, at the point
  * of impact, and the mortar unit's own weapon is left as it is (changed at runtime, its attack broke off).
  */
-const getDamageFactor = (
-    areas: SplashAreas,
-    impactX: number,
-    impactY: number,
-    x: number,
-    y: number,
-    collision: number
-) => {
-    const dx = x - impactX
-    const dy = y - impactY
-    const distance = SquareRoot(dx * dx + dy * dy) - collision - globals.mortarAreaShift
+/** From how far the impact is from the edge of the hero: its collision circle, or its hitbox when it has one */
+const getDamageFactor = (areas: SplashAreas, escaper: Escaper, impactX: number, impactY: number) => {
+    const distance = escaper.getHeroDistanceToPoint(impactX, impactY) - globals.mortarAreaShift
 
     if (distance <= areas.full) {
         return 1
@@ -140,14 +132,7 @@ const judgeLocalAsyncHero = (
     damage: number
 ) => {
     const hero = escaper.getHero()
-    const factor = getDamageFactor(
-        areas,
-        impactX,
-        impactY,
-        escaper.getHeroX(),
-        escaper.getHeroY(),
-        escaper.getHeroCollisionSize()
-    )
+    const factor = getDamageFactor(areas, escaper, impactX, impactY)
 
     if (!hero || factor <= 0) {
         return
@@ -206,14 +191,7 @@ const onSensorDamaging = () => {
             return
         }
 
-        const factor = getDamageFactor(
-            areas,
-            impactX,
-            impactY,
-            escaper.getHeroX(),
-            escaper.getHeroY(),
-            escaper.getHeroCollisionSize()
-        )
+        const factor = getDamageFactor(areas, escaper, impactX, impactY)
 
         factor > 0 && applyMortarDamage(escaper, mortarUnit, damage * factor)
     })

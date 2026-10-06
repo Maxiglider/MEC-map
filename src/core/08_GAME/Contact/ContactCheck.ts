@@ -3,6 +3,13 @@ import { createEvent, createTimer } from 'Utils/mapUtils'
 import { getUdgEscapers } from '../../../../globals'
 import { Constants } from '../../01_libraries/Constants'
 import { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
+import type { HeroHitboxSize, OrientedBox } from '../../04_STRUCTURES/Escaper/HeroHitbox'
+import {
+    heroBoxTouchesCircle,
+    heroBoxTouchesOrientedBox,
+    heroBoxTouchesRotatedRect,
+    setHeroBoxForStep,
+} from '../../04_STRUCTURES/Escaper/HeroHitbox'
 import type { ChunkEntry } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { forEachMonsterAround, MAX_SWEPT_STEP } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { hitboxCenter } from '../../04_STRUCTURES/Monster/HitboxOffset'
@@ -91,7 +98,10 @@ type ContactContext = {
     fromY: number
     toX: number
     toY: number
+    /** Its collision circle, or how far its hitbox reaches when it has one: what the chunks are asked around */
     heroRadius: number
+    /** Its hitbox instead of its circle (-setHeroBaseHitboxSize), its box for the step in heroBox */
+    hitbox?: HeroHitboxSize
     /**
      * All of them, not the first one found: the immolation fired the handler once per monster
      * burning the hero, so touching a jump pad and a monster at the same instant, or two life
@@ -244,7 +254,11 @@ const testCandidate = (
         return
     }
 
-    if (squaredDistanceToStep(context.fromX, context.fromY, context.toX, context.toY, x, y) > reach * reach) {
+    if (
+        context.hitbox
+            ? !heroBoxTouchesCircle(x, y, contactRadius)
+            : squaredDistanceToStep(context.fromX, context.fromY, context.toX, context.toY, x, y) > reach * reach
+    ) {
         return
     }
 
@@ -279,10 +293,18 @@ const touchesKillRegion = (context: ContactContext, killRegion: RectangleRegion)
         return false
     }
 
+    if (context.hitbox) {
+        killRegion.writeBox(killRegionBox)
+        return heroBoxTouchesOrientedBox(killRegionBox)
+    }
+
     return (
         killRegion.squaredDistanceToSegment(context.fromX, context.fromY, context.toX, context.toY) <= radius * radius
     )
 }
+
+/** The kill rect of an immobile monster as a box, when a hitbox is tested against it */
+const killRegionBox: OrientedBox = { cx: 0, cy: 0, ux: 1, uy: 0, halfU: 0, halfV: 0 }
 
 /**
  * Whether the collision circle of the hero touches, on its way, the kill rect a monster that moves carries: centred
@@ -299,6 +321,16 @@ const touchesMovingKillRect = (context: ContactContext, entry: ChunkEntry) => {
 
     if (squaredDistanceToStep(context.fromX, context.fromY, context.toX, context.toY, x, y) > around * around) {
         return false
+    }
+
+    if (context.hitbox) {
+        return heroBoxTouchesRotatedRect(
+            x,
+            y,
+            getMonsterWidgetFacing(widget),
+            entry.killRectWidth,
+            entry.killRectLength
+        )
     }
 
     return (
@@ -390,7 +422,8 @@ const checkEscaperContacts = (escaper: Escaper) => {
     context.fromY = context.toY
     context.toX = escaper.getHeroX()
     context.toY = escaper.getHeroY()
-    context.heroRadius = escaper.getHeroCollisionSize()
+    context.hitbox = escaper.getHeroHitbox()
+    context.heroRadius = escaper.getHeroReach()
     context.touchedCount = 0
 
     const stepX = context.toX - context.fromX
@@ -415,6 +448,17 @@ const checkEscaperContacts = (escaper: Escaper) => {
 
     context.lastCheck = state.checkCount
     context.wasTold = isTold
+
+    // the box of its hitbox over the step, once the step is known
+    context.hitbox &&
+        setHeroBoxForStep(
+            context.fromX,
+            context.fromY,
+            context.toX,
+            context.toY,
+            escaper.getHeroFacing(),
+            context.hitbox
+        )
 
     testMonstersAround(context)
     testPowerCircles(context)

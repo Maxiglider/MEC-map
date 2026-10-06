@@ -255,7 +255,7 @@ const canUseSkill = (escaper: Escaper | null, skill: RaceSkill): escaper is Esca
  * by the hitbox offset of its type (see HitboxOffset), so this is where the hitbox goes, not the unit
  */
 const getSafeDistance = (monsterType: MonsterType, escaper: Escaper) =>
-    monsterType.getImmolationRadius() + escaper.getHeroCollisionSize() + SAFETY_MARGIN
+    monsterType.getImmolationRadius() + escaper.getHeroReach() + SAFETY_MARGIN
 
 /** Behind where the hero slides to, which is where it looks, or the other way round on a mirror slide */
 const throwBanana = (

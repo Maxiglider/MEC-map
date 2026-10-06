@@ -1,3 +1,4 @@
+import type { OrientedBox } from '../Escaper/HeroHitbox'
 import { ParallelogramRegion } from './ParallelogramRegion'
 
 function dot(x1: number, y1: number, x2: number, y2: number): number {
@@ -97,6 +98,19 @@ export class RectangleRegion extends ParallelogramRegion {
             squaredDistanceToSegment(0, width, as, at, bs, bt),
             squaredDistanceToSegment(length, width, as, at, bs, bt)
         )
+    }
+
+    /** Writes the rectangle as a box turned anyhow: its centre, its side P1P2 as u, and its half sides */
+    writeBox(out: OrientedBox) {
+        const length = Math.sqrt(this.dotP1P2)
+        const width = Math.sqrt(this.dotP1P4)
+
+        out.cx = this.x1 + (this.deltaX2X1 + this.middleVectorX) / 2
+        out.cy = this.y1 + (this.deltaY2Y1 + this.middleVectorY) / 2
+        out.ux = length > 0 ? this.deltaX2X1 / length : 1
+        out.uy = length > 0 ? this.deltaY2Y1 / length : 0
+        out.halfU = length / 2
+        out.halfV = width / 2
     }
 
     /**

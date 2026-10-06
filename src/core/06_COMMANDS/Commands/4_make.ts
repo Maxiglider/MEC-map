@@ -4,6 +4,7 @@ import {
     getUdgTerrainTypes,
     globals,
     setHeroBaseCollisionSize,
+    setHeroBaseHitbox,
 } from '../../../../globals'
 import { ServiceManager } from '../../../Services'
 import {
@@ -1106,6 +1107,51 @@ export const initExecuteCommandMake = () => {
 
             Text.mkP(escaper.getPlayer(), 'Hero base collision size currently is ' + globals.heroBaseCollisionSize)
 
+            return true
+        },
+    })
+
+    //-setHeroBaseHitboxSize(sethbhs) [off | <width> <height>]
+    registerCommand({
+        name: 'setHeroBaseHitboxSize',
+        alias: ['sethbhs'],
+        group,
+        argDescription: '[off | <width> <height>]',
+        description:
+            'Gives every hero a rectangle instead of its collision circle, turned with it: its width across where it looks, its height along it. Everything the circle was used for uses it: monsters and their kill rects, power circles, obstacles, mortars. off (the default) gives the circle back. Without an argument, tells the one in use. Saved by -smic',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            const p = escaper.getPlayer()
+
+            if (nbParam === 0) {
+                const hitbox = globals.heroBaseHitbox
+                Text.mkP(
+                    p,
+                    hitbox
+                        ? 'Hero base hitbox: ' + R2S(hitbox.width) + ' x ' + R2S(hitbox.height) + ' (width x height)'
+                        : 'Hero base hitbox: off (its collision circle, ' + globals.heroBaseCollisionSize + ')'
+                )
+                return true
+            }
+
+            if (nbParam === 1 && (param1 === 'off' || param1 === 'false' || param1 === '0')) {
+                setHeroBaseHitbox(undefined)
+                Text.mkP(p, 'Hero base hitbox off: every hero has its collision circle again')
+                return true
+            }
+
+            if (nbParam !== 2) {
+                return USAGE
+            }
+
+            const width = S2R(param1)
+            const height = S2R(param2)
+            if (width <= 0 || height <= 0) {
+                Text.erP(p, 'the width and the height must be reals above 0')
+                return true
+            }
+
+            setHeroBaseHitbox({ width, height })
+            Text.mkP(p, 'Hero base hitbox set to ' + R2S(width) + ' x ' + R2S(height) + ' (width x height)')
             return true
         },
     })
