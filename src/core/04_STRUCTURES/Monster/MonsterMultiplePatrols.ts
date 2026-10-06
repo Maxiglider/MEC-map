@@ -1,24 +1,12 @@
 import { arrayValuesRound, GetLocDist } from 'core/01_libraries/Basic_functions'
 import { Constants } from 'core/01_libraries/Constants'
-import { globals, udg_monsters } from '../../../../globals'
-import { MemoryHandler } from '../../../Utils/MemoryHandler'
-import { HorizontalRectangleRegion } from '../Region/HorizontalRectangleRegion'
+import { udg_monsters } from '../../../../globals'
+import { ArrivalWatch } from './ArrivalWatch'
 import type { ContactAreaBuilder } from './ContactChunks'
 import { requestContactChunksRebuild } from './ContactChunks'
 import { Monster } from './Monster'
 import { NewPatrolMonster } from './Monster_functions'
 import { MonsterType } from './MonsterType'
-
-/** The side of the square a waypoint is reached in, as for a long distance move (LongDistanceMoveOrder) */
-const WAYPOINT_SIZE = 64
-
-function OnWaypointReached(this: any, unit: unit) {
-    const monster = udg_monsters[GetUnitUserData(unit)]
-
-    if (monster instanceof MonsterMultiplePatrols && monster.u === unit) {
-        monster.nextMove()
-    }
-}
 
 export class MonsterMultiplePatrols extends Monster {
     static X: number[] = []
@@ -29,13 +17,12 @@ export class MonsterMultiplePatrols extends Monster {
 
     x: number[] = []
     y: number[] = []
+
     /**
-     * The point the unit walks to, as a MEC region watching it, moved from point to point: its position is
-     * checked every 0.05 s, where a native region only told when a unit crossed into it. A unit already standing
-     * on its next point, or stopping at the edge of a small native region, left a monster standing still for good.
+     * The point the unit walks to, its arrival watched: a native region only told when a unit crossed into it, and a
+     * unit already standing on its next point, or stopping at the edge of a small one, was left standing for good.
      */
-    private waypointRegion: HorizontalRectangleRegion | null = null
-    private watchedUnit: unit | null = null
+    private arrivalWatch = new ArrivalWatch(() => this.nextMove())
 
     constructor(mt: MonsterType, mode: string, forceId: number | null = null) {
         super(mt, forceId)
@@ -103,53 +90,12 @@ export class MonsterMultiplePatrols extends Monster {
         }
     }
 
-    /** The waypoint region watching the current unit, made the first time a unit is there */
-    private watchCurrentUnit() {
-        if (!this.u) {
-            return
-        }
-
-        if (!this.waypointRegion) {
-            this.waypointRegion = MemoryHandler.getEmptyClass(
-                HorizontalRectangleRegion,
-                0,
-                0,
-                WAYPOINT_SIZE,
-                WAYPOINT_SIZE
-            )
-            if (globals.debugLongDistanceMoves) {
-                this.waypointRegion.debugRects(true)
-            }
-            this.waypointRegion.onUnitEnters(OnWaypointReached)
-            this.waypointRegion.enableWatchUnits(true)
-        }
-
-        if (this.watchedUnit !== this.u) {
-            this.stopWatchingUnit()
-            this.waypointRegion.watchUnit(this.u)
-            this.watchedUnit = this.u
-        }
-    }
-
-    private stopWatchingUnit() {
-        if (this.waypointRegion && this.watchedUnit) {
-            this.waypointRegion.unwatchUnit(this.watchedUnit)
-        }
-        this.watchedUnit = null
-    }
-
     activateMove(id: number) {
         if (!this.u) {
             return
         }
 
-        this.watchCurrentUnit()
-        if (this.waypointRegion) {
-            this.waypointRegion.moveTo(this.x[id], this.y[id])
-            // seen entering at the next check even when it already stands there
-            this.waypointRegion.forgetUnitPresence(this.u)
-        }
-        IssuePointOrder(this.u, 'move', this.x[id], this.y[id])
+        this.arrivalWatch.walkTo(this.u, this.x[id], this.y[id])
     }
 
     nextMove = () => {
@@ -195,7 +141,7 @@ export class MonsterMultiplePatrols extends Monster {
     }
 
     removeUnit() {
-        this.stopWatchingUnit()
+        this.arrivalWatch.stop()
         super.removeUnit()
     }
 
@@ -294,12 +240,7 @@ export class MonsterMultiplePatrols extends Monster {
         while (this.destroyLastLoc()) {}
         super.destroy()
 
-        this.stopWatchingUnit()
-        if (this.waypointRegion) {
-            this.waypointRegion.destroy()
-            MemoryHandler.destroyClassObject(this.waypointRegion, this.waypointRegion.constructor.name)
-            this.waypointRegion = null
-        }
+        this.arrivalWatch.stop()
     }
 
     toJson() {

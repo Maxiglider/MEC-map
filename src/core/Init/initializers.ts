@@ -4,6 +4,7 @@ import { init_terrain_limit_variables } from '../01_libraries/Init_terrain_limit
 import { initViewAllHideAll } from '../03_view_all_hide_all/View_all_hide_all'
 import { initFirstPerson } from '../04_STRUCTURES/Escaper/Escaper_firstPerson'
 import { init_StartAndEnd } from '../04_STRUCTURES/Level/StartAndEnd'
+import { init_ArrivalWatch } from '../04_STRUCTURES/Monster/ArrivalWatch'
 import { initContactChunks } from '../04_STRUCTURES/Monster/ContactChunks'
 import { init_LongDistanceMoveOrder_garbageCollector } from '../04_STRUCTURES/Monster/LongDistanceMoveOrder'
 import { initMonsterSimplePatrol } from '../04_STRUCTURES/Monster/MonsterSimplePatrol'
@@ -73,6 +74,7 @@ export const initializers = () => {
     initMonsterSimplePatrol()
     init_startFirstLevel()
     init_cameraPositionAtStart()
+    init_ArrivalWatch()
     init_LongDistanceMoveOrder_garbageCollector()
     init_MECRegions()
     init_E2ETests()

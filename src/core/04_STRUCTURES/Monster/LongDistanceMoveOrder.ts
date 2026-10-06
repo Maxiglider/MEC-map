@@ -1,16 +1,7 @@
 import { Constants } from 'core/01_libraries/Constants'
-import { globals } from '../../../../globals'
 import { MemoryHandler } from '../../../Utils/MemoryHandler'
 import { arrayPush } from '../../01_libraries/Basic_functions'
-import { HorizontalRectangleRegion } from '../Region/HorizontalRectangleRegion'
-
-function OnNextWaypointReached(this: any, unit: unit) {
-    const longDistanceMoveOrder = LongDistanceMoveOrder.unitToLongDistanceMoveOrder[GetHandleId(unit)]
-
-    if (!!longDistanceMoveOrder) {
-        longDistanceMoveOrder.onNextWaypointReached()
-    }
-}
+import { ArrivalWatch } from './ArrivalWatch'
 
 export function init_LongDistanceMoveOrder_garbageCollector() {
     const triggerInterval = 10 // 10 seconds
@@ -64,10 +55,8 @@ export const IssueMoveOrderForLongDistance = (
 }
 
 export class LongDistanceMoveOrder {
-    /** By handle id of the unit: looked up on this machine, never walked */
-    static unitToLongDistanceMoveOrder: { [x: number]: LongDistanceMoveOrder } = {}
     /**
-     * The same orders, keyed by the order they were made in, which is what is walked: every machine
+     * The orders not destroyed yet, keyed by the order they were made in, which is what is walked: every machine
      * goes through it alike, unlike handle ids, which Lua recycles on each machine at its own pace.
      */
     static ordersInSequence: { [sequence: number]: LongDistanceMoveOrder } = {}
@@ -80,7 +69,7 @@ export class LongDistanceMoveOrder {
     private destinationY: number
     private waypointsX = MemoryHandler.getEmptyArray<number>()
     private waypointsY = MemoryHandler.getEmptyArray<number>()
-    private nextWaypointRegion: HorizontalRectangleRegion
+    private arrivalWatch: ArrivalWatch
     private currentWaypointIndex: number
     private automaticallyDestroyAtEndOfMvt: boolean
 
@@ -94,20 +83,12 @@ export class LongDistanceMoveOrder {
             throw new Error('LongDistanceMoveOrder: whichUnit is invalid or dead')
         }
 
-        LongDistanceMoveOrder.unitToLongDistanceMoveOrder[GetHandleId(this.unit)] = this
-
         LongDistanceMoveOrder.lastSequence++
         this.sequence = LongDistanceMoveOrder.lastSequence
         LongDistanceMoveOrder.ordersInSequence[this.sequence] = this
 
-        this.nextWaypointRegion = MemoryHandler.getEmptyClass(HorizontalRectangleRegion, 0, 0, 64, 64)
-        if (globals.debugLongDistanceMoves) {
-            this.nextWaypointRegion.debugRects(true)
-        }
-
-        this.nextWaypointRegion.watchUnit(this.unit)
-        this.nextWaypointRegion.onUnitEnters(OnNextWaypointReached)
-        this.nextWaypointRegion.enableWatchUnits(true)
+        // not pooled, unlike the order: a check still planned for a destroyed order finds its watch stopped
+        this.arrivalWatch = new ArrivalWatch(() => this.issueMoveOrderToNextWaypoint())
 
         this.calculateWaypoints()
 
@@ -133,43 +114,40 @@ export class LongDistanceMoveOrder {
         }
     }
 
+    // The last waypoint, the destination, is watched as the others: a unit stopped on its last leg is sent on too
     private issueMoveOrderToNextWaypoint() {
         this.currentWaypointIndex++
 
         if (this.currentWaypointIndex < this.waypointsX.length) {
-            const waypointX = this.waypointsX[this.currentWaypointIndex]
-            const waypointY = this.waypointsY[this.currentWaypointIndex]
-
-            IssuePointOrder(this.unit, 'move', waypointX, waypointY)
-
-            if (this.currentWaypointIndex === this.waypointsX.length - 1) {
-                // Last waypoint is the final destination, we can clean the region entering detection
-                this.automaticallyDestroyAtEndOfMvt && this.destroy()
-            } else {
-                this.nextWaypointRegion.moveTo(waypointX, waypointY)
-            }
+            this.arrivalWatch.walkTo(
+                this.unit,
+                this.waypointsX[this.currentWaypointIndex],
+                this.waypointsY[this.currentWaypointIndex]
+            )
+        } else {
+            this.arrivalWatch.stop()
+            this.automaticallyDestroyAtEndOfMvt && this.destroy()
         }
     }
 
-    public onNextWaypointReached() {
-        this.issueMoveOrderToNextWaypoint()
-    }
-
     public destroy() {
-        delete LongDistanceMoveOrder.unitToLongDistanceMoveOrder[GetHandleId(this.unit)]
         delete LongDistanceMoveOrder.ordersInSequence[this.sequence]
 
-        this.nextWaypointRegion.destroy()
+        this.arrivalWatch.stop()
 
         MemoryHandler.destroyArray(this.waypointsX)
         MemoryHandler.destroyArray(this.waypointsY)
 
-        MemoryHandler.destroyClassObject(this.nextWaypointRegion, this.nextWaypointRegion.constructor.name)
         MemoryHandler.destroyClassObject(this, this.constructor.name)
     }
 
+    /**
+     * Only for an order destroyed at the end of its move: one kept is destroyed by whoever keeps it (MonsterSpawn),
+     * and destroying it here once its unit died left that owner holding an order the pool then handed to another
+     * unit - which the owner destroyed in its turn, leaving that other unit standing at a waypoint.
+     */
     public destroyIfObsolete() {
-        if (!IsUnitAliveBJ(this.unit)) {
+        if (this.automaticallyDestroyAtEndOfMvt && !IsUnitAliveBJ(this.unit)) {
             this.destroy()
         }
     }
