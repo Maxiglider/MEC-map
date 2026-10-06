@@ -2,6 +2,7 @@ import { MemoryHandler } from 'Utils/MemoryHandler'
 import { Constants } from 'core/01_libraries/Constants'
 import { getUdgTerrainSaves, getUdgTerrainTypes, globals } from '../../../../globals'
 import { Ascii2String } from '../../01_libraries/Ascii'
+import { I2CustomBase64String } from '../../01_libraries/Functions_on_numbers'
 import { ChangeTerrainType } from '../../07_TRIGGERS/Modify_terrain_Functions/Modify_terrain_functions'
 import { TerrainTypeMax } from '../../07_TRIGGERS/Modify_terrain_Functions/Terrain_type_max'
 import type { Level } from '../Level/Level'
@@ -213,25 +214,51 @@ export class TerrainSave {
     }
 
     // Used by TerrainSaveArray.newFromJson to restore a saved grid without reading live terrain.
-    // terrainTypeIds are ASCII-string encoded (e.g. "Nsnw"), matching TerrainType.toJson()'s own convention -
-    // going through TerrainTypeMax's tables here (like TerrainTypeArray.newFromJson does), not a raw numeric
-    // id, since raw ids aren't guaranteed stable across a terrain-type catalog reload (see toJson() below).
+    // capturedTerrain is either the current format, one custom base64 character per tile indexing terrainsUsed (see
+    // toJson() below), or the legacy one, an array of one ASCII-string encoded terrain type id per tile (e.g. "Nsnw").
+    // Both go through TerrainTypeMax's tables here (like TerrainTypeArray.newFromJson does), not a raw numeric id,
+    // since raw ids aren't guaranteed stable across a terrain-type catalog reload.
     loadCapturedTerrainFromJson = (
         originX: number,
         originY: number,
         width: number,
         height: number,
-        terrainTypeIds: string[]
+        capturedTerrain: string | string[],
+        terrainsUsed: string[] | undefined
     ) => {
         const newCapturedTerrain: TerrainType[] = []
 
-        for (let i = 0; i < terrainTypeIds.length; i++) {
-            const terrainTypeId = TerrainTypeMax.TerrainTypeAsciiString2TerrainTypeId(terrainTypeIds[i])
+        const getTerrainTypeFromAsciiString = (terrainTypeAsciiString: string): TerrainType => {
+            const terrainTypeId = TerrainTypeMax.TerrainTypeAsciiString2TerrainTypeId(terrainTypeAsciiString)
             const terrainType = getUdgTerrainTypes().getByTerrainTypeId(terrainTypeId)
             if (terrainType === null) {
-                throw `TerrainSave: loadCapturedTerrainFromJson: unknown terrainTypeId "${terrainTypeIds[i]}"`
+                throw `TerrainSave: loadCapturedTerrainFromJson: unknown terrainTypeId "${terrainTypeAsciiString}"`
             }
-            newCapturedTerrain[i] = terrainType
+            return terrainType
+        }
+
+        if (typeof capturedTerrain === 'string') {
+            if (!terrainsUsed) {
+                throw 'TerrainSave: loadCapturedTerrainFromJson: terrainsUsed missing'
+            }
+
+            const terrainTypeByChar: { [char: string]: TerrainType } = {}
+            for (let i = 0; i < terrainsUsed.length; i++) {
+                terrainTypeByChar[I2CustomBase64String(i)] = getTerrainTypeFromAsciiString(terrainsUsed[i])
+            }
+
+            for (let i = 0; i < capturedTerrain.length; i++) {
+                const char = capturedTerrain.substring(i, i + 1)
+                const terrainType = terrainTypeByChar[char]
+                if (terrainType === undefined) {
+                    throw `TerrainSave: loadCapturedTerrainFromJson: unknown terrain index "${char}"`
+                }
+                newCapturedTerrain[i] = terrainType
+            }
+        } else {
+            for (let i = 0; i < capturedTerrain.length; i++) {
+                newCapturedTerrain[i] = getTerrainTypeFromAsciiString(capturedTerrain[i])
+            }
         }
 
         this.originX = originX
@@ -258,11 +285,27 @@ export class TerrainSave {
         output.width = this.width
         output.height = this.height
 
-        const terrainTypeIds: string[] = []
+        // Like the map terrain of the smic (Save_terrain.ts): the terrain types used, in the order they first appear,
+        // and one custom base64 character per tile giving its index among them - a single string, far quicker to build
+        // and to encode than a string per tile. NB_MAX_OF_TERRAINS (64) is the most this one character can index.
+        const terrainsUsed: string[] = []
+        const charByTerrainTypeId: { [terrainTypeId: number]: string } = {}
+        const chars: string[] = []
         for (let i = 0; i < this.capturedTerrain.length; i++) {
-            terrainTypeIds[i] = Ascii2String(this.capturedTerrain[i].getTerrainTypeId())
+            const terrainTypeId = this.capturedTerrain[i].getTerrainTypeId()
+            let char = charByTerrainTypeId[terrainTypeId]
+            if (char === undefined) {
+                if (terrainsUsed.length >= Constants.NB_MAX_OF_TERRAINS) {
+                    throw `TerrainSave: toJson: more than ${Constants.NB_MAX_OF_TERRAINS} terrain types in "${this.label}"`
+                }
+                char = I2CustomBase64String(terrainsUsed.length)
+                charByTerrainTypeId[terrainTypeId] = char
+                terrainsUsed.push(Ascii2String(terrainTypeId))
+            }
+            chars[i] = char
         }
-        output.capturedTerrain = terrainTypeIds
+        output.terrainsUsed = terrainsUsed
+        output.capturedTerrain = chars.join('')
         output.events = this.events.toJson()
 
         return output

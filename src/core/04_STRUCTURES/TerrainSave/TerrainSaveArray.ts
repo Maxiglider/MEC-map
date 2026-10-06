@@ -153,7 +153,8 @@ export class TerrainSaveArray extends BaseArray<TerrainSave> {
                         terrainSaveJson.originY,
                         terrainSaveJson.width,
                         terrainSaveJson.height,
-                        terrainSaveJson.capturedTerrain
+                        terrainSaveJson.capturedTerrain,
+                        terrainSaveJson.terrainsUsed
                     )
 
                     if (terrainSaveJson.events) {
