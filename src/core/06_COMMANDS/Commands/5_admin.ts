@@ -1433,10 +1433,10 @@ export const initExecuteCommandMax = () => {
         },
     })
 
-    //-setHeroBaseScale(shbs) [<scale>|default]
+    //-setHeroBaseScale(sethbs) [<scale>|default]
     registerCommand({
         name: 'setHeroBaseScale',
-        alias: ['shbs'],
+        alias: ['sethbs'],
         group,
         argDescription: '[<scale>|default]',
         description:
