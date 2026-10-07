@@ -1,14 +1,11 @@
 import { MemoryHandler } from 'Utils/MemoryHandler'
-import { Timer } from 'w3ts'
-import { getUdgLevels, globals, udg_monsters } from '../../../../globals'
-import { createTimer } from '../../../Utils/mapUtils'
+import { getUdgLevels } from '../../../../globals'
 import { MecHook } from '../../API/MecHook'
+import { ToggleEvent, ToggleEventCondition, ToggleEventPeriodicInterval } from '../Events/ToggleEvent'
 import type { Level } from '../Level/Level'
 import type { TerrainSave } from './TerrainSave'
 
-export type TerrainSaveEventCondition =
-    | { kind: 'levelStart' | 'levelEnd'; levelNum: number }
-    | { kind: 'monsterTouch' | 'monsterDeath'; monsterId: number }
+export type TerrainSaveEventCondition = ToggleEventCondition
 
 export type TerrainSaveEventAction = 'apply' | 'unapply'
 
@@ -18,48 +15,19 @@ export type TerrainSaveEventAction = 'apply' | 'unapply'
 // event - see getOnLvlEndLevel().
 export type TerrainSaveEventOnLvlEnd = 'apply' | 'unapply' | 'stop'
 
-// A plain number N is shorthand for { time1: N / 2, time2: N / 2 } (a symmetric toggle). time1 is how long the
-// "opposite of action" state lasts (e.g. unapplied, if action === 'apply') before switching to the
-// action-matching state, time2 is how long the action-matching state (e.g. applied) lasts before switching back.
-export type TerrainSaveEventPeriodicInterval = number | { time1: number; time2: number }
+export type TerrainSaveEventPeriodicInterval = ToggleEventPeriodicInterval
 
-export class TerrainSaveEvent {
+export class TerrainSaveEvent extends ToggleEvent {
     private static lastId = 0
     private static getNextId = (): number => ++TerrainSaveEvent.lastId
 
     private id: number
     terrainSave: TerrainSave
-    condition: TerrainSaveEventCondition
     action: TerrainSaveEventAction
-    delay?: number
-    periodicInterval?: TerrainSaveEventPeriodicInterval
-    // Seconds after the (first) fire to automatically perform the opposite action once, independently of period.
-    duration?: number
     onLvlEnd?: TerrainSaveEventOnLvlEnd
 
-    private hookId: number | null = null
-    // Only used for the one-shot wait before fire()'s initial action (the `delay` field).
-    private timer: Timer | null = null
-    // Separate from `timer`: duration's revert fires once, independently, alongside a periodic loop, so it
-    // can't share the same slot as the delay/periodic timer without the two clobbering each other.
-    private durationTimer: Timer | null = null
-    // The periodic toggle is two periodic timers sharing the same interval (time1 + time2), one delayed by
-    // time1 relative to the other via a third one-shot timer - see startPeriodic(). Both timers just call
-    // toggleApplyUnapply() (state-flip, not a fixed direction), so their interleaved firings naturally produce
-    // an alternating time1/time2 cadence without needing to track which state each one is "supposed" to reach.
-    private periodicTimerA: Timer | null = null
-    private periodicTimerB: Timer | null = null
-    private periodicDelayTimer: Timer | null = null
     // Only set when onLvlEnd is defined - hooks into getOnLvlEndLevel()'s hooks_onEnd.
     private onLvlEndHookId: number | null = null
-    // True from fire() until the event's cycle has fully played out (the delayed action has fired and there's
-    // no periodic loop or pending duration revert left) - a repeat trigger (e.g. touching the same monster
-    // again) while true is ignored instead of restarting/interrupting the cycle. Cleared by performDurationRevert
-    // and fireOnLvlEnd, the two ways a periodic/pending cycle can conclusively end.
-    private running = false
-    // While false, fire()/fireOnLvlEnd() are no-ops - toggled via enable()/disable(), not persisted-optional
-    // (defaults true so events saved before this field existed stay enabled).
-    private enabled = true
 
     constructor(
         terrainSave: TerrainSave,
@@ -71,76 +39,72 @@ export class TerrainSaveEvent {
         onLvlEnd?: TerrainSaveEventOnLvlEnd,
         enabled = true
     ) {
+        super(condition, delay, periodicInterval, duration, enabled)
         this.id = TerrainSaveEvent.getNextId()
         this.terrainSave = terrainSave
-        this.condition = condition
         this.action = action
-        this.delay = delay
-        this.periodicInterval = periodicInterval
-        this.duration = duration
         this.onLvlEnd = onLvlEnd
-        this.enabled = enabled
     }
 
-    getId = (): number => this.id
-
-    isEnabled = (): boolean => this.enabled
-
-    // Freezes the event in its current state: cancels any running delay/periodic/duration timer (and clears the
-    // monsterTouch "running" transparency tint) without forcing an apply/unapply - same semantics as
-    // `onLvlEnd: 'stop'`. Re-enabling just resumes listening for the next trigger, nothing auto-fires.
-    disable = (): void => {
-        if (!this.enabled) {
-            return
-        }
-        this.enabled = false
-        this.destroyTimer()
-        this.destroyDurationTimer()
-        this.setRunning(false)
+    getId(): number {
+        return this.id
     }
 
-    enable = (): void => {
-        this.enabled = true
-    }
-
-    // Also toggles the target monster's transparency for a monsterTouch event, as a visual cue that it's
-    // currently triggered and won't react to another touch: globals.terrainSaveMobTransparency (60 by default, 100
-    // for a switch that disappears once used, as an old map's circle of power did).
-    private setRunning = (running: boolean): void => {
-        this.running = running
-
-        if (this.condition.kind === 'monsterTouch') {
-            const monster = udg_monsters[this.condition.monsterId]
-            // fully transparent is hidden: a unit's vertex alpha doesn't reach every material of every model - the
-            // circle of power stayed whole under a transparency of 100 (Denmark Slide, user's report, 2026-09-25)
-            const hidden = running && globals.terrainSaveMobTransparency >= 100
-            monster?.u && ShowUnit(monster.u, !hidden)
-            monster?.setUnitTransparency(running && !hidden ? globals.terrainSaveMobTransparency : 0)
+    protected performAction(): void {
+        if (this.action === 'apply') {
+            this.terrainSave.apply()
+        } else {
+            this.terrainSave.unapply()
         }
     }
 
-    // Level conditions hook directly into Level.hooks_onStart/onEnd. monsterTouch and monsterDeath need no
-    // registration here - they're detected by a dedicated branch in onEscaperTouchingMonster, and by the trigger
-    // of Terrain_save_monster_death. Independently of the
-    // condition, onLvlEnd (if set) hooks into whichever level getOnLvlEndLevel() resolves to.
-    register = (): void => {
-        if (this.condition.kind === 'levelStart' || this.condition.kind === 'levelEnd') {
-            const level = getUdgLevels().get(this.condition.levelNum)
-            if (level) {
-                const hooks = this.condition.kind === 'levelStart' ? level.hooks_onStart : level.hooks_onEnd
-                this.hookId = hooks.new(() => this.fire())
-            }
+    protected performOppositeAction(): void {
+        if (this.action === 'apply') {
+            this.terrainSave.unapply()
+        } else {
+            this.terrainSave.apply()
         }
+    }
+
+    protected toggle(): void {
+        if (this.terrainSave.isApplied()) {
+            this.terrainSave.unapply()
+        } else {
+            this.terrainSave.apply()
+        }
+    }
+
+    // action === 'unapply' leaves nothing applied, so it's free to fire again right away. action === 'apply' with
+    // onLvlEnd === 'unapply' will still be reverted later at level end (fireOnLvlEnd clears `running` then) - stays
+    // locked until that happens. action === 'apply' with no such mechanism left would apply and never get unapplied
+    // again - stays locked forever instead. (onLvlEnd === 'unapply' used to be released here too: the touched mob
+    // was hidden and shown again at once - Denmark Slide's circles of power, user's report, 2026-09-25)
+    protected isTouchableAgainAfterFiring(): boolean {
+        return this.action === 'unapply'
+    }
+
+    // Independently of the condition, onLvlEnd (if set) hooks into whichever level getOnLvlEndLevel() resolves to.
+    register(): void {
+        super.register()
 
         if (this.onLvlEnd !== undefined) {
             this.onLvlEndHookId = this.getOnLvlEndLevel()?.hooks_onEnd.new(() => this.fireOnLvlEnd()) ?? null
         }
     }
 
+    unregister(): void {
+        if (this.onLvlEndHookId !== null) {
+            MecHook.destroy(this.onLvlEndHookId)
+            this.onLvlEndHookId = null
+        }
+
+        super.unregister()
+    }
+
     // The level whose hooks_onEnd onLvlEnd hooks into: the terrainSave's own level if it's level-scoped,
     // otherwise the condition's own level for a levelStart/levelEnd event - so onLvlEnd also works on a global
     // terrainSave as long as the event itself is tied to a specific level.
-    getOnLvlEndLevel = (): Level | null => {
+    getOnLvlEndLevel(): Level | null {
         const terrainSaveLevel = this.terrainSave.getLevel()
         if (terrainSaveLevel !== null) {
             return terrainSaveLevel
@@ -153,167 +117,19 @@ export class TerrainSaveEvent {
         return null
     }
 
-    unregister = (): void => {
-        if (this.hookId !== null) {
-            MecHook.destroy(this.hookId)
-        }
-        this.hookId = null
-
-        if (this.onLvlEndHookId !== null) {
-            MecHook.destroy(this.onLvlEndHookId)
-            this.onLvlEndHookId = null
-        }
-
-        this.destroyTimer()
-        this.destroyDurationTimer()
-        this.setRunning(false)
-    }
-
-    // Destroys any timer already running for this event before starting a new one - the delay timer and all
-    // three periodic-toggle timers. Without this, calling fire() again while a previous delay/periodic timer is
-    // still active (very possible for monsterTouch, which can be re-triggered on every touch) would silently
-    // orphan the old handle(s) - they'd keep running forever, since unregister() can then only ever see the
-    // newest ones.
-    private destroyTimer = (): void => {
-        this.timer?.destroy()
-        this.timer = null
-        this.periodicTimerA?.destroy()
-        this.periodicTimerA = null
-        this.periodicTimerB?.destroy()
-        this.periodicTimerB = null
-        this.periodicDelayTimer?.destroy()
-        this.periodicDelayTimer = null
-    }
-
-    private destroyDurationTimer = (): void => {
-        this.durationTimer?.destroy()
-        this.durationTimer = null
-    }
-
-    // Ignored while disabled, or already running (e.g. a repeat monsterTouch mid-delay/periodic/duration).
-    fire = (): void => {
-        if (!this.enabled || this.running) {
-            return
-        }
-        this.setRunning(true)
-
-        this.destroyTimer()
-
-        const onFired = () => {
-            this.applyOrUnapply()
-            this.scheduleDurationRevert()
-            if (this.periodicInterval !== undefined) {
-                this.startPeriodic()
-            }
-            // No periodic loop and no pending duration revert left to wait on - the cycle has, or hasn't,
-            // conclusively ended:
-            // - a levelStart/levelEnd condition must always be free to fire again the next time that level
-            //   genuinely starts/ends (e.g. the level is replayed) - only monsterTouch's repeat-trigger case
-            //   below can stay locked.
-            // - action === 'unapply' leaves nothing applied, so it's free to fire again right away.
-            // - action === 'apply' with onLvlEnd === 'unapply' will still be reverted later at level end
-            //   (fireOnLvlEnd clears `running` then) - stays locked until that happens.
-            // - action === 'apply' with no such mechanism left would apply and never get unapplied again -
-            //   stays locked forever instead, so a repeat touch can't just keep re-applying it for nothing.
-            if (this.periodicInterval === undefined && this.duration === undefined) {
-                // (onLvlEnd === 'unapply' used to be released here too, against the comment above: the touched mob
-                // was hidden and shown again at once - Denmark Slide's circles of power, user's report, 2026-09-25)
-                if (this.condition.kind !== 'monsterTouch' || this.action === 'unapply') {
-                    this.setRunning(false)
-                }
-            }
-        }
-
-        if (this.delay !== undefined) {
-            this.timer = createTimer(this.delay, false, onFired)
-        } else {
-            onFired()
-        }
-    }
-
-    private performDurationRevert = (): void => {
-        this.destroyTimer()
-        this.setRunning(false)
-
-        if (this.action === 'apply') {
-            this.terrainSave.unapply()
-        } else {
-            this.terrainSave.apply()
-        }
-    }
-
-    // Independent of delay/period: once the (possibly delayed) main action has fired, automatically perform
-    // the opposite action once - e.g. apply, then auto-unapply - `duration` seconds later.
-    private scheduleDurationRevert = (): void => {
-        this.destroyDurationTimer()
-
-        if (this.duration === undefined) {
-            return
-        }
-
-        this.durationTimer = createTimer(this.duration, false, () => this.performDurationRevert())
-    }
-
     // Fires once when getOnLvlEndLevel() ends. 'stop' just cancels any running delay/periodic timer;
     // 'apply'/'unapply' additionally force that action, regardless of the event's own delay/period/duration state.
-    private fireOnLvlEnd = (): void => {
-        if (!this.enabled) {
+    private fireOnLvlEnd(): void {
+        if (!this.isEnabled()) {
             return
         }
 
-        this.destroyTimer()
-        this.destroyDurationTimer()
-        this.setRunning(false)
+        this.stop()
 
         if (this.onLvlEnd === 'apply') {
             this.terrainSave.apply()
         } else if (this.onLvlEnd === 'unapply') {
             this.terrainSave.unapply()
-        }
-    }
-
-    // Two periodic timers, both with interval (time1 + time2), timer B's start offset by a one-shot time1
-    // delay relative to timer A - so their firings interleave as A, B, A, B, ... spaced time1 then time2 apart.
-    // Both just toggle (state-flip), so no per-timer direction bookkeeping is needed. The one-shot delay also
-    // re-affirms the action-matching state (applyOrUnapply()) right as it hands off to timer B, matching what
-    // fire()'s own initial applyOrUnapply() already set. Note the very first toggle (timer A, at
-    // t = time1 + time2) always arrives later than a plain time1 or time2 wait would - only the steady-state
-    // cadence after that is a clean time1/time2 alternation.
-    startPeriodic = (): void => {
-        const periodicInterval = this.periodicInterval
-        if (periodicInterval === undefined) {
-            return
-        }
-
-        this.destroyTimer()
-
-        const { time1, time2 } =
-            typeof periodicInterval === 'number'
-                ? { time1: periodicInterval / 2, time2: periodicInterval / 2 }
-                : periodicInterval
-        const cycleLength = time1 + time2
-
-        this.periodicTimerA = createTimer(cycleLength, true, () => this.toggleApplyUnapply())
-        this.periodicDelayTimer = createTimer(time1, false, () => {
-            this.toggleApplyUnapply()
-            this.periodicDelayTimer = null
-            this.periodicTimerB = createTimer(cycleLength, true, () => this.toggleApplyUnapply())
-        })
-    }
-
-    applyOrUnapply = (): void => {
-        if (this.action === 'apply') {
-            this.terrainSave.apply()
-        } else {
-            this.terrainSave.unapply()
-        }
-    }
-
-    toggleApplyUnapply = (): void => {
-        if (this.terrainSave.isApplied()) {
-            this.terrainSave.unapply()
-        } else {
-            this.terrainSave.apply()
         }
     }
 
@@ -328,12 +144,8 @@ export class TerrainSaveEvent {
         output.periodicInterval = this.periodicInterval
         output.duration = this.duration
         output.onLvlEnd = this.onLvlEnd
-        output.enabled = this.enabled
+        output.enabled = this.isEnabled()
 
         return output
-    }
-
-    destroy = (): void => {
-        this.unregister()
     }
 }

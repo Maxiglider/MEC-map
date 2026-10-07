@@ -129,7 +129,7 @@ export const parsePeriodicIntervalValue = (value: string): TerrainSaveEventPerio
     return { time1, time2 }
 }
 
-const formatPeriodicIntervalValue = (periodicInterval: TerrainSaveEventPeriodicInterval): string =>
+export const formatPeriodicIntervalValue = (periodicInterval: TerrainSaveEventPeriodicInterval): string =>
     typeof periodicInterval === 'number'
         ? `${periodicInterval}s`
         : `${periodicInterval.time1}s-${periodicInterval.time2}s`

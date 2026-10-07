@@ -20,6 +20,8 @@ import { createMonsterSmartPatrol } from '../Monster/MonsterSimplePatrol'
 import { MonsterTeleport } from '../Monster/MonsterTeleport'
 import type { MonsterType } from '../Monster/MonsterType'
 import type { MonsterSpawnArray } from '../MonsterSpawn/MonsterSpawnArray'
+import type { MonsterSpawnEvent } from '../MonsterSpawn/MonsterSpawnEvent'
+import { registerLoadedMonsterSpawnEvents } from '../MonsterSpawn/MonsterSpawnEventArray'
 import type { ClearMobArray } from '../Monster_properties/ClearMobArray'
 import { isDeathTerrain } from '../TerrainType/TerrainType'
 import { VisibilityCompositor } from '../Visibility/VisibilityCompositor'
@@ -488,6 +490,44 @@ export class LevelArray extends BaseArray<Level> {
                 level.textTags.newFromJson(levelJson.textTags)
             }
         }
+
+        // once every level is: a spawn's event can hook into the start or end of a level loaded after its own
+        registerLoadedMonsterSpawnEvents()
+    }
+
+    // Monster spawn events are id-addressed across every level's spawns (removeMonsterSpawnEvent, editMonsterSpawnEvent...)
+    findMonsterSpawnEventById = (eventId: number): MonsterSpawnEvent | null => {
+        for (const [_, level] of pairs(this.data)) {
+            for (const [_, monsterSpawn] of pairs(level.monsterSpawns.getAll())) {
+                const event = monsterSpawn.getEvents().get(eventId)
+                if (event !== null) {
+                    return event
+                }
+            }
+        }
+
+        return null
+    }
+
+    // Every spawn event of a kind targeting a monster - fired by onEscaperTouchingMonster (monsterTouch) and by
+    // Terrain_save_monster_death (monsterDeath), with the terrain save ones
+    findMonsterSpawnEventsByMonsterId = (
+        kind: 'monsterTouch' | 'monsterDeath',
+        monsterId: number
+    ): MonsterSpawnEvent[] => {
+        const result: MonsterSpawnEvent[] = []
+
+        for (const [_, level] of pairs(this.data)) {
+            for (const [_, monsterSpawn] of pairs(level.monsterSpawns.getAll())) {
+                monsterSpawn.getEvents().forAll(event => {
+                    if (event.condition.kind === kind && event.condition.monsterId === monsterId) {
+                        result.push(event)
+                    }
+                })
+            }
+        }
+
+        return result
     }
 
     newFromJsonMonster = (m: any, level: Level, createUnit: boolean, forceNewIds = false) => {

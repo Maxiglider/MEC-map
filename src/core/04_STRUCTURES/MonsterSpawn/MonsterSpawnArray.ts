@@ -25,6 +25,7 @@ const stopCarriedOver = (shouldStop: (fromLevelId: number) => boolean) => {
     for (let i = carriedOver.length - 1; i >= 0; i--) {
         if (shouldStop(carriedOver[i].fromLevelId)) {
             carriedOver[i].spawn.deactivate()
+            carriedOver[i].spawn.stopEvents()
             carriedOver.splice(i, 1)
         }
     }
@@ -107,6 +108,10 @@ export class MonsterSpawnArray extends BaseArray<MonsterSpawn> {
                     for (const [_, hideRegionJson] of pairs(ms.hideRegions)) {
                         monsterSpawn.addHideRegion(this.getMECRegionFromJson(hideRegionJson))
                     }
+                }
+
+                if (ms.events) {
+                    monsterSpawn.loadEventsFromJson(ms.events)
                 }
 
                 this.new(monsterSpawn, false)
@@ -350,6 +355,7 @@ export class MonsterSpawnArray extends BaseArray<MonsterSpawn> {
                 carriedOver.push({ spawn: ms, fromLevelId: levelId })
             } else {
                 ms.deactivate()
+                ms.stopEvents()
             }
         }
     }

@@ -13,6 +13,7 @@ import { initExecuteCommandCheat } from '../Commands/3_cheat'
 import { initExecuteCommandMake } from '../Commands/4_make'
 import { initExecuteCommandMake_doors } from '../Commands/4_make_doors'
 import { initExecuteCommandMake_monsters } from '../Commands/4_make_monsters'
+import { initExecuteCommandMake_spawn_events } from '../Commands/4_make_spawn_events'
 import { initExecuteCommandMake_spawns } from '../Commands/4_make_spawns'
 import { initExecuteCommandMake_speed_control } from '../Commands/4_make_speed_control'
 import { initExecuteCommandMake_terrain } from '../Commands/4_make_terrain'
@@ -353,6 +354,7 @@ export const initCommandExecution = () => {
         initExecuteCommandMake()
         initExecuteCommandMake_monsters()
         initExecuteCommandMake_spawns()
+        initExecuteCommandMake_spawn_events()
         initExecuteCommandMake_doors()
         initExecuteCommandMake_terrain()
         initExecuteCommandMake_terrain_saves()

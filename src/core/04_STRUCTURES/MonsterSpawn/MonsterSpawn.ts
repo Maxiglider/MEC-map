@@ -9,6 +9,7 @@ import { udg_colorCode } from '../../01_libraries/Init_colorCodes'
 import { Text } from '../../01_libraries/Text'
 import { hooks } from '../../API/GeneralHooks'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
+import type { ToggleEventCondition, ToggleEventPeriodicInterval } from '../Events/ToggleEvent'
 import { Level } from '../Level/Level'
 import { registerSpawnedUnitInChunks, unregisterSpawnedUnitFromChunks } from '../Monster/ContactChunks'
 import { hitboxCenter } from '../Monster/HitboxOffset'
@@ -18,6 +19,8 @@ import { MONSTER_NEAR_DIFF_MAX } from '../Monster/MonsterArray'
 import { MonsterType } from '../Monster/MonsterType'
 import { NewImmobileMonster } from '../Monster/Monster_functions'
 import { MECRegion, StartAndEndPoints } from '../Region/MECRegion'
+import type { MonsterSpawnEvent, MonsterSpawnEventAction } from './MonsterSpawnEvent'
+import { MonsterSpawnEventArray } from './MonsterSpawnEventArray'
 import { initSimpleUnitRecycler } from './SimpleUnitRecycler'
 import { SpawnWalkOwner, SpawnWalkWatch } from './SpawnWalkWatch'
 
@@ -228,6 +231,8 @@ export class MonsterSpawn implements SpawnWalkOwner {
      * as many equal parts, each walked at its own. Empty, or a single one, for the speed of their type all along.
      */
     private moveSpeeds: number[] = []
+    /** What pauses or resumes it: a level starting or ending, a monster touched or killed (-createMonsterSpawnEvent) */
+    private events = new MonsterSpawnEventArray()
 
     // Properties for runtime use only
     private tSpawn?: trigger
@@ -396,6 +401,28 @@ export class MonsterSpawn implements SpawnWalkOwner {
         this._active && this.startSpawning()
     }
 
+    getEvents = () => this.events
+
+    addEvent = (
+        condition: ToggleEventCondition,
+        action: MonsterSpawnEventAction,
+        delay?: number,
+        periodicInterval?: ToggleEventPeriodicInterval,
+        duration?: number
+    ): MonsterSpawnEvent => this.events.new(this, condition, action, delay, periodicInterval, duration)
+
+    removeEvent = (eventId: number): boolean => this.events.destroyOne(eventId)
+
+    /** Registered once every level is loaded: registerLoadedMonsterSpawnEvents */
+    loadEventsFromJson = (eventsJson: { [x: string]: any }[]) => {
+        this.events.newFromJson(this, eventsJson)
+    }
+
+    /** Its events' cycles cancelled as it stops with its level: none goes on pausing or resuming it after */
+    stopEvents = () => {
+        this.events.stopAll()
+    }
+
     /** Paused or not as it is to be at each start of its level, before it is activated */
     resetPause = () => {
         this.paused = this.pausedByDefault
@@ -403,6 +430,7 @@ export class MonsterSpawn implements SpawnWalkOwner {
 
     destroy = () => {
         this.deactivate()
+        this.events.destroy()
         this.level && this.level.monsterSpawns.removeMonsterSpawn(this.id)
         this.simpleUnitRecycler.destroy()
         this.mecRegion?.destroy()
@@ -888,6 +916,7 @@ export class MonsterSpawn implements SpawnWalkOwner {
             arrayPush(hideRegionsJson, hideRegion.toJson())
         }
         output['hideRegions'] = hideRegionsJson
+        output['events'] = this.events.toJson()
 
         return output
     }

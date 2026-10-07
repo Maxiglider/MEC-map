@@ -16,8 +16,15 @@ import {
 import { isThrowerImmune, onUnitKilledHero } from 'core/04_STRUCTURES/RaceMode/RaceSkillKills'
 import { hooks } from 'core/API/GeneralHooks'
 import { setDeathCause } from 'core/Log/DeathCause'
-import { getUdgEscapers, getUdgTerrainSaves, udg_monsters, udg_spawned_monsters } from '../../../../globals'
+import {
+    getUdgEscapers,
+    getUdgLevels,
+    getUdgTerrainSaves,
+    udg_monsters,
+    udg_spawned_monsters,
+} from '../../../../globals'
 import type { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
+import type { ToggleEvent } from '../../04_STRUCTURES/Events/ToggleEvent'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { cancelKillingEffectPreview, getKillingEffectIndex, rememberKillingEffectOfDeath } from './AsyncKillingEffects'
 
@@ -250,7 +257,12 @@ const touchMonster = (escaper: Escaper, killingUnit: widget, damage: number): bo
         const circleMob = monster.getCircleMob()
         const jumpPad = monster.getJumpPad()
         const lifeBonus = monster.getMonsterType()?.getLifeBonus()
-        const monsterTouchEvents = getUdgTerrainSaves().findMonsterTouchEventsByMonsterId(monster.getId())
+        const monsterTouchEvents: ToggleEvent[] = getUdgTerrainSaves().findMonsterTouchEventsByMonsterId(
+            monster.getId()
+        )
+        for (const event of getUdgLevels().findMonsterSpawnEventsByMonsterId('monsterTouch', monster.getId())) {
+            monsterTouchEvents.push(event)
+        }
 
         if (clearMob) {
             clearMob.activate()
