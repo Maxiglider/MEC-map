@@ -44,14 +44,14 @@ const KILL_RECT_LINE_WIDTH = 1
 
 const drop = (spawnedMonsterId: number) => {
     const landmark = landmarks[spawnedMonsterId]
-    if (landmark) {
+    if (landmark !== undefined) {
         destroyCollisionLandmark(landmark)
         delete landmarks[spawnedMonsterId]
         delete zOffsets[spawnedMonsterId]
     }
 
     const lines = killRectLines[spawnedMonsterId]
-    if (lines) {
+    if (lines !== undefined) {
         for (const line of lines) {
             DestroyLightning(line)
         }

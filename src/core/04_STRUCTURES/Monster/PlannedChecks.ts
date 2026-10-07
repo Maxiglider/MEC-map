@@ -62,7 +62,7 @@ const onTick = () => {
     currentTick++
 
     const checks = checksByTick[currentTick]
-    if (checks) {
+    if (checks !== undefined) {
         const versions = versionsByTick[currentTick]
         delete checksByTick[currentTick]
         delete versionsByTick[currentTick]
