@@ -1,7 +1,7 @@
 import { Text } from 'core/01_libraries/Text'
 import { Level } from '../../04_STRUCTURES/Level/Level'
-import { MakeAction } from './MakeAction'
 import { Monster } from '../../04_STRUCTURES/Monster/Monster'
+import { MakeAction } from './MakeAction'
 
 export class MakeMonsterAction extends MakeAction {
     private monster: Monster
@@ -22,6 +22,7 @@ export class MakeMonsterAction extends MakeAction {
             return false
         }
         this.monster.delete()
+        this.monster.level?.refreshMonstersDebugLines()
         this.isActionMadeB = false
         this.owner && Text.mkP(this.owner.getPlayer(), 'monster creation cancelled')
         return true
@@ -32,6 +33,7 @@ export class MakeMonsterAction extends MakeAction {
             return false
         }
         this.monster.undelete()
+        this.monster.level?.refreshMonstersDebugLines()
         this.isActionMadeB = true
         this.owner && Text.mkP(this.owner.getPlayer(), 'monster creation redone')
         return true

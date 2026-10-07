@@ -244,6 +244,9 @@ export abstract class Monster {
             this.createUnit()
         }
 
+        // its path as -debugRegions draws it
+        this.level?.refreshMonstersDebugLines()
+
         return true
     }
 

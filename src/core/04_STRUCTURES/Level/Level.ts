@@ -412,6 +412,13 @@ export class Level {
         }
     }
 
+    /** Drawn again once a monster went elsewhere, came or went: its path is among them with "on_monsters" */
+    refreshMonstersDebugLines = () => {
+        if (this.debugRegionsVisible === 'on_monsters') {
+            this.updateDebugRegions()
+        }
+    }
+
     setDebugRegionsVisible = (active: typeof this.debugRegionsVisible) => {
         this.debugRegionsVisible = active
         this.updateDebugRegions()
