@@ -62,6 +62,25 @@ const initMemoryHandler = () => {
         },
     }
 
+    /**
+     * The tables waiting in the pool, keyed by the tables themselves: looked up, never walked. A table given back twice
+     * was handed out twice afterwards, to two owners writing over each other - a spawned monster then walked to a
+     * waypoint whose y another owner had emptied (IssuePointOrder: bad argument #4).
+     */
+    const inPool: any = {}
+
+    /** False for a table already in the pool, said with where it was given back again from: it is not added twice */
+    const takeBack = (self: any) => {
+        if (inPool[self]) {
+            print('MemoryHandler: a table given back twice, ignored')
+            print(info().GetStackTrace())
+            return false
+        }
+
+        inPool[self] = true
+        return true
+    }
+
     const destroyObject = (self: any, recursive = false) => {
         if (!self.__destroy) {
             print(info().GetStackTrace())
@@ -76,6 +95,10 @@ const initMemoryHandler = () => {
             return
         }
 
+        if (!takeBack(self)) {
+            return
+        }
+
         purgeObject(self, recursive)
         arrayPush(cachedObjects, self)
         numReturnedObjects++
@@ -86,6 +109,10 @@ const initMemoryHandler = () => {
             print(info().GetStackTrace())
 
             throw 'Object is not memory handled'
+        }
+
+        if (!takeBack(self)) {
+            return
         }
 
         purgeObject(self, recursive)
@@ -236,6 +263,8 @@ const initMemoryHandler = () => {
         }
 
         if (!!obj) {
+            inPool[obj] = undefined
+
             // Causes bugs if debugName changes where getEmptyObject gets called
             if (debugName) {
                 ;(getmetatable(obj) as any).__debugName = debugName
