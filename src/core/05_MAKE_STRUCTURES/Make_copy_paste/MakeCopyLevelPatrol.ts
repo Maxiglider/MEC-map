@@ -1,6 +1,7 @@
 import { Text } from 'core/01_libraries/Text'
 import { Level } from 'core/04_STRUCTURES/Level/Level'
 import { MakeOneByOneOrTwoClicks } from 'core/05_MAKE_STRUCTURES/Make/MakeOneByOneOrTwoClicks'
+import { MemoryHandler } from 'Utils/MemoryHandler'
 import { getUdgLevels } from '../../../../globals'
 import { MakeMonsterAction } from '../MakeLastActions/MakeMonsterAction'
 
@@ -29,7 +30,7 @@ export class MakeCopyLevelPatrol extends MakeOneByOneOrTwoClicks {
                     this.targetLevel.isActivated(),
                     true
                 )
-                jsonM && jsonM.__destroy()
+                jsonM && MemoryHandler.destroyObject(jsonM)
 
                 if (m2) {
                     this.escaper.newAction(new MakeMonsterAction(this.targetLevel, m2))
@@ -60,7 +61,7 @@ export class MakeCopyLevelPatrol extends MakeOneByOneOrTwoClicks {
                         this.targetLevel.isActivated(),
                         true
                     )
-                    jsonM && jsonM.__destroy()
+                    jsonM && MemoryHandler.destroyObject(jsonM)
 
                     if (m2) {
                         // todo; maybe use 1 global action?
