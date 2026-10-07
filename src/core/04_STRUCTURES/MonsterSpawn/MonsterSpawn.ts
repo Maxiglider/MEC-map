@@ -348,22 +348,30 @@ export class MonsterSpawn implements SpawnWalkOwner {
             this.initialDelayTimer?.pause().destroy()
             this.initialDelayTimer = undefined
 
-            this.tSpawn = CreateTrigger()
-            MonsterSpawn.anyTrigId2MonsterSpawn.set(GetHandleId(this.tSpawn), this)
-            TriggerRegisterTimerEvent(this.tSpawn, 1 / this.frequency, true)
-            TriggerAddAction(this.tSpawn, MonsterSpawn_Actions)
+            this.startSpawnTrigger()
         })
+    }
+
+    private startSpawnTrigger() {
+        this.tSpawn = CreateTrigger()
+        MonsterSpawn.anyTrigId2MonsterSpawn.set(GetHandleId(this.tSpawn), this)
+        TriggerRegisterTimerEvent(this.tSpawn, 1 / this.frequency, true)
+        TriggerAddAction(this.tSpawn, MonsterSpawn_Actions)
+    }
+
+    private stopSpawnTrigger() {
+        if (this.tSpawn) {
+            MonsterSpawn.anyTrigId2MonsterSpawn.delete(GetHandleId(this.tSpawn))
+            DestroyTrigger(this.tSpawn)
+            delete this.tSpawn
+        }
     }
 
     private stopSpawning() {
         this.initialDelayTimer?.pause().destroy()
         this.initialDelayTimer = undefined
 
-        if (this.tSpawn) {
-            MonsterSpawn.anyTrigId2MonsterSpawn.delete(GetHandleId(this.tSpawn))
-            DestroyTrigger(this.tSpawn)
-            delete this.tSpawn
-        }
+        this.stopSpawnTrigger()
     }
 
     private removeAllMonsterUnits() {
@@ -656,13 +664,17 @@ export class MonsterSpawn implements SpawnWalkOwner {
         this.refreshUnits()
     }
 
+    /**
+     * At once if it is making monsters: paused, inactive or in its initial delay, it starts at that frequency when it
+     * does. Its trigger used to be made again whatever it did, so a paused spawn started again.
+     */
     setFrequence = (frequence: number) => {
         this.frequency = frequence
-        this.tSpawn && DestroyTrigger(this.tSpawn)
-        this.tSpawn = CreateTrigger()
-        MonsterSpawn.anyTrigId2MonsterSpawn.set(GetHandleId(this.tSpawn), this)
-        TriggerRegisterTimerEvent(this.tSpawn, 1 / this.frequency, true)
-        TriggerAddAction(this.tSpawn, MonsterSpawn_Actions)
+
+        if (this.tSpawn) {
+            this.stopSpawnTrigger()
+            this.startSpawnTrigger()
+        }
     }
 
     setMonsterDirectionMode(mode: MonsterDirectionMode) {
