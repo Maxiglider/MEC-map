@@ -22,6 +22,7 @@ import {
     formatTerrainSaveEventSummaryLine,
     formatTerrainSaveSummaryLine,
     isNewTerrainSaveLabelValid,
+    parseOnLvlEndValue,
     parsePeriodicIntervalValue,
 } from '../Helpers/Command_functions-terrainSaves'
 import { handlePagination } from '../Helpers/Pagination'
@@ -417,15 +418,15 @@ export const initExecuteCommandMake_terrain_saves = () => {
         },
     })
 
-    //-createTerrainSaveEvent(crtse) <terrainSaveLabel> apply|a|unapply|u lvlStart|lvlEnd|mobTouch|mobDeath [delay=<seconds>] [period=<seconds>|<time1>-<time2>] [duration=<seconds>] [onLvlEnd=apply|unapply|stop]
+    //-createTerrainSaveEvent(crtse) <terrainSaveLabel> apply|a|unapply|u lvlStart|lvlEnd|mobTouch|mobDeath [delay=<seconds>] [period=<seconds>|<time1>-<time2>] [duration=<seconds>] [onLvlEnd=apply|a|unapply|u|stop]
     registerCommand({
         name: 'createTerrainSaveEvent',
         alias: ['crtse'],
         group,
         argDescription:
-            '<terrainSaveLabel> apply|a|unapply|u lvlStart|lvlEnd|mobTouch|mobDeath [delay=<seconds>] [period=<seconds>|<time1>-<time2>] [duration=<seconds>] [onLvlEnd=apply|unapply|stop]',
+            '<terrainSaveLabel> apply|a|unapply|u lvlStart|lvlEnd|mobTouch|mobDeath [delay=<seconds>] [period=<seconds>|<time1>-<time2>] [duration=<seconds>] [onLvlEnd=apply|a|unapply|u|stop]',
         description:
-            'Creates an event that automatically applies/unapplies a terrain save. For lvlStart/lvlEnd, the level used is the terrain save\'s own level if it has one, or your current level. For "mobTouch" (a hero touching it) and "mobDeath" (its unit dying, whatever kills it), click on a monster to target it. Period toggles apply/unapply repeatedly: <time1>-<time2> toggles asymmetrically (period=N means "N/2-N/2"). Duration auto-reverts the action that many seconds after it fires. onLvlEnd runs when the level ends: "apply/unapply" forces that action, "stop" just cancels the event leaving the terrain as is.',
+            'Creates an event that automatically applies/unapplies a terrain save. For lvlStart/lvlEnd, the level used is the terrain save\'s own level if it has one, or your current level. For "mobTouch" (a hero touching it) and "mobDeath" (its unit dying, whatever kills it), click on a monster to target it. Period toggles apply/unapply repeatedly: <time1>-<time2> toggles asymmetrically (period=N means "N/2-N/2"). Duration auto-reverts the action that many seconds after it fires. onLvlEnd runs when the level ends: "apply/unapply" (or "a/u") forces that action, "stop" just cancels the event leaving the terrain as is.',
         cb: ({ nbParam, param1, param2, param3, param4, param5, param6, param7 }, escaper) => {
             if (nbParam < 3 || nbParam > 7) {
                 return USAGE
@@ -474,8 +475,8 @@ export const initExecuteCommandMake_terrain_saves = () => {
                 }
 
                 if (parsed.key.toLowerCase() === 'onlvlend') {
-                    const value = parsed.value.toLowerCase()
-                    if (value !== 'apply' && value !== 'unapply' && value !== 'stop') {
+                    const value = parseOnLvlEndValue(parsed.value)
+                    if (value === null) {
                         return USAGE
                     }
                     if (terrainSave.getLevel() === null && kind !== 'levelStart' && kind !== 'levelEnd') {
@@ -604,7 +605,7 @@ export const initExecuteCommandMake_terrain_saves = () => {
         group,
         argDescription: '<eventId> action|delay|period|duration|onLvlEnd|lvl|mob|enable|disable [<value>]',
         description:
-            'Edits a terrain save event. action: apply|a|unapply|u. delay/duration: <seconds>|none. period: <seconds>|<time1>-<time2>|none (see createTerrainSaveEvent for the asymmetric <time1>-<time2> semantics). onLvlEnd: apply|unapply|stop|none (requires the terrain save to be level-scoped or the event to trigger on some level start or end; stop just cancels any running delay/period timer). lvl (levelStart/levelEnd events only): <levelNum>|current|c. mob (monsterTouch and monsterDeath events only): click on a hand-placed monster to retarget, no value typed. enable/disable: no value typed - disable freezes the event (cancels any running delay/period/duration timer without applying/unapplying), enable just resumes listening for the next trigger',
+            'Edits a terrain save event. action: apply|a|unapply|u. delay/duration: <seconds>|none. period: <seconds>|<time1>-<time2>|none (see createTerrainSaveEvent for the asymmetric <time1>-<time2> semantics). onLvlEnd: apply|a|unapply|u|stop|none (requires the terrain save to be level-scoped or the event to trigger on some level start or end; stop just cancels any running delay/period timer). lvl (levelStart/levelEnd events only): <levelNum>|current|c. mob (monsterTouch and monsterDeath events only): click on a hand-placed monster to retarget, no value typed. enable/disable: no value typed - disable freezes the event (cancels any running delay/period/duration timer without applying/unapplying), enable just resumes listening for the next trigger',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
             if (nbParam < 2 || nbParam > 3 || !IsPositiveInteger(param1)) {
                 return USAGE
@@ -697,8 +698,8 @@ export const initExecuteCommandMake_terrain_saves = () => {
             } else if (field.toLowerCase() === 'onlvlend') {
                 let value: TerrainSaveEventOnLvlEnd | undefined
                 if (param3 !== 'none') {
-                    const lower = param3.toLowerCase()
-                    if (lower !== 'apply' && lower !== 'unapply' && lower !== 'stop') {
+                    const parsedOnLvlEnd = parseOnLvlEndValue(param3)
+                    if (parsedOnLvlEnd === null) {
                         return USAGE
                     }
                     if (
@@ -712,7 +713,7 @@ export const initExecuteCommandMake_terrain_saves = () => {
                         )
                         return true
                     }
-                    value = lower
+                    value = parsedOnLvlEnd
                 }
 
                 event.unregister()

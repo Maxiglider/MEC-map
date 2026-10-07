@@ -8,6 +8,7 @@ import type { TerrainSave } from '../../04_STRUCTURES/TerrainSave/TerrainSave'
 import type {
     TerrainSaveEvent,
     TerrainSaveEventCondition,
+    TerrainSaveEventOnLvlEnd,
     TerrainSaveEventPeriodicInterval,
 } from '../../04_STRUCTURES/TerrainSave/TerrainSaveEvent'
 
@@ -96,6 +97,19 @@ export const formatTerrainSaveEventConditionText = (condition: TerrainSaveEventC
             return text
         }
     }
+}
+
+// For createTerrainSaveEvent/editTerrainSaveEvent's onLvlEnd=/onLvlEnd field: apply|a, unapply|u or stop, any case -
+// null on invalid input.
+export const parseOnLvlEndValue = (value: string): TerrainSaveEventOnLvlEnd | null => {
+    const lower = value.toLowerCase()
+    if (lower === 'apply' || lower === 'a') {
+        return 'apply'
+    }
+    if (lower === 'unapply' || lower === 'u') {
+        return 'unapply'
+    }
+    return lower === 'stop' ? 'stop' : null
 }
 
 // For createTerrainSaveEvent/editTerrainSaveEvent's period=/period field. Either a plain "<seconds>", or
