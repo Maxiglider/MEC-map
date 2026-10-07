@@ -780,7 +780,9 @@ export const initExecuteCommandMake_monsters = () => {
         group,
         argDescription: '',
         description:
-            'Move monsters of your making level: a first click freezes a monster, a second one is where it goes. All its patrol or teleport points are shifted by as much as from where it froze; an immobile monster or a caster is put there. Then the next one, until -stop. -cancel right after the first click lets it go',
+            'Move monsters of your making level: a first click freezes a monster, a second one is where it goes. All its patrol or teleport points are shifted by as much as from where it froze; an immobile monster or a caster is put there. Then the next one, until -stop. ' +
+            'Between the two clicks: shift held, the ghost stays put and faces the mouse, turning the monster with its patrol by steps of 5° (a click then places it there), End makes it a half-turn as in a mirror, its patrol mirrored, ctrl + click pastes a copy there and keeps it to paste more, -cancel lets it go. ' +
+            'Without this command, a click of the mouse wheel on a monster moves that one only: the next click of the wheel or right click places it',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
                 return USAGE

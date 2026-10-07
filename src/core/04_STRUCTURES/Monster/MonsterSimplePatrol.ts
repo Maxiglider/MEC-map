@@ -7,6 +7,7 @@ import { Monster } from './Monster'
 import { MonsterMultiplePatrols } from './MonsterMultiplePatrols'
 import { MonsterType } from './MonsterType'
 import { NewPatrolMonster } from './Monster_functions'
+import { turned, turnPointAround } from './TurnAround'
 
 export const initMonsterSimplePatrol = () => {
     //vérification que les monstres multi-patrouilles patrouillent bien
@@ -94,6 +95,16 @@ export class MonsterSimplePatrol extends Monster {
     }
 
     protected hasMovePoints() {
+        return true
+    }
+
+    protected turnPointsAround(cx: number, cy: number, angle: number, mirror: boolean) {
+        turnPointAround(this.x1, this.y1, cx, cy, angle, mirror)
+        this.x1 = turned.x
+        this.y1 = turned.y
+        turnPointAround(this.x2, this.y2, cx, cy, angle, mirror)
+        this.x2 = turned.x
+        this.y2 = turned.y
         return true
     }
 

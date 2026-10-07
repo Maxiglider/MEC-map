@@ -824,9 +824,11 @@ export abstract class EscaperMake {
         if (this.hero) this.make = new MakeGetTerrainType(this.hero)
     }
 
-    makeMoveMonster = () => {
+    /** oneShot: started by a click of the mouse wheel, it stops once a monster has gone or has been let go */
+    makeMoveMonster = (oneShot = false) => {
         this.destroyMake()
-        if (this.hero) this.make = new MakeMoveMonster(this.hero)
+        if (this.hero) this.make = new MakeMoveMonster(this.hero, oneShot)
+        return this.make
     }
 
     makeMonsterHitboxOffset = () => {

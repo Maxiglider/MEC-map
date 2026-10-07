@@ -459,6 +459,8 @@ export class Escaper extends EscaperMake {
 
     //keyboard shortcuts
     private keyboardShortcutsArray = new KeyboardShortcutArray(this)
+    /** Whether a click of the mouse wheel moves a monster as -moveMonster does: -unassign mouseWheelClick turns it off */
+    private mouseWheelClickOn = true
 
     public oldAngle = 0
     public totalRotation = 0
@@ -3379,6 +3381,11 @@ export class Escaper extends EscaperMake {
 
     getKeyboardShortcutsArray = () => {
         return this.keyboardShortcutsArray
+    }
+
+    isMouseWheelClickOn = () => this.mouseWheelClickOn
+    setMouseWheelClickOn = (on: boolean) => {
+        this.mouseWheelClickOn = on
     }
 
     // Prevent clicks

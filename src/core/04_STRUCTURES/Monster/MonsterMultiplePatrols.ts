@@ -7,6 +7,7 @@ import { requestContactChunksRebuild } from './ContactChunks'
 import { Monster } from './Monster'
 import { NewPatrolMonster } from './Monster_functions'
 import { MonsterType } from './MonsterType'
+import { turned, turnPointAround } from './TurnAround'
 
 export class MonsterMultiplePatrols extends Monster {
     static X: number[] = []
@@ -200,6 +201,15 @@ export class MonsterMultiplePatrols extends Monster {
     }
 
     protected hasMovePoints() {
+        return true
+    }
+
+    protected turnPointsAround(cx: number, cy: number, angle: number, mirror: boolean) {
+        for (let i = 0; i < this.x.length; i++) {
+            turnPointAround(this.x[i], this.y[i], cx, cy, angle, mirror)
+            this.x[i] = turned.x
+            this.y[i] = turned.y
+        }
         return true
     }
 

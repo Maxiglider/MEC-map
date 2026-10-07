@@ -233,9 +233,36 @@ export abstract class Monster {
         return false
     }
 
-    /** Shifts the monster by dx, dy: its places, and its unit made again there if it stands on the map */
-    moveBy(dx: number, dy: number): boolean {
-        if (!this.isMovable() || !this.movePointsBy(dx, dy)) {
+    /**
+     * Turns every place the monster stands or goes to by angle degrees around cx, cy, and the way it faces with them,
+     * after mirroring them if asked, west and east swapped (-moveMonster: Page Up, Page Down and End). False for a kind
+     * that has none to turn: each kind that has some says so.
+     */
+    protected turnPointsAround(_cx: number, _cy: number, _angle: number, _mirror: boolean): boolean {
+        return false
+    }
+
+    /**
+     * Gives a monster made with a way drawn at random (-1) the way `facing` instead, for good: -moveMonster turned it
+     * with shift held. True if it had a random one; false for a kind without a way of its own, or one already fixed.
+     */
+    fixRandomFacing(_facing: number): boolean {
+        return false
+    }
+
+    /** Gives it back a way drawn at random, as fixRandomFacing took it, for -cancel */
+    makeFacingRandom() {}
+
+    /**
+     * Shifts the monster by dx, dy, after turning it by angle degrees around cx, cy - mirrored first if asked: its
+     * places, and its unit made again there if it stands on the map
+     */
+    moveBy(dx: number, dy: number, angle = 0, cx = 0, cy = 0, mirror = false): boolean {
+        if (
+            !this.isMovable() ||
+            ((angle !== 0 || mirror) && !this.turnPointsAround(cx, cy, angle, mirror)) ||
+            !this.movePointsBy(dx, dy)
+        ) {
             return false
         }
 

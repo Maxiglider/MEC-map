@@ -11,6 +11,7 @@ import { Monster } from './Monster'
 import { MonsterType } from './MonsterType'
 import { getMonsterWidgetFacing } from './MonsterWidget'
 import { NewImmobileMonster } from './Monster_functions'
+import { turned, turnFacing, turnPointAround } from './TurnAround'
 
 export class MonsterNoMove extends Monster {
     x: number
@@ -284,6 +285,27 @@ export class MonsterNoMove extends Monster {
     }
 
     protected hasMovePoints() {
+        return true
+    }
+
+    fixRandomFacing(facing: number) {
+        if (this.angle !== -1) {
+            return false
+        }
+        this.angle = turnFacing(facing, 0)
+        return true
+    }
+
+    makeFacingRandom() {
+        this.angle = -1
+    }
+
+    protected turnPointsAround(cx: number, cy: number, angle: number, mirror: boolean) {
+        this.stopCreateTerrain()
+        turnPointAround(this.x, this.y, cx, cy, angle, mirror)
+        this.x = turned.x
+        this.y = turned.y
+        this.angle = turnFacing(this.angle, angle, mirror)
         return true
     }
 

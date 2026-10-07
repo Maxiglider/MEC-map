@@ -58,6 +58,9 @@ const toggleStates: { [escaperId: number]: { [command: string]: boolean } } = {}
 /** In a -toggle command, where the boolean goes instead of at its end */
 const TOGGLE_PLACEHOLDER = '<bool>'
 
+/** What -assign and -unassign take for the click of the mouse wheel moving a monster, lower case */
+const MOUSE_WHEEL_CLICK = 'mousewheelclick'
+
 export const initCommandAll = () => {
     const { registerCommand } = ServiceManager.getService('Cmd')
     const group = 'all'
@@ -1070,10 +1073,17 @@ export const initCommandAll = () => {
         name: 'assign',
         alias: ['as'],
         group,
-        argDescription: '[<modifier>]<key> <command>',
+        argDescription: '[<modifier>]<key> <command> | mouseWheelClick',
         description:
-            'puts a command into any alphanumeric key, numpad key (n0 to n9) or escape (esc) with or without modifiers ctrl (C) or shift (S) or both (CS), e.g. cesc',
+            'puts a command into any alphanumeric key, numpad key (n0 to n9) or escape (esc) with or without modifiers ctrl (C) or shift (S) or both (CS), e.g. cesc. ' +
+            '"mouseWheelClick" alone gives back to the click of the mouse wheel the move of the monster clicked (-moveMonster)',
         cb: ({ cmd, nbParam, param1 }, escaper) => {
+            if (nbParam === 1 && param1.toLowerCase() === MOUSE_WHEEL_CLICK) {
+                escaper.setMouseWheelClickOn(true)
+                Text.mkP(escaper.getPlayer(), 'mouse wheel click moves monsters again')
+                return true
+            }
+
             if (nbParam <= 1) {
                 return true
             }
@@ -1095,10 +1105,17 @@ export const initCommandAll = () => {
         name: 'unassign',
         alias: ['uas'],
         group,
-        argDescription: '[<modifier>]<key>',
-        description: 'Removes the command put into a key',
+        argDescription: '[<modifier>]<key> | mouseWheelClick',
+        description:
+            'Removes the command put into a key. "mouseWheelClick" stops the click of the mouse wheel moving the monster clicked (-moveMonster); -assign mouseWheelClick gives it back',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
+                return true
+            }
+
+            if (param1.toLowerCase() === MOUSE_WHEEL_CLICK) {
+                escaper.setMouseWheelClickOn(false)
+                Text.mkP(escaper.getPlayer(), 'mouse wheel click no longer moves monsters')
                 return true
             }
 

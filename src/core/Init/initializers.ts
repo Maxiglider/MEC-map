@@ -11,6 +11,7 @@ import { init_PlannedChecks } from '../04_STRUCTURES/Monster/PlannedChecks'
 import { init_TrigMonstersClickableSetLife } from '../04_STRUCTURES/Monster/trig_Monsters_clickable_set_life'
 import { initRaceSkills } from '../04_STRUCTURES/RaceMode/RaceSkills'
 import { init_MECRegions } from '../04_STRUCTURES/Region/MECRegion'
+import { initMoveMonsterInputs } from '../05_MAKE_STRUCTURES/Make_move_monsters/MoveMonsterInputs'
 import { initTrig_Autorevive } from '../06_COMMANDS/Helpers/Autorevive'
 import { initCachedPlayerNames } from '../06_COMMANDS/Helpers/Command_functions'
 import { init_StopSecondIfMake } from '../07_TRIGGERS/Handling_secondary_hero/Stop_second_if_make'
@@ -33,6 +34,7 @@ import { initAsyncSlideInput } from '../Async_slide/AsyncSlideInput'
 import { init_customUI } from '../DisablingInterface/EnableDisableInterface'
 import { init_doubleKill } from '../Double_heroes/double_kill'
 import { init_shortcurt_cancelRedo } from '../Keyboard_shortcuts/Cancel_redo'
+import { initModifierKeys } from '../Keyboard_shortcuts/ModifierKeys'
 import { init_E2ETests } from '../Test/e2e-tests/base/e2e-tests-registering'
 import { init_Test } from '../Test/test'
 import { initArrays } from './initArrays'
@@ -63,6 +65,8 @@ export const initializers = () => {
     init_TerrainTypeNamesAndData()
     init_ToTurnOnSlide()
     init_StopSecondIfMake()
+    initModifierKeys() // whether a player holds ctrl or shift, which a click does not say
+    initMoveMonsterInputs() // the wheel button and End of -moveMonster
     initCachedPlayerNames()
     init_doubleKill()
     initTrig_Autorevive()

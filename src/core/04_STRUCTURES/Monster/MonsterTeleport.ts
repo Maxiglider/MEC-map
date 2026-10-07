@@ -6,6 +6,7 @@ import { requestContactChunksRebuild } from './ContactChunks'
 import { Monster } from './Monster'
 import { MonsterType } from './MonsterType'
 import { NewImmobileMonster } from './Monster_functions'
+import { turned, turnFacing, turnPointAround } from './TurnAround'
 
 export const WAIT = 1000000
 export const HIDE = 2000000
@@ -181,6 +182,31 @@ export class MonsterTeleport extends Monster {
     }
 
     protected hasMovePoints() {
+        return true
+    }
+
+    fixRandomFacing(facing: number) {
+        if (this.angle !== -1) {
+            return false
+        }
+        this.angle = turnFacing(facing, 0)
+        return true
+    }
+
+    makeFacingRandom() {
+        this.angle = -1
+    }
+
+    protected turnPointsAround(cx: number, cy: number, angle: number, mirror: boolean) {
+        for (let i = 0; i < this.x.length; i++) {
+            // WAIT and HIDE are orders rather than places: they stay what they are
+            if (this.x[i] !== WAIT && this.x[i] !== HIDE && this.y[i] !== WAIT && this.y[i] !== HIDE) {
+                turnPointAround(this.x[i], this.y[i], cx, cy, angle, mirror)
+                this.x[i] = turned.x
+                this.y[i] = turned.y
+            }
+        }
+        this.angle = turnFacing(this.angle, angle, mirror)
         return true
     }
 
