@@ -376,6 +376,32 @@ export const initExecuteCommandMake_spawns = () => {
         },
     })
 
+    //-setMonsterSpawnPausedByDefault(setmspbd) <label> <boolean>
+    registerCommand({
+        name: 'setMonsterSpawnPausedByDefault',
+        alias: ['setmspbd'],
+        group,
+        argDescription: '<label> <boolean>',
+        description: 'Pause the spawn at each start of its level: it makes no monster until a trigger resumes it',
+        cb: ({ param1, param2 }, escaper) => {
+            const monsterSpawn = escaper.getMakingLevel().monsterSpawns.getByLabel(param1)
+
+            if (!monsterSpawn) {
+                Text.erP(escaper.getPlayer(), 'unknown monster spawn "' + param1 + '" in this level')
+                return true
+            }
+
+            if (!IsBoolString(param2)) {
+                Text.erP(escaper.getPlayer(), 'pausedByDefault must be a boolean')
+                return true
+            }
+
+            monsterSpawn.setPausedByDefault(S2B(param2))
+            Text.mkP(escaper.getPlayer(), 'pausedByDefault changed')
+            return true
+        },
+    })
+
     //-setMonsterSpawnInitialDelay(setmsid) <label> <delay>
     registerCommand({
         name: 'setMonsterSpawnInitialDelay',

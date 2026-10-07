@@ -17,6 +17,7 @@ A `MonsterSpawn` is constructed with a label, a `MonsterType`, a `MECRegion` (th
 
 - **`activate()`** — starts an `initialDelayTimer` (if `initialDelay` is set); once it fires, creates a WC3 `trigger` on a periodic timer event (`1 / frequency` seconds) whose action is the shared `MonsterSpawn_Actions` callback.
 - **`deactivate()`** — destroys the spawn trigger, removes every currently-spawned unit (via `removeMonsterUnit`, not `destroy`ing them — see [Unit recycling](#unit-recycling)).
+- **`pause(removeMonsters)` / `resume()`** — a paused spawn makes no monster: its spawn trigger and initial-delay timer are destroyed, and the monsters already walking go on to the end of their walk, unless `removeMonsters` removes them at once. `resume()` starts it again as `activate()` does, after its `initialDelay`. Called from map triggers on the spawn itself: `MEC_core.getLevels():get(level).monsterSpawns:getByLabel(label):pause(removeMonsters)`, then `:resume()`, `:isPaused()`. The pause outlives `refresh()`, and is set again at each start of the spawn's level from its saved `pausedByDefault` setting (`-setMonsterSpawnPausedByDefault`): paused if set, running otherwise. The spawns are activated before the level's `onStart` hooks run, so a trigger on the level start can resume a spawn paused by default.
 - **`refresh()`** — `deactivate()` + `simpleUnitRecycler.reinit()` (hard-destroys pooled units) + `activate()`. Called automatically whenever the region, monster type, or timed-unspawn setting changes while the spawn is active.
 - **`destroy()`** — `deactivate()`, detaches from the level's `MonsterSpawnArray`, destroys the unit recycler and every region (main + dead zones).
 
@@ -99,7 +100,7 @@ A spawn can own multiple **hide regions** (`hideRegions: { [regionId]: MECRegion
 
 ## Persistence (JSON)
 
-`MonsterSpawn.toJson()` / `MonsterSpawnArray.newFromJson()` round-trip every configuration field (label, monster type label, `MECRegion`, frequency, spawnAmount, initialDelay, timedUnspawn, direction mode, offsets, bounce/mirror flags, hide regions) — this is what the [smic pipeline](./SMIC_PIPELINE.md) exports and what level-loading reconstructs from.
+`MonsterSpawn.toJson()` / `MonsterSpawnArray.newFromJson()` round-trip every configuration field (label, monster type label, `MECRegion`, frequency, spawnAmount, initialDelay, timedUnspawn, direction mode, offsets, bounce/mirror flags, `keepAliveForNextLevel`, `pausedByDefault`, hide regions) — this is what the [smic pipeline](./SMIC_PIPELINE.md) exports and what level-loading reconstructs from.
 
 `newFromJson` also supports an **old JSON format** for backward compatibility with pre-MECRegion-refactor maps (`ms.mecRegion === undefined`): `generateMecRegionFromOldJsonFormat` reconstructs an equivalent `MECRegion` from the old flat fields (`sens` direction string/angle, `spawnShape` of `'line' | 'point' | 'region'`, raw min/max or click coordinates), including a `-0.5` second adjustment to `timedUnspawn` to compensate for an old, now-removed fixed "delay between spawn and movement" behavior.
 
@@ -124,6 +125,7 @@ Don't hand-transcribe the full list — run `yarn generate-help` (see [CLAUDE.md
 | `setMonsterSpawnFixedSpawnOffsetBounce` (`setmsfsob`)                   | Toggle ping-pong at zone bounds (requires fixed offset).                                            |
 | `setMonsterSpawnFixedSpawnOffsetMirrored` (`setmsfsom`)                 | Toggle mirrored alternation (requires fixed offset).                                                |
 | `setMonsterSpawnInitialDelay` (`setmsid`)                               | Seconds before the spawn starts ticking (1–10).                                                     |
+| `setMonsterSpawnPausedByDefault` (`setmspbd`)                           | Paused at each start of its level, until a trigger resumes it (`resume()`).                         |
 | `setMonsterSpawnTimedUnspawn` (`setmstu`)                               | Auto-despawn after N seconds instead of on zone-leave (0 disables).                                 |
 | `setMonsterSpawnMonsterDirectionMode` (`setmsmdm`)                      | `straight` or `random` (no effect on `line` zones).                                                 |
 | `createMonsterSpawnDeadZone` (`crmsdz`)                                 | Add a dead/hide zone (`horizRect`\|`rect`\|`parallelogram`\|`trapeze`\|`circle`\|`line`).           |

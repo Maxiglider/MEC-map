@@ -219,6 +219,8 @@ export class MonsterSpawn implements SpawnWalkOwner {
     private fixedSpawnOffsetBounce = false
     /** Goes on, with its monsters, through the next level, rather than stopping when its own level ends */
     private keepAliveForNextLevel = false
+    /** Paused at each start of its level (-setMonsterSpawnPausedByDefault): only a trigger resumes it (resume) */
+    private pausedByDefault = false
     private fixedSpawnOffsetMirrored = false
     private hideRegions: { [x: number]: MECRegion } = MemoryHandler.getEmptyObject()
     /**
@@ -242,6 +244,9 @@ export class MonsterSpawn implements SpawnWalkOwner {
     id: number
 
     private initialDelayTimer: Timer | undefined
+
+    /** Makes no monster while true, its monsters already walking going on: set from `pausedByDefault` at its level's start */
+    private paused = false
 
     private simpleUnitRecycler = initSimpleUnitRecycler()
     private _active = false
@@ -316,17 +321,10 @@ export class MonsterSpawn implements SpawnWalkOwner {
 
     deactivate = () => {
         this._active = false
-        this.initialDelayTimer?.pause().destroy()
-
-        if (this.tSpawn) {
-            DestroyTrigger(this.tSpawn)
-            delete this.tSpawn
-        }
+        this.stopSpawning()
 
         if (this.monsters) {
-            ForGroup(this.monsters, () => {
-                this.removeMonsterUnit(Natives.UGetEnumUnit())
-            })
+            this.removeAllMonsterUnits()
             DestroyGroup(this.monsters)
             delete this.monsters
         }
@@ -336,17 +334,71 @@ export class MonsterSpawn implements SpawnWalkOwner {
         this._active = true
         this.monsters = Natives.UCreateGroup()
 
+        this.paused || this.startSpawning()
+    }
+
+    /** Its first monsters after its initial delay, then 1 / frequency seconds apart */
+    private startSpawning() {
         this.initialDelayTimer = createTimer(this.initialDelay, false, () => {
+            this.initialDelayTimer?.pause().destroy()
+            this.initialDelayTimer = undefined
+
             this.tSpawn = CreateTrigger()
             MonsterSpawn.anyTrigId2MonsterSpawn.set(GetHandleId(this.tSpawn), this)
             TriggerRegisterTimerEvent(this.tSpawn, 1 / this.frequency, true)
             TriggerAddAction(this.tSpawn, MonsterSpawn_Actions)
-            this.initialDelayTimer?.pause().destroy()
         })
+    }
+
+    private stopSpawning() {
+        this.initialDelayTimer?.pause().destroy()
+        this.initialDelayTimer = undefined
+
+        if (this.tSpawn) {
+            MonsterSpawn.anyTrigId2MonsterSpawn.delete(GetHandleId(this.tSpawn))
+            DestroyTrigger(this.tSpawn)
+            delete this.tSpawn
+        }
+    }
+
+    private removeAllMonsterUnits() {
+        this.monsters &&
+            ForGroup(this.monsters, () => {
+                this.removeMonsterUnit(Natives.UGetEnumUnit())
+            })
     }
 
     isActive = () => {
         return this._active
+    }
+
+    isPaused = () => {
+        return this.paused
+    }
+
+    /**
+     * No more monsters made, those walking going on to the end of their walk - or removed at once if asked. Kept
+     * until resumed or its level starts again.
+     */
+    pause = (removeMonsters = false) => {
+        this.paused = true
+        this.stopSpawning()
+        removeMonsters && this.removeAllMonsterUnits()
+    }
+
+    /** Making monsters again as at its level's start, after its initial delay */
+    resume = () => {
+        if (!this.paused) {
+            return
+        }
+
+        this.paused = false
+        this._active && this.startSpawning()
+    }
+
+    /** Paused or not as it is to be at each start of its level, before it is activated */
+    resetPause = () => {
+        this.paused = this.pausedByDefault
     }
 
     destroy = () => {
@@ -614,6 +666,14 @@ export class MonsterSpawn implements SpawnWalkOwner {
             text = text + ' keepAliveForNextLevel'
         }
 
+        if (this.pausedByDefault) {
+            text = text + ' pausedByDefault'
+        }
+
+        if (this._active && this.paused) {
+            text = text + ' (paused)'
+        }
+
         if (detailled) {
             text += '\n    '
             if (this.initialDelay !== 0) {
@@ -671,6 +731,13 @@ export class MonsterSpawn implements SpawnWalkOwner {
     getKeepAliveForNextLevel = () => this.keepAliveForNextLevel
     setKeepAliveForNextLevel = (keepAliveForNextLevel: boolean) => {
         this.keepAliveForNextLevel = keepAliveForNextLevel
+    }
+
+    getPausedByDefault = () => this.pausedByDefault
+    /** Paused or resumed at once too, for the maker to see it */
+    setPausedByDefault = (pausedByDefault: boolean) => {
+        this.pausedByDefault = pausedByDefault
+        pausedByDefault ? this.pause() : this.resume()
     }
 
     getFixedSpawnOffsetBounce = () => this.fixedSpawnOffsetBounce
@@ -810,6 +877,7 @@ export class MonsterSpawn implements SpawnWalkOwner {
         output['spawnOffset'] = this.spawnOffset
         output['fixedSpawnOffsetBounce'] = this.fixedSpawnOffsetBounce
         output['keepAliveForNextLevel'] = this.keepAliveForNextLevel
+        output['pausedByDefault'] = this.pausedByDefault
         output['fixedSpawnOffsetMirrored'] = this.fixedSpawnOffsetMirrored
         if (this.moveSpeeds.length > 1) {
             output['moveSpeeds'] = this.moveSpeeds

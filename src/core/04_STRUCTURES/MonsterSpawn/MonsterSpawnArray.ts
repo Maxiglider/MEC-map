@@ -95,6 +95,7 @@ export class MonsterSpawnArray extends BaseArray<MonsterSpawn> {
                 monsterSpawn.setSpawnOffset(ms.spawnOffset || 0)
                 // absent from the data saved before it existed: the spawn stops with its level
                 monsterSpawn.setKeepAliveForNextLevel(ms.keepAliveForNextLevel === true)
+                monsterSpawn.setPausedByDefault(ms.pausedByDefault === true)
                 monsterSpawn.setFixedSpawnOffsetBounce(ms.fixedSpawnOffsetBounce)
                 monsterSpawn.setFixedSpawnOffsetMirrored(ms.fixedSpawnOffsetMirrored)
                 if (ms.moveSpeeds) {
@@ -332,6 +333,8 @@ export class MonsterSpawnArray extends BaseArray<MonsterSpawn> {
         stopCarriedOver(fromLevelId => fromLevelId !== levelId - 1)
 
         for (const [_, ms] of pairs(this.data)) {
+            // paused again if paused by default, whatever a trigger did during its last level: it is resumed after this
+            ms.resetPause()
             ms.activate()
         }
     }
