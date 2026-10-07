@@ -119,15 +119,34 @@ export class LongDistanceMoveOrder {
         this.currentWaypointIndex++
 
         if (this.currentWaypointIndex < this.waypointsX.length) {
-            this.arrivalWatch.walkTo(
-                this.unit,
-                this.waypointsX[this.currentWaypointIndex],
-                this.waypointsY[this.currentWaypointIndex]
-            )
+            const x = this.waypointsX[this.currentWaypointIndex]
+            const y = this.waypointsY[this.currentWaypointIndex]
+
+            if (x === undefined || y === undefined) {
+                this.walkStraightToDestination()
+                return
+            }
+
+            this.arrivalWatch.walkTo(this.unit, x, y)
         } else {
             this.arrivalWatch.stop()
             this.automaticallyDestroyAtEndOfMvt && this.destroy()
         }
+    }
+
+    /**
+     * A waypoint found missing: the unit stood there for good, its order failing (IssuePointOrder: bad argument #4).
+     * Every waypoint is on the line to the destination, so it walks there in one leg, the watch giving the order again
+     * if it stops; what the arrays held is told, to find what emptied them.
+     */
+    private walkStraightToDestination() {
+        print(
+            `LongDistanceMoveOrder ${this.sequence}: waypoint ${this.currentWaypointIndex} missing ` +
+                `(${this.waypointsX.length} x, ${this.waypointsY.length} y): straight to its destination`
+        )
+
+        this.currentWaypointIndex = this.waypointsX.length - 1
+        this.arrivalWatch.walkTo(this.unit, this.destinationX, this.destinationY)
     }
 
     public destroy() {
