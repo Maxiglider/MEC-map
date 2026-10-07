@@ -1,5 +1,5 @@
-import { createEvent } from '../../Utils/mapUtils'
 import { ServiceManager } from '../../Services'
+import { createEvent } from '../../Utils/mapUtils'
 import { Escaper } from '../04_STRUCTURES/Escaper/Escaper'
 
 export const GetStringAssignedFromCommand = (command: string) => {
@@ -75,7 +75,11 @@ const string2AcceptedOsKey: { [x: string]: oskeytype } = {
     n7: OSKEY_NUMPAD7,
     n8: OSKEY_NUMPAD8,
     n9: OSKEY_NUMPAD9,
+    esc: OSKEY_ESCAPE,
 }
+
+/** The keys named with more than one character, after their modifiers: "n0" to "n9", "esc" */
+const MULTI_CHAR_KEYS = ['esc']
 
 const string2AllowedKeyModifier: { [x: string]: number } = {
     c: 2, //ctrl
@@ -119,6 +123,13 @@ export class KeyboardShortcut {
                 if (prevChar == 'n') {
                     charKey = prevChar + charKey
                     lastModifierCharPos = len - 3
+                }
+            }
+
+            for (const key of MULTI_CHAR_KEYS) {
+                if (len >= key.length && shortcutString.substring(len - key.length) === key) {
+                    charKey = key
+                    lastModifierCharPos = len - key.length - 1
                 }
             }
 

@@ -1072,7 +1072,7 @@ export const initCommandAll = () => {
         group,
         argDescription: '[<modifier>]<key> <command>',
         description:
-            'puts a command into any alphanumeric key with of without modifiers ctrl (C) or shift (S) or both (CS)',
+            'puts a command into any alphanumeric key, numpad key (n0 to n9) or escape (esc) with or without modifiers ctrl (C) or shift (S) or both (CS), e.g. cesc',
         cb: ({ cmd, nbParam, param1 }, escaper) => {
             if (nbParam <= 1) {
                 return true
