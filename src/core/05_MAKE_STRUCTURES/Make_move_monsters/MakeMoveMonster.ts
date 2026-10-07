@@ -56,6 +56,12 @@ export class MakeMoveMonster extends Make {
     /** That hitbox offset, by which the ghost unit stands off the cursor so that its model is under it */
     private offsetX = 0
     private offsetY = 0
+    /**
+     * Where its unit stood when it froze: what it turns around. Its places are those of its unit, and the offset of its
+     * model stays the same whatever way it faces: turned around its model, it would end up off its ghost.
+     */
+    private pivotX = () => this.frozenX - this.offsetX
+    private pivotY = () => this.frozenY - this.offsetY
     /** How far shift and the mouse have turned it, in degrees, and the way it faced when it froze */
     private angle = 0
     /** Whether End has mirrored it: mirrored first, then turned by angle */
@@ -87,17 +93,15 @@ export class MakeMoveMonster extends Make {
         }
     }
 
-    /**
-     * A click of the mouse wheel, where the machine of the maker saw the cursor. A monster held goes where its ghost
-     * stands instead: under the cursor too, as the network carried it.
-     */
+    /** A click of the mouse wheel, where the machine of the maker saw the cursor */
     middleClickAt = (x: number, y: number) => {
-        this.monster ? this.clickAt(this.mouseX, this.mouseY, true) : this.clickAt(x, y, true)
+        this.clickAt(x, y, true)
     }
 
     private clickAt = (x: number, y: number, roundToGrid: boolean) => {
-        // shift held, the ghost stays where it is while the cursor turns it: that is where the monster goes
-        if (this.monster && isShiftHeld(this.makerOwner)) {
+        // A monster held goes where its ghost stands, not under the cursor: they part while shift turns it, and do not
+        // meet again until the mouse moves once shift is let go
+        if (this.monster) {
             x = this.mouseX
             y = this.mouseY
             roundToGrid = true
@@ -128,8 +132,8 @@ export class MakeMoveMonster extends Make {
         const mirrored = this.mirrored
         const facingChosen = this.facingChosen
         const frozenFacing = this.frozenFacing
-        const cx = this.frozenX
-        const cy = this.frozenY
+        const cx = this.pivotX()
+        const cy = this.pivotY()
 
         this.release()
 
@@ -145,13 +149,8 @@ export class MakeMoveMonster extends Make {
         monster.moveBy(dx, dy, angle, cx, cy, mirrored)
         this.escaper.newAction(new MakeMoveMonsterAction(level, monster, dx, dy, angle, cx, cy, mirrored, fixedFacing))
 
-        const turnedBy = (mirrored ? ', mirrored' : '') + (angle !== 0 ? ` and turned by ${R2I(angle)}°` : '')
-        if (this.oneShot) {
-            Text.mkP(this.makerOwner, `monster moved by ${R2I(dx)} ${R2I(dy)}${turnedBy}`)
-            this.escaper.destroyMake()
-        } else {
-            Text.mkP(this.makerOwner, `monster moved by ${R2I(dx)} ${R2I(dy)}${turnedBy}: click the next monster`)
-        }
+        // no message: the monster is seen where it went
+        this.oneShot && this.escaper.destroyMake()
     }
 
     /** A copy of the monster held where the ghost stands, turned as it is shown; the monster stays held */
@@ -184,13 +183,13 @@ export class MakeMoveMonster extends Make {
             this.orderX - this.frozenX,
             this.orderY - this.frozenY,
             this.angle,
-            this.frozenX,
-            this.frozenY,
+            this.pivotX(),
+            this.pivotY(),
             this.mirrored
         )
         level.isActivated() && copy.createUnit()
+        // no message: the copy is seen where it was pasted
         this.escaper.newAction(new MakeMonsterAction(level, copy))
-        Text.mkP(this.makerOwner, 'monster copied: click again to paste another, without ctrl to move it')
     }
 
     private select = () => {
@@ -362,10 +361,10 @@ export class MakeMoveMonster extends Make {
 
         for (let i = 0; i < this.patrolLines.length; i++) {
             const [x1, y1, x2, y2] = this.patrolSegments[i]
-            turnPointAround(x1, y1, this.frozenX, this.frozenY, this.angle, this.mirrored)
+            turnPointAround(x1, y1, this.pivotX(), this.pivotY(), this.angle, this.mirrored)
             const tx1 = turned.x
             const ty1 = turned.y
-            turnPointAround(x2, y2, this.frozenX, this.frozenY, this.angle, this.mirrored)
+            turnPointAround(x2, y2, this.pivotX(), this.pivotY(), this.angle, this.mirrored)
             MoveLightning(this.patrolLines[i], false, tx1 + dx, ty1 + dy, turned.x + dx, turned.y + dy)
         }
     }
