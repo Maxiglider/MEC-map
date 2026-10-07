@@ -561,10 +561,10 @@ export const initExecuteCommandMake_terrain_saves = () => {
         },
     })
 
-    //-changeEventTerrainSave(cets) <eventId> <newTerrainSaveLabel>
+    //-changeEventTerrainSave(chets) <eventId> <newTerrainSaveLabel>
     registerCommand({
         name: 'changeEventTerrainSave',
-        alias: ['cets'],
+        alias: ['chets'],
         group,
         argDescription: '<eventId> <newTerrainSaveLabel>',
         description: 'Moves a terrain save event to a different terrain save',
