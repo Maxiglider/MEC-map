@@ -22,9 +22,3 @@ What it does:
 Unlike mec-smic-loader, which rebuilds the whole `war3map.imp` from every file of the archive that is not a map file, it only appends: entries the user made in the World Editor are kept as they are.
 
 mpqcli gotchas (0.9.6): `add` names the file after the local file and its `-p` is the folder of the archive, not the name; `extract -f` writes the file under its base name, without its folders; `remove` does not reclaim space, so the archive grows until the World Editor saves it again.
-
-## History
-
-- 2026-10-06: `MEC-marioKart/folder/test-china-circuit.w3m/war3mapMap.blp` → `minimaps\chinaCircuit165.blp` in `1_Test/MEC2.2_base_map_TEST.w3m`.
-- 2026-10-06: the same file, same path, in `MEC-marioKart/mariokart.w3m`.
-- 2026-10-06 22:53: the same file, same path, in the new version of `MEC-marioKart/mariokart.w3m` from Artus.
