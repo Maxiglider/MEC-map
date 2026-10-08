@@ -70,6 +70,16 @@ export const matchesSearchTerm = (searchTerm: string, ...labels: (string | null 
     return false
 }
 
+/** For a list sorted alphabetically: by label, any case, then as written for two that only differ by their case */
+export const compareLabels = (a: string, b: string): number => {
+    const lowerA = a.toLowerCase()
+    const lowerB = b.toLowerCase()
+    if (lowerA !== lowerB) {
+        return lowerA < lowerB ? -1 : 1
+    }
+    return a < b ? -1 : a > b ? 1 : 0
+}
+
 export const handlePaginationArgs = (cmd: string) => {
     // Get all params by splitting on space and removing first element (command name)
     const allParts = cmd.split(' ')

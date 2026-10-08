@@ -1,7 +1,12 @@
 import { Constants } from 'core/01_libraries/Constants'
 import { Text } from 'core/01_libraries/Text'
 import { getUdgMonsterTypes } from '../../../../globals'
-import { handlePaginationArgs, handlePaginationObj, matchesSearchTerm } from '../../06_COMMANDS/Helpers/Pagination'
+import {
+    compareLabels,
+    handlePaginationArgs,
+    handlePaginationObj,
+    matchesSearchTerm,
+} from '../../06_COMMANDS/Helpers/Pagination'
 import { BaseArray } from '../BaseArray'
 import { MonsterType } from '../Monster/MonsterType'
 import { CasterType } from './CasterType'
@@ -98,13 +103,14 @@ export class CasterTypeArray extends BaseArray<CasterType> {
         const { searchTerms, pageNum } = handlePaginationArgs(cmd)
         const searchTerm = searchTerms.join(' ')
 
-        // the ones whose label or alias holds what was typed
-        const matching: { [x: number]: CasterType } = {}
-        for (const [id, casterType] of pairs(this.data)) {
+        // the ones whose label or alias holds what was typed, alphabetically
+        const matching: CasterType[] = []
+        for (const [_, casterType] of pairs(this.data)) {
             if (matchesSearchTerm(searchTerm, casterType.label, casterType.theAlias)) {
-                matching[id] = casterType
+                matching.push(casterType)
             }
         }
+        matching.sort((a, b) => compareLabels(a.label, b.label))
 
         const pag = handlePaginationObj(matching, pageNum)
 

@@ -7,16 +7,24 @@ import { Constants } from 'core/01_libraries/Constants'
 import { Text } from 'core/01_libraries/Text'
 import { globals } from '../../../../globals'
 import { CmdParam, NbParam } from '../../06_COMMANDS/Helpers/Command_functions'
-import { handlePaginationArgs, handlePaginationObj, matchesSearchTerm } from '../../06_COMMANDS/Helpers/Pagination'
+import {
+    compareLabels,
+    handlePaginationArgs,
+    handlePaginationObj,
+    matchesSearchTerm,
+} from '../../06_COMMANDS/Helpers/Pagination'
 import { TerrainTypeMax } from '../../07_TRIGGERS/Modify_terrain_Functions/Terrain_type_max'
 import { BaseArray } from '../BaseArray'
-import { TerrainType, isBurnTerrain, isDeathTerrain } from './TerrainType'
+import { TerrainType, TerrainTypeKind, isBurnTerrain, isDeathTerrain } from './TerrainType'
 import { TerrainTypeBurn } from './TerrainTypeBurn'
 import { TerrainTypeDeath } from './TerrainTypeDeath'
 import { TerrainTypeSlide } from './TerrainTypeSlide'
 import { TerrainTypeWalk } from './TerrainTypeWalk'
 
 //le nombre de terrains du jeu est de 177
+/** The order -displayTerrains lists the kinds of terrains in, each alphabetically */
+const KIND_DISPLAY_ORDER: { [kind in TerrainTypeKind]: number } = { slide: 0, burn: 1, death: 2, walk: 3 }
+
 export class TerrainTypeArray extends BaseArray<TerrainType> {
     constructor() {
         super(true)
@@ -217,13 +225,19 @@ export class TerrainTypeArray extends BaseArray<TerrainType> {
         const { searchTerms, pageNum } = handlePaginationArgs(cmd)
         const searchTerm = searchTerms.join(' ')
 
-        // the ones whose label or alias holds what was typed
-        const matching: { [x: number]: TerrainType } = {}
-        for (const [id, terrainType] of pairs(this.data)) {
+        // the ones whose label or alias holds what was typed: slides first, then burn, death and walk terrains, each
+        // alphabetically
+        const matching: TerrainType[] = []
+        for (const [_, terrainType] of pairs(this.data)) {
             if (matchesSearchTerm(searchTerm, terrainType.label, terrainType.theAlias)) {
-                matching[id] = terrainType
+                matching.push(terrainType)
             }
         }
+        matching.sort((a, b) =>
+            KIND_DISPLAY_ORDER[a.kind] !== KIND_DISPLAY_ORDER[b.kind]
+                ? KIND_DISPLAY_ORDER[a.kind] - KIND_DISPLAY_ORDER[b.kind]
+                : compareLabels(a.label, b.label)
+        )
 
         const pag = handlePaginationObj(matching, pageNum)
 

@@ -5,7 +5,12 @@ import { getUdgLevels, getUdgMonsterTypes } from '../../../../globals'
 import { ServiceManager } from '../../../Services'
 import { MemoryHandler } from '../../../Utils/MemoryHandler'
 import { createPoint } from '../../../Utils/Point'
-import { handlePaginationArgs, handlePaginationObj, matchesSearchTerm } from '../../06_COMMANDS/Helpers/Pagination'
+import {
+    compareLabels,
+    handlePaginationArgs,
+    handlePaginationObj,
+    matchesSearchTerm,
+} from '../../06_COMMANDS/Helpers/Pagination'
 import { BaseArray } from '../BaseArray'
 import type { Level } from '../Level/Level'
 import type { MonsterType } from '../Monster/MonsterType'
@@ -377,19 +382,28 @@ export class MonsterSpawnArray extends BaseArray<MonsterSpawn> {
         const { searchTerms, pageNum } = handlePaginationArgs(cmd)
         const searchTerm = searchTerms.join(' ')
 
-        // the ones whose label holds what was typed, then the previous level's spawns kept alive into this one
-        // (keepAliveForNextLevel), marked as such
-        const lines: { toText: (detailled: boolean) => string }[] = []
+        // the ones whose label holds what was typed, alphabetically, then the previous level's spawns kept alive into
+        // this one (keepAliveForNextLevel), marked as such
+        const ownSpawns: MonsterSpawn[] = []
         for (const [_, spawn] of pairs(this.getAll())) {
-            matchesSearchTerm(searchTerm, spawn.getLabel()) && lines.push(spawn)
+            matchesSearchTerm(searchTerm, spawn.getLabel()) && ownSpawns.push(spawn)
         }
+        ownSpawns.sort((a, b) => compareLabels(a.getLabel(), b.getLabel()))
+
+        const keptSpawns: MonsterSpawn[] = []
         const previousLevel = getUdgLevels().get(this.level.getId() - 1)
         for (const [_, spawn] of pairs(previousLevel ? previousLevel.monsterSpawns.getAll() : {})) {
-            if (spawn.getKeepAliveForNextLevel() && matchesSearchTerm(searchTerm, spawn.getLabel())) {
-                lines.push({
-                    toText: (detailled: boolean) => spawn.toText(detailled) + ' |cffffcc00(from the previous level)|r',
-                })
-            }
+            spawn.getKeepAliveForNextLevel() &&
+                matchesSearchTerm(searchTerm, spawn.getLabel()) &&
+                keptSpawns.push(spawn)
+        }
+        keptSpawns.sort((a, b) => compareLabels(a.getLabel(), b.getLabel()))
+
+        const lines: { toText: (detailled: boolean) => string }[] = [...ownSpawns]
+        for (const spawn of keptSpawns) {
+            lines.push({
+                toText: (detailled: boolean) => spawn.toText(detailled) + ' |cffffcc00(from the previous level)|r',
+            })
         }
 
         const pag = handlePaginationObj(lines, pageNum, detailled)

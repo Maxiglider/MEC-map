@@ -2,7 +2,12 @@ import { MemoryHandler } from 'Utils/MemoryHandler'
 import { arrayPush } from 'core/01_libraries/Basic_functions'
 import { Constants } from 'core/01_libraries/Constants'
 import { Text } from 'core/01_libraries/Text'
-import { handlePaginationArgs, handlePaginationObj, matchesSearchTerm } from '../../06_COMMANDS/Helpers/Pagination'
+import {
+    compareLabels,
+    handlePaginationArgs,
+    handlePaginationObj,
+    matchesSearchTerm,
+} from '../../06_COMMANDS/Helpers/Pagination'
 import { BaseArray } from '../BaseArray'
 import type { Level } from '../Level/Level'
 import { Region } from './Region'
@@ -114,13 +119,14 @@ export class RegionArray extends BaseArray<Region> {
         const { searchTerms, pageNum } = handlePaginationArgs(cmd)
         const searchTerm = searchTerms.join(' ')
 
-        // the ones whose label holds what was typed
-        const matching: { [x: number]: Region } = {}
-        for (const [id, region] of pairs(this.data)) {
+        // the ones whose label holds what was typed, alphabetically
+        const matching: Region[] = []
+        for (const [_, region] of pairs(this.data)) {
             if (matchesSearchTerm(searchTerm, region.getLabel())) {
-                matching[id] = region
+                matching.push(region)
             }
         }
+        matching.sort((a, b) => compareLabels(a.getLabel(), b.getLabel()))
 
         const pag = handlePaginationObj(matching, pageNum)
 

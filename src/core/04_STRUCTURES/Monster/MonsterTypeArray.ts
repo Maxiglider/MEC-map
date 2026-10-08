@@ -1,6 +1,11 @@
 import { Constants } from 'core/01_libraries/Constants'
 import { Text } from 'core/01_libraries/Text'
-import { handlePaginationArgs, handlePaginationObj, matchesSearchTerm } from '../../06_COMMANDS/Helpers/Pagination'
+import {
+    compareLabels,
+    handlePaginationArgs,
+    handlePaginationObj,
+    matchesSearchTerm,
+} from '../../06_COMMANDS/Helpers/Pagination'
 import { BaseArray } from '../BaseArray'
 import { MonsterType } from './MonsterType'
 
@@ -129,13 +134,14 @@ export class MonsterTypeArray extends BaseArray<MonsterType> {
         const { searchTerms, pageNum } = handlePaginationArgs(cmd)
         const searchTerm = searchTerms.join(' ')
 
-        // the types whose label or alias holds what was typed
-        const matching: { [x: number]: MonsterType } = {}
-        for (const [id, monsterType] of pairs(this.data)) {
+        // the ones whose label or alias holds what was typed, alphabetically
+        const matching: MonsterType[] = []
+        for (const [_, monsterType] of pairs(this.data)) {
             if (matchesSearchTerm(searchTerm, monsterType.label, monsterType.theAlias)) {
-                matching[id] = monsterType
+                matching.push(monsterType)
             }
         }
+        matching.sort((a, b) => compareLabels(a.label, b.label))
 
         const pag = handlePaginationObj(matching, pageNum)
 
