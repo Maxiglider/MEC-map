@@ -587,7 +587,13 @@ export class MonsterType {
 
     toText = (): string => {
         let space = '   '
-        let display = udg_colorCode[Constants.RED] + this.label + (this.theAlias ? ' ' + this.theAlias : '') + " : '"
+        // the label and its alias in the colour of the make texts, the rest in red
+        let display =
+            Text.MAKE_TEXT_COLORCODE +
+            this.label +
+            (this.theAlias ? ' ' + this.theAlias : '') +
+            udg_colorCode[Constants.RED] +
+            " : '"
         let scaleDisplay: string
         let heightDisplay: string
         if (this.scale === -1) {
