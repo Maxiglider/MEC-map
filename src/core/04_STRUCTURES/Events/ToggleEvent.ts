@@ -15,21 +15,27 @@ export type ToggleEventPeriodicInterval = number | { time1: number; time2: numbe
 /**
  * An event switching something between two states - a terrain save applied or not (TerrainSaveEvent), a monster spawn
  * running or paused (MonsterSpawnEvent) - when its condition happens: after a delay, toggling it periodically, or
- * reverting it once a duration later. A subclass says what its action and the opposite one do.
+ * reverting it once a duration later, a touched monster usable again a reset delay after that. A subclass says what its action and the opposite one do.
  */
 export abstract class ToggleEvent {
     condition: ToggleEventCondition
-    delay?: number
+    // Seconds between the condition and the action
+    actionDelay?: number
     periodicInterval?: ToggleEventPeriodicInterval
     // Seconds after the (first) fire to automatically perform the opposite action once, independently of period.
     duration?: number
+    // Seconds a monsterTouch event stays locked, its monster transparent, after duration reverted its action: the
+    // touched monster usable again only then. Only with monsterTouch and duration, the commands make sure.
+    resetDelay?: number
 
     private hookId: number | null = null
-    // Only used for the one-shot wait before fire()'s initial action (the `delay` field).
+    // Only used for the one-shot wait before fire()'s initial action (the `actionDelay` field).
     private timer: Timer | null = null
     // Separate from `timer`: duration's revert fires once, independently, alongside a periodic loop, so it
     // can't share the same slot as the delay/periodic timer without the two clobbering each other.
     private durationTimer: Timer | null = null
+    // The wait of resetDelay, between duration's revert and the event released
+    private resetTimer: Timer | null = null
     // The periodic toggle is two periodic timers sharing the same interval (time1 + time2), one delayed by
     // time1 relative to the other via a third one-shot timer - see startPeriodic(). Both timers just call
     // toggle() (state-flip, not a fixed direction), so their interleaved firings naturally produce
@@ -48,15 +54,17 @@ export abstract class ToggleEvent {
 
     constructor(
         condition: ToggleEventCondition,
-        delay?: number,
+        actionDelay?: number,
         periodicInterval?: ToggleEventPeriodicInterval,
         duration?: number,
+        resetDelay?: number,
         enabled = true
     ) {
         this.condition = condition
-        this.delay = delay
+        this.actionDelay = actionDelay
         this.periodicInterval = periodicInterval
         this.duration = duration
+        this.resetDelay = resetDelay
         this.enabled = enabled
     }
 
@@ -143,6 +151,8 @@ export abstract class ToggleEvent {
     stop(): void {
         this.destroyTimer()
         this.destroyDurationTimer()
+        this.resetTimer?.destroy()
+        this.resetTimer = null
         this.setRunning(false)
     }
 
@@ -197,8 +207,8 @@ export abstract class ToggleEvent {
             }
         }
 
-        if (this.delay !== undefined) {
-            this.timer = createTimer(this.delay, false, onFired)
+        if (this.actionDelay !== undefined) {
+            this.timer = createTimer(this.actionDelay, false, onFired)
         } else {
             onFired()
         }
@@ -206,8 +216,17 @@ export abstract class ToggleEvent {
 
     private performDurationRevert(): void {
         this.destroyTimer()
-        this.setRunning(false)
         this.performOppositeAction()
+
+        if (this.resetDelay === undefined || this.condition.kind !== 'monsterTouch') {
+            this.setRunning(false)
+            return
+        }
+
+        this.resetTimer = createTimer(this.resetDelay, false, () => {
+            this.resetTimer = null
+            this.setRunning(false)
+        })
     }
 
     // Independent of delay/period: once the (possibly delayed) main action has fired, automatically perform

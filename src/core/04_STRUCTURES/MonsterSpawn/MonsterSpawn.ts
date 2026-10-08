@@ -414,10 +414,12 @@ export class MonsterSpawn implements SpawnWalkOwner {
     addEvent = (
         condition: ToggleEventCondition,
         action: MonsterSpawnEventAction,
-        delay?: number,
+        actionDelay?: number,
         periodicInterval?: ToggleEventPeriodicInterval,
-        duration?: number
-    ): MonsterSpawnEvent => this.events.new(this, condition, action, delay, periodicInterval, duration)
+        duration?: number,
+        resetDelay?: number
+    ): MonsterSpawnEvent =>
+        this.events.new(this, condition, action, actionDelay, periodicInterval, duration, resetDelay)
 
     removeEvent = (eventId: number): boolean => this.events.destroyOne(eventId)
 

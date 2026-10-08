@@ -26,13 +26,23 @@ export class MonsterSpawnEventArray extends BaseArray<MonsterSpawnEvent> {
         monsterSpawn: MonsterSpawn,
         condition: ToggleEventCondition,
         action: MonsterSpawnEventAction,
-        delay?: number,
+        actionDelay?: number,
         periodicInterval?: ToggleEventPeriodicInterval,
         duration?: number,
+        resetDelay?: number,
         enabled = true,
         register = true
     ): MonsterSpawnEvent => {
-        const event = new MonsterSpawnEvent(monsterSpawn, condition, action, delay, periodicInterval, duration, enabled)
+        const event = new MonsterSpawnEvent(
+            monsterSpawn,
+            condition,
+            action,
+            actionDelay,
+            periodicInterval,
+            duration,
+            resetDelay,
+            enabled
+        )
         this._new(event)
         register ? event.register() : loadedEventsToRegister.push(event)
 
@@ -45,9 +55,10 @@ export class MonsterSpawnEventArray extends BaseArray<MonsterSpawnEvent> {
                 monsterSpawn,
                 eventJson.condition,
                 eventJson.action,
-                eventJson.delay,
+                eventJson.actionDelay ?? eventJson.delay,
                 eventJson.periodicInterval,
                 eventJson.duration,
+                eventJson.resetDelay,
                 eventJson.enabled,
                 false
             )

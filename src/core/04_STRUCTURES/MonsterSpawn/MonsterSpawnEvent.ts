@@ -6,7 +6,7 @@ export type MonsterSpawnEventAction = 'resume' | 'pause'
 
 /**
  * Pauses or resumes a monster spawn when its condition happens, as a terrain save event applies or unapplies its
- * terrain save - delay, period and duration alike. No onLvlEnd: a spawn stops when its level ends, and its events
+ * terrain save - action delay, period, duration and reset delay alike. No onLvlEnd: a spawn stops when its level ends, and its events
  * with it (stop()), so a cycle never runs on into another level.
  */
 export class MonsterSpawnEvent extends ToggleEvent {
@@ -21,12 +21,13 @@ export class MonsterSpawnEvent extends ToggleEvent {
         monsterSpawn: MonsterSpawn,
         condition: ToggleEventCondition,
         action: MonsterSpawnEventAction,
-        delay?: number,
+        actionDelay?: number,
         periodicInterval?: ToggleEventPeriodicInterval,
         duration?: number,
+        resetDelay?: number,
         enabled = true
     ) {
-        super(condition, delay, periodicInterval, duration, enabled)
+        super(condition, actionDelay, periodicInterval, duration, resetDelay, enabled)
         this.id = MonsterSpawnEvent.getNextId()
         this.monsterSpawn = monsterSpawn
         this.action = action
@@ -48,7 +49,8 @@ export class MonsterSpawnEvent extends ToggleEvent {
         this.monsterSpawn.isPaused() ? this.monsterSpawn.resume() : this.monsterSpawn.pause()
     }
 
-    // Pausing or resuming it again does nothing: the touched monster stays used until the spawn's level ends
+    // Pausing or resuming it again does nothing: the touched monster stays used until the spawn's level ends, or
+    // until duration reverts the action (and resetDelay is waited)
     protected isTouchableAgainAfterFiring(): boolean {
         return false
     }
@@ -65,9 +67,10 @@ export class MonsterSpawnEvent extends ToggleEvent {
         output.id = this.id
         output.condition = this.condition
         output.action = this.action
-        output.delay = this.delay
+        output.actionDelay = this.actionDelay
         output.periodicInterval = this.periodicInterval
         output.duration = this.duration
+        output.resetDelay = this.resetDelay
         output.enabled = this.isEnabled()
 
         return output

@@ -99,6 +99,10 @@ export const formatTerrainSaveEventConditionText = (condition: TerrainSaveEventC
     }
 }
 
+// resetDelay waits after duration reverted the action, before a touched monster is usable again: nothing else to wait
+// after, nor anything touched again, without both
+export const RESET_DELAY_REQUIREMENT = 'resetDelay requires a mobTouch event with a duration'
+
 // For createTerrainSaveEvent/editTerrainSaveEvent's onLvlEnd=/onLvlEnd field: apply|a, unapply|u or stop, any case -
 // null on invalid input.
 export const parseOnLvlEndValue = (value: string): TerrainSaveEventOnLvlEnd | null => {
@@ -136,14 +140,17 @@ export const formatPeriodicIntervalValue = (periodicInterval: TerrainSaveEventPe
 
 const formatTerrainSaveEventTimingText = (event: TerrainSaveEvent): string => {
     let text = ''
-    if (event.delay !== undefined) {
-        text += `, delay ${event.delay}s`
+    if (event.actionDelay !== undefined) {
+        text += `, actionDelay ${event.actionDelay}s`
     }
     if (event.periodicInterval !== undefined) {
         text += `, period ${formatPeriodicIntervalValue(event.periodicInterval)}`
     }
     if (event.duration !== undefined) {
         text += `, duration ${event.duration}s`
+    }
+    if (event.resetDelay !== undefined) {
+        text += `, resetDelay ${event.resetDelay}s`
     }
     if (event.onLvlEnd !== undefined) {
         text += `, onLvlEnd ${event.onLvlEnd}`
@@ -193,9 +200,10 @@ export const displayTerrainSaveEventDetail = (event: TerrainSaveEvent, p: player
     text += `${grey}    terrain save: |r${levelPrefix}${udg_colorCode[Constants.RED]}${event.terrainSave.getLabel()}|r\n`
     text += `${grey}    condition: |r${makeColor}${formatTerrainSaveEventConditionText(event.condition)}|r\n`
     text += `${grey}    action: |r${makeColor}${event.action}|r\n`
-    text += `${grey}    delay: |r${makeColor}${event.delay !== undefined ? event.delay + 's' : 'none'}|r\n`
+    text += `${grey}    actionDelay: |r${makeColor}${event.actionDelay !== undefined ? event.actionDelay + 's' : 'none'}|r\n`
     text += `${grey}    period: |r${makeColor}${event.periodicInterval !== undefined ? formatPeriodicIntervalValue(event.periodicInterval) : 'none'}|r\n`
     text += `${grey}    duration: |r${makeColor}${event.duration !== undefined ? event.duration + 's' : 'none'}|r\n`
+    text += `${grey}    resetDelay: |r${makeColor}${event.resetDelay !== undefined ? event.resetDelay + 's' : 'none'}|r\n`
     text += `${grey}    onLvlEnd: |r${makeColor}${event.onLvlEnd ?? 'none'}|r`
 
     Text.P_timed(p, Constants.TERRAIN_DATA_DISPLAY_TIME, text)

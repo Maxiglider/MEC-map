@@ -51,6 +51,7 @@ const parseCmdContext = (cmd: string) => {
         param5: string
         param6: string
         param7: string
+        param8: string
     }>()
 
     obj.cmd = cmd
@@ -65,6 +66,7 @@ const parseCmdContext = (cmd: string) => {
     obj.param5 = CmdParam(cmd, 5)
     obj.param6 = CmdParam(cmd, 6)
     obj.param7 = CmdParam(cmd, 7)
+    obj.param8 = CmdParam(cmd, 8)
 
     return obj
 }

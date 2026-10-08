@@ -14,7 +14,7 @@ import {
     formatMonsterSpawnEventSummaryLine,
     parseMonsterSpawnEventAction,
 } from '../Helpers/Command_functions-monsterSpawnEvents'
-import { parsePeriodicIntervalValue } from '../Helpers/Command_functions-terrainSaves'
+import { parsePeriodicIntervalValue, RESET_DELAY_REQUIREMENT } from '../Helpers/Command_functions-terrainSaves'
 import { handlePagination } from '../Helpers/Pagination'
 
 /**
@@ -28,17 +28,17 @@ export const initExecuteCommandMake_spawn_events = () => {
     const UNKNOWN_SPAWN = 'unknown monster spawn in this level'
     const UNKNOWN_EVENT = "this monster spawn event doesn't exist"
 
-    //-createMonsterSpawnEvent(crmse) <monsterSpawnLabel> resume|r|pause|p lvlStart|lvlEnd|mobTouch|mobDeath [delay=<seconds>] [period=<seconds>|<time1>-<time2>] [duration=<seconds>]
+    //-createMonsterSpawnEvent(crmse) <monsterSpawnLabel> resume|r|pause|p lvlStart|lvlEnd|mobTouch|mobDeath [actionDelay=<seconds>] [period=<seconds>|<time1>-<time2>] [duration=<seconds>] [resetDelay=<seconds>]
     registerCommand({
         name: 'createMonsterSpawnEvent',
         alias: ['crmse'],
         group,
         argDescription:
-            '<monsterSpawnLabel> resume|r|pause|p lvlStart|lvlEnd|mobTouch|mobDeath [delay=<seconds>] [period=<seconds>|<time1>-<time2>] [duration=<seconds>]',
+            '<monsterSpawnLabel> resume|r|pause|p lvlStart|lvlEnd|mobTouch|mobDeath [actionDelay=<seconds>] [period=<seconds>|<time1>-<time2>] [duration=<seconds>] [resetDelay=<seconds>]',
         description:
-            'Creates an event that automatically resumes/pauses a monster spawn of your level. For lvlStart/lvlEnd, the level used is the spawn\'s own level. For "mobTouch" (a hero touching it) and "mobDeath" (its unit dying, whatever kills it), click on a monster to target it. Period toggles resume/pause repeatedly: <time1>-<time2> toggles asymmetrically (period=N means "N/2-N/2"). Duration auto-reverts the action that many seconds after it fires. The event only acts while its spawn runs, and stops when the spawn stops with its level.',
-        cb: ({ nbParam, param1, param2, param3, param4, param5, param6 }, escaper) => {
-            if (nbParam < 3 || nbParam > 6) {
+            'Creates an event that automatically resumes/pauses a monster spawn of your level. For lvlStart/lvlEnd, the level used is the spawn\'s own level. For "mobTouch" (a hero touching it) and "mobDeath" (its unit dying, whatever kills it), click on a monster to target it. Period toggles resume/pause repeatedly: <time1>-<time2> toggles asymmetrically (period=N means "N/2-N/2"). Duration auto-reverts the action that many seconds after it fires. resetDelay (mobTouch with a duration only) keeps the touched monster unusable that many seconds after the revert. The event only acts while its spawn runs, and stops when the spawn stops with its level.',
+        cb: ({ nbParam, param1, param2, param3, param4, param5, param6, param7 }, escaper) => {
+            if (nbParam < 3 || nbParam > 7) {
                 return USAGE
             }
 
@@ -66,10 +66,11 @@ export const initExecuteCommandMake_spawn_events = () => {
                 return USAGE
             }
 
-            let delay: number | undefined
+            let actionDelay: number | undefined
             let periodic: ToggleEventPeriodicInterval | undefined
             let duration: number | undefined
-            for (const rawParam of [param4, param5, param6]) {
+            let resetDelay: number | undefined
+            for (const rawParam of [param4, param5, param6, param7]) {
                 if (rawParam === '') {
                     continue
                 }
@@ -93,19 +94,27 @@ export const initExecuteCommandMake_spawn_events = () => {
                     return USAGE
                 }
 
-                if (parsed.key === 'delay') {
-                    delay = value
-                } else if (parsed.key === 'duration') {
+                const key = parsed.key.toLowerCase()
+                if (key === 'actiondelay') {
+                    actionDelay = value
+                } else if (key === 'duration') {
                     duration = value
+                } else if (key === 'resetdelay') {
+                    resetDelay = value
                 } else {
                     return USAGE
                 }
             }
 
+            if (resetDelay !== undefined && (kind !== 'monsterTouch' || duration === undefined)) {
+                Text.erP(escaper.getPlayer(), RESET_DELAY_REQUIREMENT)
+                return true
+            }
+
             if (kind === 'monsterTouch' || kind === 'monsterDeath') {
                 const make = escaper.makeSelectMonsterForEvent(monsterId => {
                     const condition: ToggleEventCondition = { kind, monsterId }
-                    const event = monsterSpawn.addEvent(condition, action, delay, periodic, duration)
+                    const event = monsterSpawn.addEvent(condition, action, actionDelay, periodic, duration, resetDelay)
                     Text.mkP(escaper.getPlayer(), `monster spawn event #${event.getId()} created`)
                 })
 
@@ -120,7 +129,7 @@ export const initExecuteCommandMake_spawn_events = () => {
             const levelNum = monsterSpawn.level?.id ?? escaper.getMakingLevel().id
             const condition: ToggleEventCondition = { kind, levelNum }
 
-            const event = monsterSpawn.addEvent(condition, action, delay, periodic, duration)
+            const event = monsterSpawn.addEvent(condition, action, actionDelay, periodic, duration)
             Text.mkP(escaper.getPlayer(), `monster spawn event #${event.getId()} created`)
             return true
         },
@@ -188,14 +197,14 @@ export const initExecuteCommandMake_spawn_events = () => {
         },
     })
 
-    //-editMonsterSpawnEvent(emse) <eventId> action|delay|period|duration|lvl|mob|enable|disable [<value>]
+    //-editMonsterSpawnEvent(emse) <eventId> action|actionDelay|period|duration|resetDelay|lvl|mob|enable|disable [<value>]
     registerCommand({
         name: 'editMonsterSpawnEvent',
         alias: ['emse'],
         group,
-        argDescription: '<eventId> action|delay|period|duration|lvl|mob|enable|disable [<value>]',
+        argDescription: '<eventId> action|actionDelay|period|duration|resetDelay|lvl|mob|enable|disable [<value>]',
         description:
-            'Edits a monster spawn event. action: resume|r|pause|p. delay/duration: <seconds>|none. period: <seconds>|<time1>-<time2>|none (see createMonsterSpawnEvent for the asymmetric <time1>-<time2> semantics). lvl (levelStart/levelEnd events only): <levelNum>|current|c. mob (monsterTouch and monsterDeath events only): click on a hand-placed monster to retarget, no value typed. enable/disable: no value typed - disable freezes the event (cancels any running delay/period/duration timer without resuming/pausing), enable just resumes listening for the next trigger',
+            'Edits a monster spawn event. action: resume|r|pause|p. actionDelay/duration: <seconds>|none (removing the duration removes resetDelay). resetDelay: <seconds>|none, mobTouch events with a duration only. period: <seconds>|<time1>-<time2>|none (see createMonsterSpawnEvent for the asymmetric <time1>-<time2> semantics). lvl (levelStart/levelEnd events only): <levelNum>|current|c. mob (monsterTouch and monsterDeath events only): click on a hand-placed monster to retarget, no value typed. enable/disable: no value typed - disable freezes the event (cancels any running actionDelay/period/duration/resetDelay timer without resuming/pausing), enable just resumes listening for the next trigger',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
             if (nbParam < 2 || nbParam > 3 || !IsPositiveInteger(param1)) {
                 return USAGE
@@ -256,7 +265,11 @@ export const initExecuteCommandMake_spawn_events = () => {
                     return USAGE
                 }
                 event.action = action
-            } else if (field === 'delay' || field === 'duration') {
+            } else if (
+                field.toLowerCase() === 'actiondelay' ||
+                field === 'duration' ||
+                field.toLowerCase() === 'resetdelay'
+            ) {
                 let value: number | undefined
                 if (param3 !== 'none') {
                     value = S2R(param3)
@@ -265,11 +278,27 @@ export const initExecuteCommandMake_spawn_events = () => {
                     }
                 }
 
+                if (
+                    field.toLowerCase() === 'resetdelay' &&
+                    value !== undefined &&
+                    (event.condition.kind !== 'monsterTouch' || event.duration === undefined)
+                ) {
+                    Text.erP(escaper.getPlayer(), RESET_DELAY_REQUIREMENT)
+                    return true
+                }
+
                 event.unregister()
-                if (field === 'delay') {
-                    event.delay = value
-                } else {
+                if (field.toLowerCase() === 'actiondelay') {
+                    event.actionDelay = value
+                } else if (field === 'duration') {
                     event.duration = value
+                    // nothing to wait after any more
+                    if (value === undefined && event.resetDelay !== undefined) {
+                        event.resetDelay = undefined
+                        Text.mkP(escaper.getPlayer(), 'resetDelay removed with the duration')
+                    }
+                } else {
+                    event.resetDelay = value
                 }
                 event.register()
             } else if (field === 'period') {

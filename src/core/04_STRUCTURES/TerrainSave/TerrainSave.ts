@@ -82,11 +82,13 @@ export class TerrainSave {
     addEvent = (
         condition: TerrainSaveEventCondition,
         action: TerrainSaveEventAction,
-        delay?: number,
+        actionDelay?: number,
         periodicInterval?: TerrainSaveEventPeriodicInterval,
         duration?: number,
-        onLvlEnd?: TerrainSaveEventOnLvlEnd
-    ): TerrainSaveEvent => this.events.new(this, condition, action, delay, periodicInterval, duration, onLvlEnd)
+        onLvlEnd?: TerrainSaveEventOnLvlEnd,
+        resetDelay?: number
+    ): TerrainSaveEvent =>
+        this.events.new(this, condition, action, actionDelay, periodicInterval, duration, onLvlEnd, true, resetDelay)
 
     removeEvent = (eventId: number): boolean => this.events.destroyOne(eventId)
 

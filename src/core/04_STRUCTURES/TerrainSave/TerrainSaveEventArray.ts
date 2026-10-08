@@ -19,21 +19,23 @@ export class TerrainSaveEventArray extends BaseArray<TerrainSaveEvent> {
         terrainSave: TerrainSave,
         condition: TerrainSaveEventCondition,
         action: TerrainSaveEventAction,
-        delay?: number,
+        actionDelay?: number,
         periodicInterval?: TerrainSaveEventPeriodicInterval,
         duration?: number,
         onLvlEnd?: TerrainSaveEventOnLvlEnd,
-        enabled = true
+        enabled = true,
+        resetDelay?: number
     ): TerrainSaveEvent => {
         const event = new TerrainSaveEvent(
             terrainSave,
             condition,
             action,
-            delay,
+            actionDelay,
             periodicInterval,
             duration,
             onLvlEnd,
-            enabled
+            enabled,
+            resetDelay
         )
         this._new(event)
         event.register()
@@ -47,11 +49,13 @@ export class TerrainSaveEventArray extends BaseArray<TerrainSaveEvent> {
                 terrainSave,
                 eventJson.condition,
                 eventJson.action,
-                eventJson.delay,
+                // "delay" before it was named actionDelay
+                eventJson.actionDelay ?? eventJson.delay,
                 eventJson.periodicInterval,
                 eventJson.duration,
                 eventJson.onLvlEnd,
-                eventJson.enabled
+                eventJson.enabled,
+                eventJson.resetDelay
             )
         }
     }

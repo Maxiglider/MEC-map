@@ -23,11 +23,11 @@ A `MonsterSpawn` is constructed with a label, a `MonsterType`, a `MECRegion` (th
 
 ## Events (`MonsterSpawnEvent`)
 
-A spawn's events pause or resume it when their condition happens, as terrain save events apply or unapply a terrain save: both extend `ToggleEvent` (`src/core/04_STRUCTURES/Events/ToggleEvent.ts`), which holds the conditions (`levelStart`/`levelEnd` of a level, `monsterTouch`/`monsterDeath` of a hand-placed monster), the `delay`, the `period` toggling the state, the `duration` reverting it once, and the lock of a touched monster, shown transparent while its event runs.
+A spawn's events pause or resume it when their condition happens, as terrain save events apply or unapply a terrain save: both extend `ToggleEvent` (`src/core/04_STRUCTURES/Events/ToggleEvent.ts`), which holds the conditions (`levelStart`/`levelEnd` of a level, `monsterTouch`/`monsterDeath` of a hand-placed monster), the `actionDelay` before the action, the `period` toggling the state, the `duration` reverting it once, and the lock of a touched monster, shown transparent while its event runs - kept `resetDelay` seconds more after the duration's revert, which only a `monsterTouch` event with a `duration` takes (`delay` was the name of `actionDelay` before, still read from saved data).
 
 - **Actions** — `resume` or `pause` (`pause()` without removing the monsters walking).
 - **No `onLvlEnd`** — a spawn stops when its level ends, and its events' cycles are cancelled with it (`stopEvents()`, from `MonsterSpawnArray.deactivate` and when a carried-over spawn stops). An event only acts while its spawn runs (`canFire`), so a `levelEnd` of its own level does nothing - unless the spawn is kept alive for the next level.
-- **Locked once touched** — a `monsterTouch` event with no period nor duration stays locked after firing, its monster transparent, until its spawn stops with its level: pausing or resuming again would do nothing.
+- **Locked once touched** — a `monsterTouch` event with no period nor duration stays locked after firing, its monster transparent, until its spawn stops with its level: pausing or resuming again would do nothing. With a duration, it is released by the revert, `resetDelay` seconds later if set.
 - **Loading** — `MonsterSpawnArray.newFromJson` creates them unregistered; `LevelArray.newFromJson` hooks them once every level is loaded (`registerLoadedMonsterSpawnEvents`), a `levelStart` event being possibly of a level loaded after its spawn's.
 - **Lookups** — by id and by targeted monster across every level's spawns: `LevelArray.findMonsterSpawnEventById` / `findMonsterSpawnEventsByMonsterId`, the latter fired with the terrain save events by `onEscaperTouchingMonster` and `Terrain_save_monster_death`.
 
@@ -122,28 +122,28 @@ A spawn can own multiple **hide regions** (`hideRegions: { [regionId]: MECRegion
 
 Don't hand-transcribe the full list — run `yarn generate-help` (see [CLAUDE.md](../CLAUDE.md)). All monster-spawn commands are `'make'`-tier, defined in `src/core/06_COMMANDS/Commands/4_make_spawns.ts`:
 
-| Command                                                                 | Purpose                                                                                                  |
-| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `createMonsterSpawn` (`crmsp`)                                          | Create a new spawn: label, monster type, zone kind, optional frequency (0.1–30) and direction mode.      |
-| `setMonsterSpawnLabel` (`setmsl`)                                       | Rename.                                                                                                  |
-| `setMonsterSpawnMonster` (`setmsm`)                                     | Change which `MonsterType` it spawns.                                                                    |
-| `setMonsterSpawnZone` (`setmsz`)                                        | Redefine the zone shape/position via clicks.                                                             |
-| `setMonsterSpawnFrequency` (`setmsf`)                                   | Spawn ticks per second (0.1–30).                                                                         |
-| `setMonsterSpawnAmount` (`setmsa`)                                      | Units created per tick (1–500).                                                                          |
-| `setMonsterSpawnOffset` (`setmso`)                                      | Distance between units within one tick (0–16384).                                                        |
-| `setMonsterSpawnFixedSpawnOffset` (`setmsfso`)                          | Deterministic spacing between spawns, a number or `"auto"` (0–16384).                                    |
-| `setMonsterSpawnFixedSpawnOffsetBounce` (`setmsfsob`)                   | Toggle ping-pong at zone bounds (requires fixed offset).                                                 |
-| `setMonsterSpawnFixedSpawnOffsetMirrored` (`setmsfsom`)                 | Toggle mirrored alternation (requires fixed offset).                                                     |
-| `setMonsterSpawnInitialDelay` (`setmsid`)                               | Seconds before the spawn starts ticking (1–10).                                                          |
-| `setMonsterSpawnPausedByDefault` (`setmspbd`)                           | Paused at each start of its level, until a trigger resumes it (`resume()`).                              |
-| `setMonsterSpawnTimedUnspawn` (`setmstu`)                               | Auto-despawn after N seconds instead of on zone-leave (0 disables).                                      |
-| `setMonsterSpawnMonsterDirectionMode` (`setmsmdm`)                      | `straight` or `random` (no effect on `line` zones).                                                      |
-| `createMonsterSpawnEvent` (`crmse`)                                     | Event resuming/pausing the spawn: `lvlStart`\|`lvlEnd`\|`mobTouch`\|`mobDeath`, delay, period, duration. |
-| `editMonsterSpawnEvent` (`emse`)                                        | Edit an event's action, timings, level or monster, or enable/disable it.                                 |
-| `removeMonsterSpawnEvent` (`remmse`)                                    | Remove an event.                                                                                         |
-| `changeEventMonsterSpawn` (`chems`)                                     | Move an event to another spawn of the level.                                                             |
-| `displayMonsterSpawnEvent` (`dmse`)                                     | List events (by spawn, level or all), or one in detail.                                                  |
-| `createMonsterSpawnDeadZone` (`crmsdz`)                                 | Add a dead/hide zone (`horizRect`\|`rect`\|`parallelogram`\|`trapeze`\|`circle`\|`line`).                |
-| `deleteMonsterSpawnDeadZones` (`delmsdz`)                               | Remove dead zones, one-by-one (`clicks`, smallest-area priority) or `all`.                               |
-| `displayMonsterSpawns` / `displayMonsterSpawnsDetailled` (`dms`/`dmsd`) | Paginated listing for the current level.                                                                 |
-| `deleteMonsterSpawn` (`delms`)                                          | Remove entirely.                                                                                         |
+| Command                                                                 | Purpose                                                                                                                    |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `createMonsterSpawn` (`crmsp`)                                          | Create a new spawn: label, monster type, zone kind, optional frequency (0.1–30) and direction mode.                        |
+| `setMonsterSpawnLabel` (`setmsl`)                                       | Rename.                                                                                                                    |
+| `setMonsterSpawnMonster` (`setmsm`)                                     | Change which `MonsterType` it spawns.                                                                                      |
+| `setMonsterSpawnZone` (`setmsz`)                                        | Redefine the zone shape/position via clicks.                                                                               |
+| `setMonsterSpawnFrequency` (`setmsf`)                                   | Spawn ticks per second (0.1–30).                                                                                           |
+| `setMonsterSpawnAmount` (`setmsa`)                                      | Units created per tick (1–500).                                                                                            |
+| `setMonsterSpawnOffset` (`setmso`)                                      | Distance between units within one tick (0–16384).                                                                          |
+| `setMonsterSpawnFixedSpawnOffset` (`setmsfso`)                          | Deterministic spacing between spawns, a number or `"auto"` (0–16384).                                                      |
+| `setMonsterSpawnFixedSpawnOffsetBounce` (`setmsfsob`)                   | Toggle ping-pong at zone bounds (requires fixed offset).                                                                   |
+| `setMonsterSpawnFixedSpawnOffsetMirrored` (`setmsfsom`)                 | Toggle mirrored alternation (requires fixed offset).                                                                       |
+| `setMonsterSpawnInitialDelay` (`setmsid`)                               | Seconds before the spawn starts ticking (1–10).                                                                            |
+| `setMonsterSpawnPausedByDefault` (`setmspbd`)                           | Paused at each start of its level, until a trigger resumes it (`resume()`).                                                |
+| `setMonsterSpawnTimedUnspawn` (`setmstu`)                               | Auto-despawn after N seconds instead of on zone-leave (0 disables).                                                        |
+| `setMonsterSpawnMonsterDirectionMode` (`setmsmdm`)                      | `straight` or `random` (no effect on `line` zones).                                                                        |
+| `createMonsterSpawnEvent` (`crmse`)                                     | Event resuming/pausing the spawn: `lvlStart`\|`lvlEnd`\|`mobTouch`\|`mobDeath`, actionDelay, period, duration, resetDelay. |
+| `editMonsterSpawnEvent` (`emse`)                                        | Edit an event's action, timings, level or monster, or enable/disable it.                                                   |
+| `removeMonsterSpawnEvent` (`remmse`)                                    | Remove an event.                                                                                                           |
+| `changeEventMonsterSpawn` (`chems`)                                     | Move an event to another spawn of the level.                                                                               |
+| `displayMonsterSpawnEvent` (`dmse`)                                     | List events (by spawn, level or all), or one in detail.                                                                    |
+| `createMonsterSpawnDeadZone` (`crmsdz`)                                 | Add a dead/hide zone (`horizRect`\|`rect`\|`parallelogram`\|`trapeze`\|`circle`\|`line`).                                  |
+| `deleteMonsterSpawnDeadZones` (`delmsdz`)                               | Remove dead zones, one-by-one (`clicks`, smallest-area priority) or `all`.                                                 |
+| `displayMonsterSpawns` / `displayMonsterSpawnsDetailled` (`dms`/`dmsd`) | Paginated listing for the current level.                                                                                   |
+| `deleteMonsterSpawn` (`delms`)                                          | Remove entirely.                                                                                                           |

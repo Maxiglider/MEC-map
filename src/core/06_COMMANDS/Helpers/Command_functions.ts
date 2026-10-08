@@ -438,7 +438,7 @@ export const glowCb = (escaper: Escaper, glow: boolean) => {
     escaper.setGlow(glow)
 }
 
-// For example for -createTerrainSaveEvent/-editTerrainSaveEvent's "delay=<seconds>"/"periodic=<seconds>" optional params.
+// For example for -createTerrainSaveEvent/-editTerrainSaveEvent's "actionDelay=<seconds>"/"period=<seconds>" optional params.
 export const parseKeyValueParam = (param: string): { key: string; value: string } | null => {
     const eqIndex = param.indexOf('=')
     if (eqIndex <= 0) {

@@ -24,6 +24,7 @@ import {
     isNewTerrainSaveLabelValid,
     parseOnLvlEndValue,
     parsePeriodicIntervalValue,
+    RESET_DELAY_REQUIREMENT,
 } from '../Helpers/Command_functions-terrainSaves'
 import { handlePagination } from '../Helpers/Pagination'
 
@@ -418,17 +419,17 @@ export const initExecuteCommandMake_terrain_saves = () => {
         },
     })
 
-    //-createTerrainSaveEvent(crtse) <terrainSaveLabel> apply|a|unapply|u lvlStart|lvlEnd|mobTouch|mobDeath [delay=<seconds>] [period=<seconds>|<time1>-<time2>] [duration=<seconds>] [onLvlEnd=apply|a|unapply|u|stop]
+    //-createTerrainSaveEvent(crtse) <terrainSaveLabel> apply|a|unapply|u lvlStart|lvlEnd|mobTouch|mobDeath [actionDelay=<seconds>] [period=<seconds>|<time1>-<time2>] [duration=<seconds>] [onLvlEnd=apply|a|unapply|u|stop] [resetDelay=<seconds>]
     registerCommand({
         name: 'createTerrainSaveEvent',
         alias: ['crtse'],
         group,
         argDescription:
-            '<terrainSaveLabel> apply|a|unapply|u lvlStart|lvlEnd|mobTouch|mobDeath [delay=<seconds>] [period=<seconds>|<time1>-<time2>] [duration=<seconds>] [onLvlEnd=apply|a|unapply|u|stop]',
+            '<terrainSaveLabel> apply|a|unapply|u lvlStart|lvlEnd|mobTouch|mobDeath [actionDelay=<seconds>] [period=<seconds>|<time1>-<time2>] [duration=<seconds>] [onLvlEnd=apply|a|unapply|u|stop] [resetDelay=<seconds>]',
         description:
-            'Creates an event that automatically applies/unapplies a terrain save. For lvlStart/lvlEnd, the level used is the terrain save\'s own level if it has one, or your current level. For "mobTouch" (a hero touching it) and "mobDeath" (its unit dying, whatever kills it), click on a monster to target it. Period toggles apply/unapply repeatedly: <time1>-<time2> toggles asymmetrically (period=N means "N/2-N/2"). Duration auto-reverts the action that many seconds after it fires. onLvlEnd runs when the level ends: "apply/unapply" (or "a/u") forces that action, "stop" just cancels the event leaving the terrain as is.',
-        cb: ({ nbParam, param1, param2, param3, param4, param5, param6, param7 }, escaper) => {
-            if (nbParam < 3 || nbParam > 7) {
+            'Creates an event that automatically applies/unapplies a terrain save. For lvlStart/lvlEnd, the level used is the terrain save\'s own level if it has one, or your current level. For "mobTouch" (a hero touching it) and "mobDeath" (its unit dying, whatever kills it), click on a monster to target it. Period toggles apply/unapply repeatedly: <time1>-<time2> toggles asymmetrically (period=N means "N/2-N/2"). Duration auto-reverts the action that many seconds after it fires. resetDelay (mobTouch with a duration only) keeps the touched monster unusable that many seconds after the revert. onLvlEnd runs when the level ends: "apply/unapply" (or "a/u") forces that action, "stop" just cancels the event leaving the terrain as is.',
+        cb: ({ nbParam, param1, param2, param3, param4, param5, param6, param7, param8 }, escaper) => {
+            if (nbParam < 3 || nbParam > 8) {
                 return USAGE
             }
 
@@ -460,11 +461,12 @@ export const initExecuteCommandMake_terrain_saves = () => {
                 return USAGE
             }
 
-            let delay: number | undefined
+            let actionDelay: number | undefined
             let periodic: TerrainSaveEventPeriodicInterval | undefined
             let duration: number | undefined
             let onLvlEnd: TerrainSaveEventOnLvlEnd | undefined
-            for (const rawParam of [param4, param5, param6, param7]) {
+            let resetDelay: number | undefined
+            for (const rawParam of [param4, param5, param6, param7, param8]) {
                 if (rawParam === '') {
                     continue
                 }
@@ -504,19 +506,35 @@ export const initExecuteCommandMake_terrain_saves = () => {
                     return USAGE
                 }
 
-                if (parsed.key === 'delay') {
-                    delay = value
-                } else if (parsed.key === 'duration') {
+                const key = parsed.key.toLowerCase()
+                if (key === 'actiondelay') {
+                    actionDelay = value
+                } else if (key === 'duration') {
                     duration = value
+                } else if (key === 'resetdelay') {
+                    resetDelay = value
                 } else {
                     return USAGE
                 }
             }
 
+            if (resetDelay !== undefined && (kind !== 'monsterTouch' || duration === undefined)) {
+                Text.erP(escaper.getPlayer(), RESET_DELAY_REQUIREMENT)
+                return true
+            }
+
             if (kind === 'monsterTouch' || kind === 'monsterDeath') {
                 const make = escaper.makeSelectMonsterForEvent(monsterId => {
                     const condition: TerrainSaveEventCondition = { kind, monsterId }
-                    const event = terrainSave.addEvent(condition, action, delay, periodic, duration, onLvlEnd)
+                    const event = terrainSave.addEvent(
+                        condition,
+                        action,
+                        actionDelay,
+                        periodic,
+                        duration,
+                        onLvlEnd,
+                        resetDelay
+                    )
                     Text.mkP(escaper.getPlayer(), `terrain save event #${event.getId()} created`)
                 })
 
@@ -531,7 +549,7 @@ export const initExecuteCommandMake_terrain_saves = () => {
             const levelNum = terrainSave.getLevel()?.id ?? escaper.getMakingLevel().id
             const condition: TerrainSaveEventCondition = { kind, levelNum }
 
-            const event = terrainSave.addEvent(condition, action, delay, periodic, duration, onLvlEnd)
+            const event = terrainSave.addEvent(condition, action, actionDelay, periodic, duration, onLvlEnd)
             Text.mkP(escaper.getPlayer(), `terrain save event #${event.getId()} created`)
             return true
         },
@@ -598,14 +616,15 @@ export const initExecuteCommandMake_terrain_saves = () => {
         },
     })
 
-    //-editTerrainSaveEvent(etse) <eventId> action|delay|period|duration|onLvlEnd|lvl|mob|enable|disable [<value>]
+    //-editTerrainSaveEvent(etse) <eventId> action|actionDelay|period|duration|resetDelay|onLvlEnd|lvl|mob|enable|disable [<value>]
     registerCommand({
         name: 'editTerrainSaveEvent',
         alias: ['etse'],
         group,
-        argDescription: '<eventId> action|delay|period|duration|onLvlEnd|lvl|mob|enable|disable [<value>]',
+        argDescription:
+            '<eventId> action|actionDelay|period|duration|resetDelay|onLvlEnd|lvl|mob|enable|disable [<value>]',
         description:
-            'Edits a terrain save event. action: apply|a|unapply|u. delay/duration: <seconds>|none. period: <seconds>|<time1>-<time2>|none (see createTerrainSaveEvent for the asymmetric <time1>-<time2> semantics). onLvlEnd: apply|a|unapply|u|stop|none (requires the terrain save to be level-scoped or the event to trigger on some level start or end; stop just cancels any running delay/period timer). lvl (levelStart/levelEnd events only): <levelNum>|current|c. mob (monsterTouch and monsterDeath events only): click on a hand-placed monster to retarget, no value typed. enable/disable: no value typed - disable freezes the event (cancels any running delay/period/duration timer without applying/unapplying), enable just resumes listening for the next trigger',
+            'Edits a terrain save event. action: apply|a|unapply|u. actionDelay/duration: <seconds>|none (removing the duration removes resetDelay). resetDelay: <seconds>|none, mobTouch events with a duration only. period: <seconds>|<time1>-<time2>|none (see createTerrainSaveEvent for the asymmetric <time1>-<time2> semantics). onLvlEnd: apply|a|unapply|u|stop|none (requires the terrain save to be level-scoped or the event to trigger on some level start or end; stop just cancels any running delay/period timer). lvl (levelStart/levelEnd events only): <levelNum>|current|c. mob (monsterTouch and monsterDeath events only): click on a hand-placed monster to retarget, no value typed. enable/disable: no value typed - disable freezes the event (cancels any running actionDelay/period/duration/resetDelay timer without applying/unapplying), enable just resumes listening for the next trigger',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
             if (nbParam < 2 || nbParam > 3 || !IsPositiveInteger(param1)) {
                 return USAGE
@@ -666,7 +685,11 @@ export const initExecuteCommandMake_terrain_saves = () => {
                 } else {
                     return USAGE
                 }
-            } else if (field === 'delay' || field === 'duration') {
+            } else if (
+                field.toLowerCase() === 'actiondelay' ||
+                field === 'duration' ||
+                field.toLowerCase() === 'resetdelay'
+            ) {
                 let value: number | undefined
                 if (param3 !== 'none') {
                     value = S2R(param3)
@@ -675,11 +698,27 @@ export const initExecuteCommandMake_terrain_saves = () => {
                     }
                 }
 
+                if (
+                    field.toLowerCase() === 'resetdelay' &&
+                    value !== undefined &&
+                    (event.condition.kind !== 'monsterTouch' || event.duration === undefined)
+                ) {
+                    Text.erP(escaper.getPlayer(), RESET_DELAY_REQUIREMENT)
+                    return true
+                }
+
                 event.unregister()
-                if (field === 'delay') {
-                    event.delay = value
-                } else {
+                if (field.toLowerCase() === 'actiondelay') {
+                    event.actionDelay = value
+                } else if (field === 'duration') {
                     event.duration = value
+                    // nothing to wait after any more
+                    if (value === undefined && event.resetDelay !== undefined) {
+                        event.resetDelay = undefined
+                        Text.mkP(escaper.getPlayer(), 'resetDelay removed with the duration')
+                    }
+                } else {
+                    event.resetDelay = value
                 }
                 event.register()
             } else if (field === 'period') {

@@ -33,13 +33,14 @@ export class TerrainSaveEvent extends ToggleEvent {
         terrainSave: TerrainSave,
         condition: TerrainSaveEventCondition,
         action: TerrainSaveEventAction,
-        delay?: number,
+        actionDelay?: number,
         periodicInterval?: TerrainSaveEventPeriodicInterval,
         duration?: number,
         onLvlEnd?: TerrainSaveEventOnLvlEnd,
-        enabled = true
+        enabled = true,
+        resetDelay?: number
     ) {
-        super(condition, delay, periodicInterval, duration, enabled)
+        super(condition, actionDelay, periodicInterval, duration, resetDelay, enabled)
         this.id = TerrainSaveEvent.getNextId()
         this.terrainSave = terrainSave
         this.action = action
@@ -140,9 +141,10 @@ export class TerrainSaveEvent extends ToggleEvent {
         output.id = this.id
         output.condition = this.condition
         output.action = this.action
-        output.delay = this.delay
+        output.actionDelay = this.actionDelay
         output.periodicInterval = this.periodicInterval
         output.duration = this.duration
+        output.resetDelay = this.resetDelay
         output.onLvlEnd = this.onLvlEnd
         output.enabled = this.isEnabled()
 
