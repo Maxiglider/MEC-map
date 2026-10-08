@@ -1,5 +1,5 @@
-import { arrayPush } from '../../01_libraries/Basic_functions'
 import { MemoryHandler } from '../../../Utils/MemoryHandler'
+import { arrayPush } from '../../01_libraries/Basic_functions'
 
 const MAX_DISPLAY_LENGTH = 1000
 const MIN_LINE_LENGTH = 80
@@ -50,6 +50,24 @@ export const handlePagination = (filtered: string[], pageNum: number) => {
     const displayableCmds = pages[Math.max(pageNum, 1) - 1] || []
 
     return { cmds: displayableCmds, totalPages }
+}
+
+/**
+ * Whether one of the labels (a label, an alias) holds what was typed in the search of a list, any case: every one does
+ * when nothing was typed. The search terms of handlePaginationArgs are lower case already.
+ */
+export const matchesSearchTerm = (searchTerm: string, ...labels: (string | null | undefined)[]): boolean => {
+    if (searchTerm.length === 0) {
+        return true
+    }
+
+    for (const label of labels) {
+        if (label && label.toLowerCase().indexOf(searchTerm) !== -1) {
+            return true
+        }
+    }
+
+    return false
 }
 
 export const handlePaginationArgs = (cmd: string) => {

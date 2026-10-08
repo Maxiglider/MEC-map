@@ -2,7 +2,7 @@ import { MemoryHandler } from 'Utils/MemoryHandler'
 import { arrayPush } from 'core/01_libraries/Basic_functions'
 import { Constants } from 'core/01_libraries/Constants'
 import { Text } from 'core/01_libraries/Text'
-import { handlePaginationArgs, handlePaginationObj } from '../../06_COMMANDS/Helpers/Pagination'
+import { handlePaginationArgs, handlePaginationObj, matchesSearchTerm } from '../../06_COMMANDS/Helpers/Pagination'
 import { BaseArray } from '../BaseArray'
 import type { Level } from '../Level/Level'
 import { Region } from './Region'
@@ -114,26 +114,26 @@ export class RegionArray extends BaseArray<Region> {
         const { searchTerms, pageNum } = handlePaginationArgs(cmd)
         const searchTerm = searchTerms.join(' ')
 
-        if (searchTerm.length !== 0) {
-            if (this.getByLabel(searchTerm)) {
-                this.getByLabel(searchTerm)?.displayForPlayer(p)
-            } else {
-                Text.erP(p, `unknown region`)
+        // the ones whose label holds what was typed
+        const matching: { [x: number]: Region } = {}
+        for (const [id, region] of pairs(this.data)) {
+            if (matchesSearchTerm(searchTerm, region.getLabel())) {
+                matching[id] = region
             }
-        } else {
-            const pag = handlePaginationObj(this.getAll(), pageNum)
+        }
 
-            if (pag.cmds.length === 0) {
-                Text.erP(p, `no region for this level`)
-            } else {
-                Text.P_timed(
-                    p,
-                    Constants.TERRAIN_DATA_DISPLAY_TIME,
-                    `|cff00ff00Regions (page |cff00ccff${pageNum}|r|cff00ff00/|cff00ccff${pag.totalPages}|r|cff00ff00)|r`
-                )
-                for (const l of pag.cmds) {
-                    Text.P_timed(p, Constants.TERRAIN_DATA_DISPLAY_TIME, l)
-                }
+        const pag = handlePaginationObj(matching, pageNum)
+
+        if (pag.cmds.length === 0) {
+            Text.erP(p, searchTerm.length === 0 ? `no region for this level` : `no region matching "${searchTerm}"`)
+        } else {
+            Text.P_timed(
+                p,
+                Constants.TERRAIN_DATA_DISPLAY_TIME,
+                `|cff00ff00Regions (page |cff00ccff${pageNum}|r|cff00ff00/|cff00ccff${pag.totalPages}|r|cff00ff00)|r`
+            )
+            for (const l of pag.cmds) {
+                Text.P_timed(p, Constants.TERRAIN_DATA_DISPLAY_TIME, l)
             }
         }
     }

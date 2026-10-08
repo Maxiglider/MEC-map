@@ -1,7 +1,7 @@
 import { Constants } from 'core/01_libraries/Constants'
 import { Text } from 'core/01_libraries/Text'
 import { getUdgMonsterTypes } from '../../../../globals'
-import { handlePaginationArgs, handlePaginationObj } from '../../06_COMMANDS/Helpers/Pagination'
+import { handlePaginationArgs, handlePaginationObj, matchesSearchTerm } from '../../06_COMMANDS/Helpers/Pagination'
 import { BaseArray } from '../BaseArray'
 import { MonsterType } from '../Monster/MonsterType'
 import { CasterType } from './CasterType'
@@ -98,26 +98,26 @@ export class CasterTypeArray extends BaseArray<CasterType> {
         const { searchTerms, pageNum } = handlePaginationArgs(cmd)
         const searchTerm = searchTerms.join(' ')
 
-        if (searchTerm.length !== 0) {
-            if (this.isLabelAlreadyUsed(searchTerm)) {
-                this.getByLabel(searchTerm)?.displayForPlayer(p)
-            } else {
-                Text.erP(p, `unknown caster type`)
+        // the ones whose label or alias holds what was typed
+        const matching: { [x: number]: CasterType } = {}
+        for (const [id, casterType] of pairs(this.data)) {
+            if (matchesSearchTerm(searchTerm, casterType.label, casterType.theAlias)) {
+                matching[id] = casterType
             }
-        } else {
-            const pag = handlePaginationObj(this.getAll(), pageNum)
+        }
 
-            if (pag.cmds.length === 0) {
-                Text.erP(p, `no caster type saved`)
-            } else {
-                Text.P_timed(
-                    p,
-                    Constants.TERRAIN_DATA_DISPLAY_TIME,
-                    `|cff00ff00Caster Types (page |cff00ccff${pageNum}|r|cff00ff00/|cff00ccff${pag.totalPages}|r|cff00ff00)|r`
-                )
-                for (const l of pag.cmds) {
-                    Text.P_timed(p, Constants.TERRAIN_DATA_DISPLAY_TIME, l)
-                }
+        const pag = handlePaginationObj(matching, pageNum)
+
+        if (pag.cmds.length === 0) {
+            Text.erP(p, searchTerm.length === 0 ? `no caster type saved` : `no caster type matching "${searchTerm}"`)
+        } else {
+            Text.P_timed(
+                p,
+                Constants.TERRAIN_DATA_DISPLAY_TIME,
+                `|cff00ff00Caster Types (page |cff00ccff${pageNum}|r|cff00ff00/|cff00ccff${pag.totalPages}|r|cff00ff00)|r`
+            )
+            for (const l of pag.cmds) {
+                Text.P_timed(p, Constants.TERRAIN_DATA_DISPLAY_TIME, l)
             }
         }
     }

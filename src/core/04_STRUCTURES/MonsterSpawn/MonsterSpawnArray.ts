@@ -5,7 +5,7 @@ import { getUdgLevels, getUdgMonsterTypes } from '../../../../globals'
 import { ServiceManager } from '../../../Services'
 import { MemoryHandler } from '../../../Utils/MemoryHandler'
 import { createPoint } from '../../../Utils/Point'
-import { handlePaginationArgs, handlePaginationObj } from '../../06_COMMANDS/Helpers/Pagination'
+import { handlePaginationArgs, handlePaginationObj, matchesSearchTerm } from '../../06_COMMANDS/Helpers/Pagination'
 import { BaseArray } from '../BaseArray'
 import type { Level } from '../Level/Level'
 import type { MonsterType } from '../Monster/MonsterType'
@@ -377,41 +377,38 @@ export class MonsterSpawnArray extends BaseArray<MonsterSpawn> {
         const { searchTerms, pageNum } = handlePaginationArgs(cmd)
         const searchTerm = searchTerms.join(' ')
 
-        if (searchTerm.length !== 0) {
-            if (this.getByLabel(searchTerm)) {
-                this.getByLabel(searchTerm)?.displayForPlayer(p, detailled)
-            } else {
-                Text.erP(p, `unknown monster spawn`)
+        // the ones whose label holds what was typed, then the previous level's spawns kept alive into this one
+        // (keepAliveForNextLevel), marked as such
+        const lines: { toText: (detailled: boolean) => string }[] = []
+        for (const [_, spawn] of pairs(this.getAll())) {
+            matchesSearchTerm(searchTerm, spawn.getLabel()) && lines.push(spawn)
+        }
+        const previousLevel = getUdgLevels().get(this.level.getId() - 1)
+        for (const [_, spawn] of pairs(previousLevel ? previousLevel.monsterSpawns.getAll() : {})) {
+            if (spawn.getKeepAliveForNextLevel() && matchesSearchTerm(searchTerm, spawn.getLabel())) {
+                lines.push({
+                    toText: (detailled: boolean) => spawn.toText(detailled) + ' |cffffcc00(from the previous level)|r',
+                })
             }
+        }
+
+        const pag = handlePaginationObj(lines, pageNum, detailled)
+
+        if (pag.cmds.length === 0) {
+            Text.erP(
+                p,
+                searchTerm.length === 0
+                    ? `no monster spawn for this level`
+                    : `no monster spawn matching "${searchTerm}"`
+            )
         } else {
-            // then the previous level's spawns kept alive into this one (keepAliveForNextLevel), marked as such
-            const lines: { toText: (detailled: boolean) => string }[] = []
-            for (const [_, spawn] of pairs(this.getAll())) {
-                lines.push(spawn)
-            }
-            const previousLevel = getUdgLevels().get(this.level.getId() - 1)
-            for (const [_, spawn] of pairs(previousLevel ? previousLevel.monsterSpawns.getAll() : {})) {
-                if (spawn.getKeepAliveForNextLevel()) {
-                    lines.push({
-                        toText: (detailled: boolean) =>
-                            spawn.toText(detailled) + ' |cffffcc00(from the previous level)|r',
-                    })
-                }
-            }
-
-            const pag = handlePaginationObj(lines, pageNum, detailled)
-
-            if (pag.cmds.length === 0) {
-                Text.erP(p, `no monster spawn for this level`)
-            } else {
-                Text.P_timed(
-                    p,
-                    Constants.TERRAIN_DATA_DISPLAY_TIME,
-                    `|cff00ff00Monster Spawns (page |cff00ccff${pageNum}|r|cff00ff00/|cff00ccff${pag.totalPages}|r|cff00ff00)|r`
-                )
-                for (const l of pag.cmds) {
-                    Text.P_timed(p, Constants.TERRAIN_DATA_DISPLAY_TIME, l)
-                }
+            Text.P_timed(
+                p,
+                Constants.TERRAIN_DATA_DISPLAY_TIME,
+                `|cff00ff00Monster Spawns (page |cff00ccff${pageNum}|r|cff00ff00/|cff00ccff${pag.totalPages}|r|cff00ff00)|r`
+            )
+            for (const l of pag.cmds) {
+                Text.P_timed(p, Constants.TERRAIN_DATA_DISPLAY_TIME, l)
             }
         }
     }
