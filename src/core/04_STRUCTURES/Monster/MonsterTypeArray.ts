@@ -84,8 +84,16 @@ export class MonsterTypeArray extends BaseArray<MonsterType> {
             if (mt.sightRadius) {
                 monsterType.setSightRadius(mt.sightRadius)
             }
-            if (mt.idlePeriod) {
-                monsterType.setIdle(mt.idlePeriod, mt.idleAnimation, mt.idleEffect)
+            if (mt.animationMode !== undefined) {
+                monsterType.setAnimation(
+                    mt.animationMode,
+                    mt.animationName,
+                    mt.animationSpeedRatio ?? 1,
+                    mt.animationEffect
+                )
+            } else if (mt.idlePeriod) {
+                // saved before -setMonsterAnimation: a periodic animation, played at the normal speed
+                monsterType.setAnimation(mt.idlePeriod, mt.idleAnimation, 1, mt.idleEffect)
             }
             if (mt.obstacle) {
                 monsterType.setObstacle(true)

@@ -6,9 +6,10 @@ import { Caster } from '../Caster/Caster'
 import type { CasterType } from '../Caster/CasterType'
 import type { Level } from '../Level/Level'
 import type { Monster } from './Monster'
+import { playMonsterTypeAnimation } from './Monster_animation'
+import { countMonstersAccordingToMode } from './Monster_count'
 import { MonsterNoMove } from './MonsterNoMove'
 import type { MonsterType } from './MonsterType'
-import { countMonstersAccordingToMode } from './Monster_count'
 
 export const MONSTER_NEAR_DIFF_MAX = 64
 
@@ -139,28 +140,16 @@ export class MonsterArray extends BaseArray<Monster> {
     }
 
     /** Plays what the monster type does on its own on every unit of it: an animation, an effect over its head, or both */
-    playIdleOfMonsterType = (mt: MonsterType) => {
-        const animation = mt.getIdleAnimation()
-        const effect = mt.getIdleEffect()
-
+    playAnimationOfMonsterType = (mt: MonsterType) => {
         for (const [_, monster] of pairs(this.data)) {
             if (monster.getMonsterType() !== mt) {
                 continue
             }
             // its unit, or the destructable it stands as
-            const u = monster.getWidget()
-            if (!u || monster.isDisabled() || !monster.isWidgetAlive()) {
+            if (!monster.getWidget() || monster.isDisabled() || !monster.isWidgetAlive()) {
                 continue
             }
-            if (animation) {
-                monster.u
-                    ? SetUnitAnimation(monster.u, animation)
-                    : monster.d && SetDestructableAnimation(monster.d, animation)
-            }
-            if (effect) {
-                const e = AddSpecialEffectTarget(effect, u, 'overhead')
-                e && DestroyEffect(e)
-            }
+            playMonsterTypeAnimation(mt, monster.u, monster.d)
         }
     }
 

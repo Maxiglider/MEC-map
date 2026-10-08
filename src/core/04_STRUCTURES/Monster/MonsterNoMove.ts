@@ -8,9 +8,9 @@ import { registerMonsterInChunks, type ContactAreaBuilder } from './ContactChunk
 import { hitboxCenterAt } from './HitboxOffset'
 import { computeKillRectCorners } from './KillRectGeometry'
 import { Monster } from './Monster'
+import { issueMonsterPointOrder, NewImmobileMonster } from './Monster_functions'
 import { MonsterType } from './MonsterType'
 import { getMonsterWidgetFacing } from './MonsterWidget'
-import { NewImmobileMonster } from './Monster_functions'
 import { turned, turnFacing, turnPointAround } from './TurnAround'
 
 export class MonsterNoMove extends Monster {
@@ -174,7 +174,7 @@ export class MonsterNoMove extends Monster {
                             targetPoint = region.getRandomPoint()
                         }
 
-                        IssuePointOrder(targetUnit, 'move', targetPoint.x, targetPoint.y)
+                        issueMonsterPointOrder(targetUnit, 'move', targetPoint.x, targetPoint.y)
 
                         this.wanderEffect && DestroyEffect(this.wanderEffect)
                         this.wanderEffect = null

@@ -26,10 +26,12 @@ import { IMMOLATION_SKILLS } from '../../04_STRUCTURES/Monster/Immolation_skills
 import { isImmolationSystemEnabled } from '../../04_STRUCTURES/Monster/Immolation_system'
 import { MONSTER_TELEPORT_PERIOD_MAX, MONSTER_TELEPORT_PERIOD_MIN } from '../../04_STRUCTURES/Monster/MonsterTeleport'
 import {
+    MAX_ANIMATION_PERIOD,
+    MAX_ANIMATION_SPEED_RATIO,
     MAX_DESTRUCTABLE_VARIATIONS,
-    MAX_IDLE_PERIOD,
     MAX_MONSTER_SIGHT,
-    MIN_IDLE_PERIOD,
+    MIN_ANIMATION_PERIOD,
+    MonsterAnimationMode,
     MonsterType,
 } from '../../04_STRUCTURES/Monster/MonsterType'
 import { CLEAR_MOB_MAX_DURATION, FRONT_MONTANT_DURATION } from '../../04_STRUCTURES/Monster_properties/ClearMob'
@@ -593,14 +595,14 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterIdle(setmi) <monsterLabel> <period>|none [<animation> [<effect>]]   --> "between quotes" if the animation has spaces
+    //-setMonsterAnimation(setmanim) <monsterLabel> <period>|once|onMove|none [<animation> [<speedRatio> [<effect>]]]   --> "between quotes" if the animation has spaces
     registerCommand({
-        name: 'setMonsterIdle',
-        alias: ['setmidle'],
+        name: 'setMonsterAnimation',
+        alias: ['setmanim'],
         group,
-        argDescription: '<monsterLabel> <period>|none [<animation> [<effect>]]',
+        argDescription: '<monsterLabel> <period>|once|onMove|none [<animation> [<speedRatio> [<effect>]]]',
         description:
-            'Makes every unit of this monster type play an animation, and an effect over its head, every <period> seconds. The animation "between double quotes" if it has spaces: -setmidle <monsterLabel> 5 "stand second" <effect>',
+            'Makes every unit of this monster type play an animation at <speedRatio> times its speed (1 by default), and an effect over its head, as it appears, then every <period> seconds, never again (once), or right after each move order it is given (onMove, for the monsters moving by orders: patrols, spawns, wandering ones). none removes it. The animation "between double quotes" if it has spaces, none for an effect alone: -setmanim <monsterLabel> 5 "stand second" 1.5 <effect>. The speed ratio stays on the unit, its other animations included',
         cb: ({ cmd, nbParam, param1, param2 }, escaper) => {
             if (nbParam < 2) {
                 return USAGE
@@ -612,36 +614,64 @@ export const initExecuteCommandMake_monsters = () => {
                 return true
             }
             //checkParam2
-            if (param2 === 'none' || param2 === 'n') {
-                monsterType.setIdle(0)
-                Text.mkP(escaper.getPlayer(), 'idle animation removed for this monster type')
+            const modeParam = param2.toLowerCase()
+            if (modeParam === 'none' || modeParam === 'n') {
+                monsterType.setAnimation(undefined)
+                Text.mkP(escaper.getPlayer(), 'animation removed for this monster type')
                 return true
             }
-            const period = S2R(param2)
-            if (period < MIN_IDLE_PERIOD || period > MAX_IDLE_PERIOD) {
-                Text.erP(
-                    escaper.getPlayer(),
-                    `the period must be between ${R2S(MIN_IDLE_PERIOD)} and ${R2S(MAX_IDLE_PERIOD)} seconds`
-                )
-                return true
+            let mode: MonsterAnimationMode
+            if (modeParam === 'once') {
+                mode = 'once'
+            } else if (modeParam === 'onmove') {
+                mode = 'onMove'
+            } else {
+                const period = S2R(param2)
+                if (period < MIN_ANIMATION_PERIOD || period > MAX_ANIMATION_PERIOD) {
+                    Text.erP(
+                        escaper.getPlayer(),
+                        `the period must be between ${R2S(MIN_ANIMATION_PERIOD)} and ${R2S(MAX_ANIMATION_PERIOD)} seconds, or once, onMove or none`
+                    )
+                    return true
+                }
+                mode = period
             }
-            //checkParam3 and checkParam4: at least one of them, the animation maybe between quotes
+            //checkParam3 to checkParam5: an animation or an effect at least, the animation maybe between quotes
             if (nbParam === 2) {
                 Text.erP(escaper.getPlayer(), 'give an animation, an effect, or both')
                 return true
             }
-            const animationAndEffect = parseTextAndRestAfterParams(cmd, 2)
-            if (!animationAndEffect || animationAndEffect.rest.indexOf(' ') !== -1) {
+            const animationAndRest = parseTextAndRestAfterParams(cmd, 2)
+            if (!animationAndRest) {
                 return USAGE
             }
-            const { text, rest } = animationAndEffect
+            const rest = animationAndRest.rest.split(' ').filter(word => word !== '')
+            if (rest.length > 2) {
+                return USAGE
+            }
+            let speedRatio = 1
+            if (rest.length >= 1) {
+                speedRatio = S2R(rest[0])
+                if (speedRatio <= 0 || speedRatio > MAX_ANIMATION_SPEED_RATIO) {
+                    Text.erP(
+                        escaper.getPlayer(),
+                        `the speed ratio must be over 0 and up to ${R2S(MAX_ANIMATION_SPEED_RATIO)}`
+                    )
+                    return true
+                }
+            }
+            const text = animationAndRest.text
             const animation = text === 'none' || text === 'n' ? undefined : text
-            const effect = rest !== '' ? rest : undefined
-            if (!monsterType.setIdle(period, animation, effect)) {
-                Text.erP(escaper.getPlayer(), 'wrong idle values')
+            const effect = rest.length === 2 ? rest[1] : undefined
+            if (!animation && !effect) {
+                Text.erP(escaper.getPlayer(), 'give an animation, an effect, or both')
                 return true
             }
-            Text.mkP(escaper.getPlayer(), 'idle animation changed for this monster type')
+            if (!monsterType.setAnimation(mode, animation, speedRatio, effect, true)) {
+                Text.erP(escaper.getPlayer(), 'wrong animation values')
+                return true
+            }
+            Text.mkP(escaper.getPlayer(), 'animation changed for this monster type')
             return true
         },
     })

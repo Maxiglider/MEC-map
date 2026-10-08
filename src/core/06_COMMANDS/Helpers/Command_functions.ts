@@ -165,7 +165,7 @@ export const parseTextAfterParams = (cmd: string, skippedParams: number): string
 
 /**
  * The text given after the first `skippedParams` params - a single word, or any text between double quotes - and
- * what follows it, its leading spaces left out ('' if nothing): -setMonsterIdle <label> <period> "<animation>"
+ * what follows it, its leading spaces left out ('' if nothing): -setMonsterAnimation <label> <period> "<animation>"
  * <effect>. Null if there is no text, or an unclosed quote.
  */
 export const parseTextAndRestAfterParams = (

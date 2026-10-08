@@ -31,6 +31,7 @@ import { forgetMonsterInChunks, registerMonsterInChunks, unregisterMonsterFromCh
 import { hitboxCenter } from './HitboxOffset'
 import { isImmolationSystemEnabled } from './Immolation_system'
 import { computeKillRectCorners } from './KillRectGeometry'
+import { playMonsterTypeAnimation } from './Monster_animation'
 import { MonsterType } from './MonsterType'
 import {
     getMonsterWidgetFacing,
@@ -566,6 +567,12 @@ export abstract class Monster {
 
         if (this.clearMob) {
             this.clearMob.redoTriggerMobPermanentEffect()
+        }
+
+        // the animation of its type, played at least once as it appears (-setMonsterAnimation)
+        const animatedMonsterType = this.getMonsterType()
+        if (animatedMonsterType?.getAnimationMode() !== undefined) {
+            playMonsterTypeAnimation(animatedMonsterType, this.u, this.d)
         }
 
         //hook onAfterCreateMonsterUnit

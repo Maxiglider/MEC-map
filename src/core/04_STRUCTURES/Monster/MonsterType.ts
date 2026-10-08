@@ -9,10 +9,19 @@ import { ColorString2Id, udg_colorCode } from '../../01_libraries/Init_colorCode
 import { Level } from '../Level/Level'
 import { requestContactChunksRebuild } from './ContactChunks'
 import { IMMOLATION_SKILLS } from './Immolation_skills'
+import { playAnimationOnSpawnedUnitsOfType } from './Monster_animation'
 
-/** Under this, an idle animation would be played too often to be seen, and would cost for nothing */
-export const MIN_IDLE_PERIOD = 0.5
-export const MAX_IDLE_PERIOD = 600
+/** Under this, a periodic animation would be played too often to be seen, and would cost for nothing */
+export const MIN_ANIMATION_PERIOD = 0.5
+export const MAX_ANIMATION_PERIOD = 600
+/** The fastest an animation of a monster type may be played, as a factor of its normal speed */
+export const MAX_ANIMATION_SPEED_RATIO = 10
+
+/**
+ * When the units of a monster type play its animation (-setMonsterAnimation), besides once as each appears: every
+ * that many seconds (a number), never again (once), or after each move order they are given (onMove)
+ */
+export type MonsterAnimationMode = number | 'once' | 'onMove'
 
 /** As far as a monster may be asked to see: a little over the widest sight the game gives a unit of its own */
 export const MAX_MONSTER_SIGHT = 2000
@@ -90,11 +99,15 @@ export class MonsterType {
     private baseColorId = -1
     private baseColorStr?: string
 
-    /** what every unit of this type plays on its own, every `idlePeriod` seconds; 0 plays nothing */
-    private idlePeriod = 0
-    private idleAnimation?: string
-    private idleEffect?: string
-    private idleTimer?: timer
+    /**
+     * what every unit of this type plays on its own - an animation at `animationSpeedRatio` times its speed, an
+     * effect over its head, or both - as it appears, then as `animationMode` says; undefined plays nothing
+     */
+    private animationMode?: MonsterAnimationMode
+    private animationName?: string
+    private animationSpeedRatio = 1
+    private animationEffect?: string
+    private animationTimer?: timer
 
     constructor(
         label: string,
@@ -189,10 +202,10 @@ export class MonsterType {
     }
 
     destroy = () => {
-        if (this.idleTimer) {
-            PauseTimer(this.idleTimer)
-            DestroyTimer(this.idleTimer)
-            this.idleTimer = undefined
+        if (this.animationTimer) {
+            PauseTimer(this.animationTimer)
+            DestroyTimer(this.animationTimer)
+            this.animationTimer = undefined
         }
         getUdgLevels().clearMonstersOfType(this)
     }
@@ -488,53 +501,77 @@ export class MonsterType {
         this.refresh()
     }
 
-    getIdlePeriod = (): number => {
-        return this.idlePeriod
+    getAnimationMode = (): MonsterAnimationMode | undefined => {
+        return this.animationMode
     }
 
-    getIdleAnimation = (): string | undefined => {
-        return this.idleAnimation
+    getAnimationName = (): string | undefined => {
+        return this.animationName
     }
 
-    getIdleEffect = (): string | undefined => {
-        return this.idleEffect
+    getAnimationSpeedRatio = (): number => {
+        return this.animationSpeedRatio
+    }
+
+    getAnimationEffect = (): string | undefined => {
+        return this.animationEffect
     }
 
     /**
-     * Makes every unit of this type play an animation, an effect over its head, or both, every `period` seconds
-     * on its own - what many old maps do to their monsters to keep them alive on the screen. A period of 0, or
-     * neither an animation nor an effect, stops it.
+     * Makes every unit of this type play an animation, an effect over its head, or both, on its own - what many old
+     * maps do to their monsters to keep them alive on the screen: as each appears, then as `mode` says. With
+     * `playNow`, the units standing play it at once - not while the map loads, its levels not there yet. No mode, or
+     * neither an animation nor an effect, stops it. False for a period or a speed ratio out of bounds.
      */
-    setIdle = (period: number, animation?: string, effect?: string): boolean => {
-        if (period < 0 || period > MAX_IDLE_PERIOD) {
+    setAnimation = (
+        mode: MonsterAnimationMode | undefined,
+        animation?: string,
+        speedRatio = 1,
+        effect?: string,
+        playNow = false
+    ): boolean => {
+        if (typeof mode === 'number' && (mode < MIN_ANIMATION_PERIOD || mode > MAX_ANIMATION_PERIOD)) {
+            return false
+        }
+        if (speedRatio <= 0 || speedRatio > MAX_ANIMATION_SPEED_RATIO) {
             return false
         }
 
-        this.idlePeriod = period
-        this.idleAnimation = animation
-        this.idleEffect = effect ? ReplaceBackslahsesInLinks(effect) : undefined
+        this.animationTimer && PauseTimer(this.animationTimer)
 
-        if (period < MIN_IDLE_PERIOD || (!this.idleAnimation && !this.idleEffect)) {
-            this.idlePeriod = 0
-            this.idleTimer && PauseTimer(this.idleTimer)
+        if (mode === undefined || (!animation && !effect)) {
+            this.animationMode = undefined
+            this.animationName = undefined
+            this.animationSpeedRatio = 1
+            this.animationEffect = undefined
             return true
         }
 
-        if (!this.idleTimer) {
-            this.idleTimer = CreateTimer()
+        this.animationMode = mode
+        this.animationName = animation
+        this.animationSpeedRatio = speedRatio
+        this.animationEffect = effect ? ReplaceBackslahsesInLinks(effect) : undefined
+
+        if (typeof mode === 'number') {
+            if (!this.animationTimer) {
+                this.animationTimer = CreateTimer()
+            }
+            TimerStart(
+                this.animationTimer,
+                mode,
+                true,
+                errorHandler(() => this.playAnimationOnEveryUnit())
+            )
         }
-        TimerStart(
-            this.idleTimer,
-            this.idlePeriod,
-            true,
-            errorHandler(() => this.playIdle())
-        )
+
+        playNow && this.playAnimationOnEveryUnit()
         return true
     }
 
-    /** Plays the idle animation and effect on every unit of this type standing right now */
-    private playIdle = () => {
-        this.forEachLiveLevel(level => level.playIdleOfMonsterType(this))
+    /** Plays the animation and effect on every unit of this type standing right now, spawned ones included */
+    private playAnimationOnEveryUnit = () => {
+        this.forEachLiveLevel(level => level.playAnimationOfMonsterType(this))
+        playAnimationOnSpawnedUnitsOfType(this)
     }
 
     getLifeBonus = (): { nbLivesEarned: number; minimumSurviveTime: number } | undefined => {
@@ -600,10 +637,12 @@ export class MonsterType {
         if (this.baseColorStr) {
             display = display + space + 'color_' + udg_colorCode[this.baseColorId] + this.baseColorStr + '|r'
         }
-        if (this.idlePeriod > 0) {
-            display = display + space + 'idle_' + R2S(this.idlePeriod) + 's'
-            this.idleAnimation && (display = display + '_' + this.idleAnimation)
-            this.idleEffect && (display = display + '_' + this.idleEffect)
+        if (this.animationMode !== undefined) {
+            const mode = typeof this.animationMode === 'number' ? R2S(this.animationMode) + 's' : this.animationMode
+            display = display + space + 'anim_' + mode
+            this.animationName && (display = display + '_' + this.animationName)
+            this.animationSpeedRatio !== 1 && (display = display + '_x' + R2S(this.animationSpeedRatio))
+            this.animationEffect && (display = display + '_' + this.animationEffect)
         }
         if (this.killRectDimensions) {
             display =
@@ -675,10 +714,18 @@ export class MonsterType {
             output['shadow'] = false
         }
 
-        if (this.idlePeriod > 0) {
-            output['idlePeriod'] = this.idlePeriod
-            output['idleAnimation'] = this.idleAnimation
-            output['idleEffect'] = this.idleEffect
+        if (this.animationMode !== undefined) {
+            output['animationMode'] = this.animationMode
+            output['animationName'] = this.animationName
+            output['animationSpeedRatio'] = this.animationSpeedRatio
+            output['animationEffect'] = this.animationEffect
+            // the same under its former names for a periodic one, for a MEC core older than -setMonsterAnimation, which
+            // reads only those (and plays it at the normal speed)
+            if (typeof this.animationMode === 'number') {
+                output['idlePeriod'] = this.animationMode
+                output['idleAnimation'] = this.animationName
+                output['idleEffect'] = this.animationEffect
+            }
         }
 
         if (this.killRectDimensions) {

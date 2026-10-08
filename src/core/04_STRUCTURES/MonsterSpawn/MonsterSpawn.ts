@@ -17,6 +17,7 @@ import { IssueMoveOrderForLongDistance, LongDistanceMoveOrder } from '../Monster
 import { Monster } from '../Monster/Monster'
 import { MONSTER_NEAR_DIFF_MAX } from '../Monster/MonsterArray'
 import { MonsterType } from '../Monster/MonsterType'
+import { playMonsterTypeAnimation } from '../Monster/Monster_animation'
 import { NewImmobileMonster } from '../Monster/Monster_functions'
 import { MECRegion, StartAndEndPoints } from '../Region/MECRegion'
 import type { MonsterSpawnEvent, MonsterSpawnEventAction } from './MonsterSpawnEvent'
@@ -507,6 +508,9 @@ export class MonsterSpawn implements SpawnWalkOwner {
             GroupAddUnit(this.monsters, monster)
             MonsterSpawn.anyMonsterUnitId2MonsterSpawn.set(GetHandleId(monster), this)
         }
+
+        // the animation of its type, played at least once as it appears (-setMonsterAnimation)
+        this.mt.getAnimationMode() !== undefined && playMonsterTypeAnimation(this.mt, monster)
 
         //hook after create unit
         const hookArray2 = CombineHooks(

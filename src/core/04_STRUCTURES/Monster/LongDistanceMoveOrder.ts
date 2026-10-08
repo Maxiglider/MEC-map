@@ -2,6 +2,7 @@ import { Constants } from 'core/01_libraries/Constants'
 import { MemoryHandler } from '../../../Utils/MemoryHandler'
 import { arrayPush } from '../../01_libraries/Basic_functions'
 import { ArrivalWatch } from './ArrivalWatch'
+import { issueMonsterPointOrder } from './Monster_functions'
 
 export function init_LongDistanceMoveOrder_garbageCollector() {
     const triggerInterval = 10 // 10 seconds
@@ -40,7 +41,7 @@ export const IssueMoveOrderForLongDistance = (
     let simpleMove = distance <= Constants.MAX_DISTANCE_PER_MOVE_ORDER
 
     if (simpleMove) {
-        IssuePointOrder(whichUnit, 'move', x, y)
+        issueMonsterPointOrder(whichUnit, 'move', x, y)
         return true
     } else {
         // Handle long distance move with intermediate waypoints

@@ -290,8 +290,8 @@ export class Level {
         this.monsters.refreshImmolationOfType(mt, previousSkill)
     }
 
-    playIdleOfMonsterType(mt: MonsterType) {
-        this.monsters.playIdleOfMonsterType(mt)
+    playAnimationOfMonsterType(mt: MonsterType) {
+        this.monsters.playAnimationOfMonsterType(mt)
     }
 
     clearMonstersOfType(mt: MonsterType) {

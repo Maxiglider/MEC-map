@@ -1,9 +1,10 @@
 import { GetCurrentMonsterPlayer } from 'core/01_libraries/Basic_functions'
 import { Constants } from 'core/01_libraries/Constants'
-import { getUdgEscapers } from '../../../../globals'
+import { getUdgEscapers, udg_monsters, udg_spawned_monsters } from '../../../../globals'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { isImmolationSystemEnabled } from './Immolation_system'
 import { Monster } from './Monster'
+import { playMonsterTypeAnimation } from './Monster_animation'
 import { MonsterType } from './MonsterType'
 
 let monster: unit
@@ -167,6 +168,29 @@ export const NewImmobileMonster = (
     return NewImmobileMonsterForPlayer(mt, p, x, y, angle, disableAttack)
 }
 
+/** What the monster type of a unit is: a monster of a level carries its id as user data, a spawned one is registered */
+export const getMonsterTypeOfUnit = (u: unit): MonsterType | undefined => {
+    const monster = udg_monsters[GetUnitUserData(u)]
+    if (monster && monster.u === u) {
+        return monster.getMonsterType()
+    }
+
+    return udg_spawned_monsters[GetHandleId(u)] ?? undefined
+}
+
+/**
+ * A point order given to a monster, which plays the animation of its type right after when its type plays it on each
+ * move order (onMove). Not for the same order given again to a unit that stopped: it is no new move.
+ */
+export const issueMonsterPointOrder = (u: unit, order: string, x: number, y: number) => {
+    IssuePointOrder(u, order, x, y)
+
+    const mt = getMonsterTypeOfUnit(u)
+    if (mt && mt.getAnimationMode() === 'onMove') {
+        playMonsterTypeAnimation(mt, u)
+    }
+}
+
 export const NewPatrolMonster = (mt: MonsterType, x1: number, y1: number, x2: number, y2: number): unit => {
     x1 = Monster.forceX1forNextMonster != 0 ? Monster.forceX1forNextMonster : x1
     x2 = Monster.forceX2forNextMonster != 0 ? Monster.forceX2forNextMonster : x2
@@ -180,6 +204,6 @@ export const NewPatrolMonster = (mt: MonsterType, x1: number, y1: number, x2: nu
 
     let angle = bj_RADTODEG * Atan2(y1 - y2, x1 - x2)
     monster = NewImmobileMonster(mt, x1, y1, angle)
-    IssuePointOrder(monster, 'patrol', x2, y2)
+    issueMonsterPointOrder(monster, 'patrol', x2, y2)
     return monster
 }
