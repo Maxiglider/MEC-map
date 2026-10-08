@@ -159,6 +159,48 @@ export const parseText = (cmd: string): string | null => parseRawText(CmdParam(c
  * "<animation>". Null if there is none.
  */
 export const parseTextAfterParams = (cmd: string, skippedParams: number): string | null => {
+    const raw = rawAfterParams(cmd, skippedParams)
+    return raw === null ? null : parseRawText(raw)
+}
+
+/**
+ * The text given after the first `skippedParams` params - a single word, or any text between double quotes - and
+ * what follows it, its leading spaces left out ('' if nothing): -setMonsterIdle <label> <period> "<animation>"
+ * <effect>. Null if there is no text, or an unclosed quote.
+ */
+export const parseTextAndRestAfterParams = (
+    cmd: string,
+    skippedParams: number
+): { text: string; rest: string } | null => {
+    const raw = rawAfterParams(cmd, skippedParams)
+    if (raw === null || raw === '') {
+        return null
+    }
+
+    let text: string
+    let rest: string
+    if (raw.startsWith('"')) {
+        const closingIndex = raw.indexOf('"', 1)
+        if (closingIndex <= 1) {
+            return null
+        }
+        text = raw.substring(1, closingIndex)
+        rest = raw.substring(closingIndex + 1)
+    } else {
+        const spaceIndex = raw.indexOf(' ')
+        text = spaceIndex === -1 ? raw : raw.substring(0, spaceIndex)
+        rest = spaceIndex === -1 ? '' : raw.substring(spaceIndex)
+    }
+
+    while (rest.startsWith(' ')) {
+        rest = rest.substring(1)
+    }
+
+    return { text, rest }
+}
+
+/** What is given after the first `skippedParams` params, null if there are not that many */
+const rawAfterParams = (cmd: string, skippedParams: number): string | null => {
     let raw = CmdParam(cmd, 0)
 
     for (let i = 0; i < skippedParams; i++) {
@@ -169,7 +211,7 @@ export const parseTextAfterParams = (cmd: string, skippedParams: number): string
         raw = raw.substring(spaceIndex + 1)
     }
 
-    return parseRawText(raw)
+    return raw
 }
 
 const parseRawText = (raw: string): string | null => {

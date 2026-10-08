@@ -35,7 +35,7 @@ import {
 import { CLEAR_MOB_MAX_DURATION, FRONT_MONTANT_DURATION } from '../../04_STRUCTURES/Monster_properties/ClearMob'
 import { getRaceSkillBananaMonster, getRaceSkillShellMonster } from '../../04_STRUCTURES/RaceMode/RaceMode'
 import { MakeMonsterSimplePatrol } from '../../05_MAKE_STRUCTURES/Make_create_monsters/MakeMonsterSimplePatrol'
-import { CmdParam, parseTextAfterParams, USAGE } from '../Helpers/Command_functions'
+import { CmdParam, parseTextAfterParams, parseTextAndRestAfterParams, USAGE } from '../Helpers/Command_functions'
 
 /** A destructable stands still: its monster type makes immobile monsters only, and true says it was refused */
 export const refuseDestructableMonsterType = (p: player, monsterType: MonsterType | null | undefined) => {
@@ -593,16 +593,16 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterIdle(setmi) <monsterLabel> <period>|none [<animation> [<effect>]]
+    //-setMonsterIdle(setmi) <monsterLabel> <period>|none [<animation> [<effect>]]   --> "between quotes" if the animation has spaces
     registerCommand({
         name: 'setMonsterIdle',
         alias: ['setmidle'],
         group,
         argDescription: '<monsterLabel> <period>|none [<animation> [<effect>]]',
         description:
-            'Makes every unit of this monster type play an animation, and an effect over its head, every <period> seconds',
-        cb: ({ nbParam, param1, param2, param3, param4 }, escaper) => {
-            if (nbParam < 2 || nbParam > 4) {
+            'Makes every unit of this monster type play an animation, and an effect over its head, every <period> seconds. The animation "between double quotes" if it has spaces: -setmidle <monsterLabel> 5 "stand second" <effect>',
+        cb: ({ cmd, nbParam, param1, param2 }, escaper) => {
+            if (nbParam < 2) {
                 return USAGE
             }
             //checkParam1
@@ -625,13 +625,18 @@ export const initExecuteCommandMake_monsters = () => {
                 )
                 return true
             }
-            //checkParam3 and checkParam4: at least one of them
+            //checkParam3 and checkParam4: at least one of them, the animation maybe between quotes
             if (nbParam === 2) {
                 Text.erP(escaper.getPlayer(), 'give an animation, an effect, or both')
                 return true
             }
-            const animation = param3 === 'none' || param3 === 'n' ? undefined : param3
-            const effect = nbParam === 4 ? param4 : undefined
+            const animationAndEffect = parseTextAndRestAfterParams(cmd, 2)
+            if (!animationAndEffect || animationAndEffect.rest.indexOf(' ') !== -1) {
+                return USAGE
+            }
+            const { text, rest } = animationAndEffect
+            const animation = text === 'none' || text === 'n' ? undefined : text
+            const effect = rest !== '' ? rest : undefined
             if (!monsterType.setIdle(period, animation, effect)) {
                 Text.erP(escaper.getPlayer(), 'wrong idle values')
                 return true
