@@ -76,7 +76,7 @@ export const initExecuteCommandMake_speed_control = () => {
         group,
         argDescription: '[<boolean>]',
         description:
-            'Lets a hero sliding in async or asyncClicks mode speed up by holding the right click and slow down by holding the left one, within the bounds of -setSlideSpeedControlMin and -setSlideSpeedControlMax. Off by default. Without a value, tells whether it is on',
+            'Lets a hero sliding in async or asyncClicks mode speed up by holding the right click and slow down by holding the left one, within the bounds of -setSlideSpeedControlMin and -setSlideSpeedControlMax, as a percentage of the slide speed it keeps from one slide terrain to another. Off by default. Without a value, tells whether it is on',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam === 0) {
                 Text.P(escaper.getPlayer(), 'slide speed control is ' + (globals.slideSpeedControl ? 'on' : 'off'))

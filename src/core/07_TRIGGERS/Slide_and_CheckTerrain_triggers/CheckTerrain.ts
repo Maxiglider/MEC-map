@@ -40,8 +40,11 @@ const initCheckTerrainTrigger = () => {
         }
 
         // The base speed is the one of this terrain, or the one -setSlideSpeed gave. From walkable ground the slide
-        // starts at it; from another slide, a hero whose speed is controlled keeps the speed it had, within the
-        // bounds of this base.
+        // starts at it; from another slide, a hero whose speed is controlled keeps the share of its base it had - 140%
+        // of the last slide's speed is 140% of this one's - within the bounds of this base.
+        const previousBaseValue = RAbsBJ(escaper.getSlideSpeedBase())
+        const controlledRatio = previousBaseValue > 0 ? RAbsBJ(escaper.getSlideSpeed()) / previousBaseValue : 1
+
         if (!escaper.isAbsoluteSlideSpeed()) {
             escaper.setSlideSpeedBase((escaper.getSlideMirror() ? -1 : 1) * terrainType.getSlideSpeed())
         }
@@ -50,7 +53,7 @@ const initCheckTerrainTrigger = () => {
             const baseSpeed = escaper.getSlideSpeedBase()
 
             if (wasSliding && isSlideSpeedControlled(escaper)) {
-                escaper.setSlideSpeed(clampSlideSpeedToControlBounds(escaper.getSlideSpeed(), baseSpeed))
+                escaper.setSlideSpeed(clampSlideSpeedToControlBounds(controlledRatio * baseSpeed, baseSpeed))
             } else if (!escaper.isAbsoluteSlideSpeed() || !wasSliding) {
                 escaper.setSlideSpeed(baseSpeed)
             }
