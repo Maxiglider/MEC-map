@@ -6,6 +6,7 @@ import {
     MonsterTeleport,
 } from '../../04_STRUCTURES/Monster/MonsterTeleport'
 import { MakeSelectMonsters } from '../Make/MakeSelectMonsters'
+import { MakeMonstersChangeAction, MonsterChange } from '../MakeLastActions/MakeMonstersChangeAction'
 
 /** -setUnitTeleportPeriod: the teleporting monsters picked as MakeSelectMonsters does are given a period, until -stop */
 export class MakeSetUnitTeleportPeriod extends MakeSelectMonsters {
@@ -22,12 +23,25 @@ export class MakeSetUnitTeleportPeriod extends MakeSelectMonsters {
     }
 
     protected onMonstersSelected(monsters: Monster[]) {
-        let nbMonstersFixed = 0
+        const changes: MonsterChange<number>[] = []
         for (const monster of monsters) {
             if (monster instanceof MonsterTeleport) {
+                const before = monster.getPeriod()
                 monster.setPeriod(this.period)
-                nbMonstersFixed++
+                changes.push({ monster, before, after: this.period })
             }
+        }
+
+        const nbMonstersFixed = changes.length
+        if (nbMonstersFixed > 0) {
+            this.escaper.newAction(
+                new MakeMonstersChangeAction(
+                    this.escaper.getMakingLevel(),
+                    changes,
+                    (monster, period) => monster instanceof MonsterTeleport && monster.setPeriod(period),
+                    'teleport period change'
+                )
+            )
         }
 
         Text.mkP(this.makerOwner, I2S(nbMonstersFixed) + (nbMonstersFixed > 1 ? ' monsters fixed.' : ' monster fixed.'))
