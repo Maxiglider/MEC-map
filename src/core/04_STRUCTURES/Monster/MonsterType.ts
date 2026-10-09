@@ -520,15 +520,17 @@ export class MonsterType {
     /**
      * Makes every unit of this type play an animation, an effect over its head, or both, on its own - what many old
      * maps do to their monsters to keep them alive on the screen: as each appears, then as `mode` says. With
-     * `playNow`, the units standing play it at once - not while the map loads, its levels not there yet. No mode, or
-     * neither an animation nor an effect, stops it. False for a period or a speed ratio out of bounds.
+     * `recreateUnits`, the units of the type are made again, and play it as they appear: the speed ratio stays on a
+     * unit, which only a new one sheds (-setMonsterAnimation, its -cancel and -redo) - not while the map loads, its
+     * levels not there yet. No mode, or neither an animation nor an effect, stops it. False for a period or a speed
+     * ratio out of bounds.
      */
     setAnimation = (
         mode: MonsterAnimationMode | undefined,
         animation?: string,
         speedRatio = 1,
         effect?: string,
-        playNow = false
+        recreateUnits = false
     ): boolean => {
         if (typeof mode === 'number' && (mode < MIN_ANIMATION_PERIOD || mode > MAX_ANIMATION_PERIOD)) {
             return false
@@ -544,6 +546,7 @@ export class MonsterType {
             this.animationName = undefined
             this.animationSpeedRatio = 1
             this.animationEffect = undefined
+            recreateUnits && this.refresh()
             return true
         }
 
@@ -564,7 +567,7 @@ export class MonsterType {
             )
         }
 
-        playNow && this.playAnimationOnEveryUnit()
+        recreateUnits && this.refresh()
         return true
     }
 

@@ -38,6 +38,10 @@ import { CLEAR_MOB_MAX_DURATION, FRONT_MONTANT_DURATION } from '../../04_STRUCTU
 import { getRaceSkillBananaMonster, getRaceSkillShellMonster } from '../../04_STRUCTURES/RaceMode/RaceMode'
 import { MakeMonsterSimplePatrol } from '../../05_MAKE_STRUCTURES/Make_create_monsters/MakeMonsterSimplePatrol'
 import {
+    getMonsterTypeAnimation,
+    MakeMonsterTypeAnimationAction,
+} from '../../05_MAKE_STRUCTURES/MakeLastActions/MakeMonsterTypeAnimationAction'
+import {
     CmdParam,
     deprecatedForMonsterPicking,
     parseTextAfterParams,
@@ -621,8 +625,12 @@ export const initExecuteCommandMake_monsters = () => {
             }
             //checkParam2
             const modeParam = param2.toLowerCase()
+            const before = getMonsterTypeAnimation(monsterType)
             if (modeParam === 'none' || modeParam === 'n') {
-                monsterType.setAnimation(undefined)
+                monsterType.setAnimation(undefined, undefined, 1, undefined, true)
+                escaper.newAction(
+                    new MakeMonsterTypeAnimationAction(monsterType, before, getMonsterTypeAnimation(monsterType))
+                )
                 Text.mkP(escaper.getPlayer(), 'animation removed for this monster type')
                 return true
             }
@@ -677,6 +685,9 @@ export const initExecuteCommandMake_monsters = () => {
                 Text.erP(escaper.getPlayer(), 'wrong animation values')
                 return true
             }
+            escaper.newAction(
+                new MakeMonsterTypeAnimationAction(monsterType, before, getMonsterTypeAnimation(monsterType))
+            )
             Text.mkP(escaper.getPlayer(), 'animation changed for this monster type')
             return true
         },
