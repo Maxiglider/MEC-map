@@ -26,7 +26,7 @@ import {
     parsePeriodicIntervalValue,
     RESET_DELAY_REQUIREMENT,
 } from '../Helpers/Command_functions-terrainSaves'
-import { handlePagination } from '../Helpers/Pagination'
+import { displayPaginated } from '../Helpers/Pagination'
 
 export const initExecuteCommandMake_terrain_saves = () => {
     const { registerCommand } = ServiceManager.getService('Cmd')
@@ -258,19 +258,16 @@ export const initExecuteCommandMake_terrain_saves = () => {
 
             const lines = matchingTerrainSaves.map(ts => formatTerrainSaveSummaryLine(ts))
 
-            const pag = handlePagination(lines, pageNum)
-
-            if (pag.cmds.length === 0) {
-                Text.erP(escaper.getPlayer(), 'no terrain save found')
-            } else {
-                Text.P_timed(
+            if (
+                !displayPaginated(
                     escaper.getPlayer(),
-                    Constants.TERRAIN_DATA_DISPLAY_TIME,
-                    `|cff00ff00Terrain Saves (page |cff00ccff${pageNum}|r|cff00ff00/|cff00ccff${pag.totalPages}|r|cff00ff00)|r`
+                    'Terrain Saves',
+                    lines,
+                    pageNum,
+                    Constants.TERRAIN_DATA_DISPLAY_TIME
                 )
-                for (const l of pag.cmds) {
-                    Text.P_timed(escaper.getPlayer(), Constants.TERRAIN_DATA_DISPLAY_TIME, l)
-                }
+            ) {
+                Text.erP(escaper.getPlayer(), 'no terrain save found')
             }
             return true
         },
@@ -867,19 +864,16 @@ export const initExecuteCommandMake_terrain_saves = () => {
 
             const lines = matchingEvents.map(event => formatTerrainSaveEventSummaryLine(event, withOwnerLabel))
 
-            const pag = handlePagination(lines, pageNum)
-
-            if (pag.cmds.length === 0) {
-                Text.erP(escaper.getPlayer(), 'no terrain save event found')
-            } else {
-                Text.P_timed(
+            if (
+                !displayPaginated(
                     escaper.getPlayer(),
-                    Constants.TERRAIN_DATA_DISPLAY_TIME,
-                    `|cff00ff00Terrain Save Events (page |cff00ccff${pageNum}|r|cff00ff00/|cff00ccff${pag.totalPages}|r|cff00ff00)|r`
+                    'Terrain Save Events',
+                    lines,
+                    pageNum,
+                    Constants.TERRAIN_DATA_DISPLAY_TIME
                 )
-                for (const l of pag.cmds) {
-                    Text.P_timed(escaper.getPlayer(), Constants.TERRAIN_DATA_DISPLAY_TIME, l)
-                }
+            ) {
+                Text.erP(escaper.getPlayer(), 'no terrain save event found')
             }
             return true
         },

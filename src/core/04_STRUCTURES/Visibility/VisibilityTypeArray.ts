@@ -2,7 +2,7 @@ import { MemoryHandler } from 'Utils/MemoryHandler'
 import { arrayPush } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
 import { Text } from '../../01_libraries/Text'
-import { handlePaginationArgs, handlePaginationObj } from '../../06_COMMANDS/Helpers/Pagination'
+import { displayPaginated, handlePaginationArgs, linesOf } from '../../06_COMMANDS/Helpers/Pagination'
 import { BaseArray } from '../BaseArray'
 import { MASKED_LABEL, UNTOUCHED_LABEL, VISIBLE_LABEL, VisibilityState, VisibilityType } from './VisibilityType'
 
@@ -117,16 +117,16 @@ export class VisibilityTypeArray extends BaseArray<VisibilityType> {
             return
         }
 
-        const pag = handlePaginationObj(this.getAll(), pageNum)
-
-        Text.P_timed(
-            p,
-            Constants.TERRAIN_DATA_DISPLAY_TIME,
-            `|cff00ff00Visibility Types (page |cff00ccff${pageNum}|r|cff00ff00/|cff00ccff${pag.totalPages}|r|cff00ff00)|r`
-        )
-
-        for (const l of pag.cmds) {
-            Text.P_timed(p, Constants.TERRAIN_DATA_DISPLAY_TIME, l)
+        if (
+            !displayPaginated(
+                p,
+                'Visibility Types',
+                linesOf(this.getAll()),
+                pageNum,
+                Constants.TERRAIN_DATA_DISPLAY_TIME
+            )
+        ) {
+            Text.erP(p, 'no visibility type')
         }
     }
 

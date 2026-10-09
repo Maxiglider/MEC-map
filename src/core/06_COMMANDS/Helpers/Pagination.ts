@@ -1,35 +1,28 @@
-import { MemoryHandler } from '../../../Utils/MemoryHandler'
-import { arrayPush } from '../../01_libraries/Basic_functions'
+import { Text } from '../../01_libraries/Text'
 
 const MAX_DISPLAY_LENGTH = 1000
 const MIN_LINE_LENGTH = 80
 
-export const handlePaginationObj = (
-    filtered: {
-        [x: number]: { toText?: (parameterForToText: any) => string }
-    },
-    pageNum: number,
+/** The lines of a list of things that tell themselves as text, in the order of the list */
+export const linesOf = (
+    things: { [x: number]: { toText?: (parameterForToText: any) => string } },
     parameterForToText?: any
-) => {
-    const arr = MemoryHandler.getEmptyArray<string>()
-
-    for (const [_, v] of pairs(filtered)) {
-        arrayPush(arr, v.toText?.(parameterForToText))
+): string[] => {
+    const lines: string[] = []
+    for (const [_, thing] of pairs(things)) {
+        const line = thing.toText?.(parameterForToText)
+        line !== undefined && lines.push(line)
     }
-
-    const r = handlePagination(arr, pageNum)
-
-    MemoryHandler.destroyObject(arr)
-
-    return r
+    return lines
 }
 
-export const handlePagination = (filtered: string[], pageNum: number) => {
+/** The lines cut into pages as long as the screen of messages holds */
+const paginate = (lines: string[]): string[][] => {
     const pages: string[][] = []
     let currentPage: string[] = []
     let currentPageLength = 0
 
-    for (const line of filtered) {
+    for (const line of lines) {
         const lineLength = Math.max(line.length, MIN_LINE_LENGTH)
 
         if (currentPageLength + lineLength > MAX_DISPLAY_LENGTH && currentPage.length > 0) {
@@ -46,10 +39,93 @@ export const handlePagination = (filtered: string[], pageNum: number) => {
         pages.push(currentPage)
     }
 
-    const totalPages = pages.length
-    const displayableCmds = pages[Math.max(pageNum, 1) - 1] || []
+    return pages
+}
 
-    return { cmds: displayableCmds, totalPages }
+/**
+ * The last list cut into pages each player was shown, kept for -page and the keys Home, End, Page Up and Page Down to
+ * turn its pages: until the player runs another command (Command_execution). What a command showed then, not the
+ * list as it is now.
+ */
+type PaginatedDisplay = { title: string; pages: string[][]; pageNum: number; displayTime?: number }
+const paginatedDisplays: { [playerId: number]: PaginatedDisplay | undefined } = {}
+
+const showPage = (p: player, display: PaginatedDisplay) => {
+    const say = (text: string) =>
+        display.displayTime === undefined ? Text.P(p, text) : Text.P_timed(p, display.displayTime, text)
+
+    say(
+        `|cff00ff00${display.title} (page |cff00ccff${display.pageNum}|r|cff00ff00/|cff00ccff${display.pages.length}|r|cff00ff00)|r`
+    )
+    for (const line of display.pages[display.pageNum - 1]) {
+        say(line)
+    }
+}
+
+/**
+ * Shows a page of a list, under its title, and keeps the list for -page. False, nothing shown, for a list without any
+ * line: the caller tells what it is the list of. displayTime: how long its messages stay, the default one without.
+ */
+export const displayPaginated = (
+    p: player,
+    title: string,
+    lines: string[],
+    pageNum: number,
+    displayTime?: number
+): boolean => {
+    const pages = paginate(lines)
+    if (pages.length === 0) {
+        return false
+    }
+
+    const display: PaginatedDisplay = { title, pages, pageNum: 1, displayTime }
+    paginatedDisplays[GetPlayerId(p)] = display
+    showPaginatedPage(p, pageNum)
+    return true
+}
+
+/** What -page and its keys ask: a page number, the next, the previous or the last one */
+export type PageRequest = number | 'next' | 'previous' | 'last'
+
+/** A page of the last list shown to the player. False if there is none since its last command. */
+export const showPaginatedPage = (p: player, request: PageRequest): boolean => {
+    const display = paginatedDisplays[GetPlayerId(p)]
+    if (!display) {
+        return false
+    }
+
+    const nbPages = display.pages.length
+    let pageNum: number
+    if (request === 'next') {
+        pageNum = display.pageNum + 1
+    } else if (request === 'previous') {
+        pageNum = display.pageNum - 1
+    } else if (request === 'last') {
+        pageNum = nbPages
+    } else {
+        pageNum = request
+    }
+
+    if (pageNum < 1 || pageNum > nbPages) {
+        Text.erP(
+            p,
+            request === 'next'
+                ? 'this is the last page'
+                : request === 'previous'
+                  ? 'this is the first page'
+                  : `no page ${pageNum}: ${nbPages} page${nbPages > 1 ? 's' : ''}`
+        )
+        return true
+    }
+
+    display.pageNum = pageNum
+    showPage(p, display)
+    return true
+}
+
+/** The player ran another command: its list is no more to turn the pages of */
+export const forgetPaginatedDisplay = (p: player) => {
+    paginatedDisplays[GetPlayerId(p)] = undefined
 }
 
 /**

@@ -14,6 +14,7 @@ import { init_MECRegions } from '../04_STRUCTURES/Region/MECRegion'
 import { initMoveMonsterInputs } from '../05_MAKE_STRUCTURES/Make_move_monsters/MoveMonsterInputs'
 import { initTrig_Autorevive } from '../06_COMMANDS/Helpers/Autorevive'
 import { initCachedPlayerNames } from '../06_COMMANDS/Helpers/Command_functions'
+import { initPaginationKeys } from '../06_COMMANDS/Helpers/PaginationKeys'
 import { init_StopSecondIfMake } from '../07_TRIGGERS/Handling_secondary_hero/Stop_second_if_make'
 import { init_TerrainTypeNamesAndData } from '../07_TRIGGERS/Modify_terrain_Functions/Terrain_type_names_and_data'
 import { init_ToTurnOnSlide } from '../07_TRIGGERS/Slide_and_CheckTerrain_triggers/To_turn_on_slide'
@@ -67,6 +68,7 @@ export const initializers = () => {
     init_StopSecondIfMake()
     initModifierKeys() // whether a player holds ctrl or shift, which a click does not say
     initMoveMonsterInputs() // the wheel button and End of -moveMonster
+    initPaginationKeys() // Home, End, Page Up and Page Down turning the pages of the last list shown
     initCachedPlayerNames()
     init_doubleKill()
     initTrig_Autorevive()

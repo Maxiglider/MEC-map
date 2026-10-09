@@ -35,6 +35,7 @@ import { PRESS_TIME_TO_ENABLE_FOLLOW_MOUSE } from '../../Follow_mouse/Follow_mou
 import { GetStringAssignedFromCommand, KeyboardShortcut } from '../../Keyboard_shortcuts/KeyboardShortcut'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { glowCb, isPlayerId, parseText, resolvePlayerId, resolvePlayerIds, USAGE } from '../Helpers/Command_functions'
+import { PageRequest, showPaginatedPage } from '../Helpers/Pagination'
 import { cameraFieldMap, updateAsyncNeeds } from '../Helpers/commands-helpers'
 
 /**
@@ -485,6 +486,40 @@ export const initCommandAll = () => {
                 escaper.setCameraField(S2I(param1))
             }
 
+            return true
+        },
+    })
+
+    //-page(p) <number>|next(n)|previous(p)|last(l)   --> a page of the last list shown, if no other command ran since
+    registerCommand({
+        name: 'page',
+        alias: ['p'],
+        group,
+        argDescription: '<number> | next(n) | previous(p) | last(l)',
+        description:
+            'Shows a page of the last list you were shown cut into pages (-help, -displayMonsters...), as long as you ran no other command since. Home, End, Page Up and Page Down do the same: first, last, next and previous page',
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam !== 1) {
+                return USAGE
+            }
+
+            const requests: { [name: string]: PageRequest } = {
+                next: 'next',
+                n: 'next',
+                previous: 'previous',
+                p: 'previous',
+                last: 'last',
+                l: 'last',
+            }
+            const pageNum = S2I(param1)
+            const request = pageNum > 0 && I2S(pageNum) === param1 ? pageNum : requests[param1.toLowerCase()]
+            if (request === undefined) {
+                return USAGE
+            }
+
+            if (!showPaginatedPage(escaper.getPlayer(), request)) {
+                Text.erP(escaper.getPlayer(), 'no list to turn the pages of: show one first')
+            }
             return true
         },
     })

@@ -22,7 +22,7 @@ import { initExecuteCommandMake_visibility } from '../Commands/4_make_visibility
 import { initExecuteCommandMax } from '../Commands/5_admin'
 import { initExecuteCommandTrueMax } from '../Commands/6_superadmin'
 import { CmdName, CmdParam, IsCmd, NbParam, NoParam, USAGE } from './Command_functions'
-import { handlePagination, handlePaginationArgs } from './Pagination'
+import { displayPaginated, forgetPaginatedDisplay, handlePaginationArgs } from './Pagination'
 
 export type ICommandExecution = ReturnType<typeof initCommandExecution>
 
@@ -176,6 +176,9 @@ export const initCommandExecution = () => {
                 MemoryHandler.destroyObject(parsedContext)
                 return
             }
+
+            // a list shown before is no more to turn the pages of, once another command runs
+            targetCmd && targetCmd.name !== 'page' && forgetPaginatedDisplay(escaper.getPlayer())
 
             const result = targetCmd?.cb(parsedContext, escaper)
             if (result === USAGE && targetCmd) {
@@ -412,19 +415,15 @@ export const initCommandExecution = () => {
                     return true
                 })
 
-                const displayableCmds = handlePagination(
-                    filtered.map(d => getCmdMessage(d)),
-                    pageNum
-                )
-
-                Text.P(
-                    Natives.UGetTriggerPlayer(),
-                    `|cff00ff00Commands (page |cff00ccff${pageNum}|r|cff00ff00/|cff00ccff${displayableCmds.totalPages}|r|cff00ff00)|r`
-                )
-
-                for (const cmd of displayableCmds.cmds) {
-                    const line = cmd
-                    Text.P(Natives.UGetTriggerPlayer(), line)
+                if (
+                    !displayPaginated(
+                        Natives.UGetTriggerPlayer(),
+                        'Commands',
+                        filtered.map(d => getCmdMessage(d)),
+                        pageNum
+                    )
+                ) {
+                    Text.erP(Natives.UGetTriggerPlayer(), 'no command found')
                 }
 
                 return true

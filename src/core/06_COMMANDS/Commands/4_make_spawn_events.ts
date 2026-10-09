@@ -15,7 +15,7 @@ import {
     parseMonsterSpawnEventAction,
 } from '../Helpers/Command_functions-monsterSpawnEvents'
 import { parsePeriodicIntervalValue, RESET_DELAY_REQUIREMENT } from '../Helpers/Command_functions-terrainSaves'
-import { handlePagination } from '../Helpers/Pagination'
+import { displayPaginated } from '../Helpers/Pagination'
 
 /**
  * Events pausing or resuming a monster spawn, as terrain save events apply or unapply a terrain save - without
@@ -417,19 +417,16 @@ export const initExecuteCommandMake_spawn_events = () => {
 
             const lines = matchingEvents.map(event => formatMonsterSpawnEventSummaryLine(event, withOwnerLabel))
 
-            const pag = handlePagination(lines, pageNum)
-
-            if (pag.cmds.length === 0) {
-                Text.erP(escaper.getPlayer(), 'no monster spawn event found')
-            } else {
-                Text.P_timed(
+            if (
+                !displayPaginated(
                     escaper.getPlayer(),
-                    Constants.TERRAIN_DATA_DISPLAY_TIME,
-                    `|cff00ff00Monster Spawn Events (page |cff00ccff${pageNum}|r|cff00ff00/|cff00ccff${pag.totalPages}|r|cff00ff00)|r`
+                    'Monster Spawn Events',
+                    lines,
+                    pageNum,
+                    Constants.TERRAIN_DATA_DISPLAY_TIME
                 )
-                for (const l of pag.cmds) {
-                    Text.P_timed(escaper.getPlayer(), Constants.TERRAIN_DATA_DISPLAY_TIME, l)
-                }
+            ) {
+                Text.erP(escaper.getPlayer(), 'no monster spawn event found')
             }
             return true
         },

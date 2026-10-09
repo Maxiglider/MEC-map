@@ -1,3 +1,4 @@
+import { addScriptHook, W3TS_HOOK } from 'w3ts/hooks'
 import { renderInterface } from './App/renderInterface'
 import { ServiceManager } from './Services'
 import { createTimer, errorHandler } from './Utils/mapUtils'
@@ -5,13 +6,12 @@ import { IsBoolString, S2B } from './core/01_libraries/Basic_functions'
 import { Text } from './core/01_libraries/Text'
 import { initLives } from './core/04_STRUCTURES/Lives_and_game_time/Lives_and_game_time'
 import { initMultiboard } from './core/04_STRUCTURES/Lives_and_game_time/Multiboard'
-import { W3TS_HOOK, addScriptHook } from 'w3ts/hooks'
+import { init_MECRegion_service } from './core/04_STRUCTURES/Region/MECRegion_service'
 import { initCommandExecution } from './core/06_COMMANDS/Helpers/Command_execution'
+import { init_InvisUnit_is_getting_damage } from './core/08_GAME/Death/InvisUnit_is_getting_damage'
 import { initMEC_core_API, MEC_core_API } from './core/API/MEC_core_API'
 import { initializers } from './core/Init/initializers'
 import { PROD } from './env'
-import { init_InvisUnit_is_getting_damage } from './core/08_GAME/Death/InvisUnit_is_getting_damage'
-import { init_MECRegion_service } from './core/04_STRUCTURES/Region/MECRegion_service'
 
 // [X] per player rkr thing, ignore players who haven't clicked yet (support arrowkeys too somehow)
 //   ^ [X] ignore noobedit players
@@ -47,7 +47,7 @@ const tsMain = () => {
     // Register commands after services are set up but before initCommands
     ServiceManager.getService('Cmd').registerCommand({
         name: 'palette',
-        alias: ['p'],
+        alias: [],
         group: 'make',
         argDescription: '<boolean>',
         description: 'Displays or hides a palette on which you can pick terrain to create.',

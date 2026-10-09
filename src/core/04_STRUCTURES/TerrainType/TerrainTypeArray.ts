@@ -9,8 +9,9 @@ import { globals } from '../../../../globals'
 import { CmdParam, NbParam } from '../../06_COMMANDS/Helpers/Command_functions'
 import {
     compareLabels,
+    displayPaginated,
     handlePaginationArgs,
-    handlePaginationObj,
+    linesOf,
     matchesSearchTerm,
 } from '../../06_COMMANDS/Helpers/Pagination'
 import { TerrainTypeMax } from '../../07_TRIGGERS/Modify_terrain_Functions/Terrain_type_max'
@@ -239,19 +240,8 @@ export class TerrainTypeArray extends BaseArray<TerrainType> {
                 : compareLabels(a.label, b.label)
         )
 
-        const pag = handlePaginationObj(matching, pageNum)
-
-        if (pag.cmds.length === 0) {
+        if (!displayPaginated(p, 'Terrain Types', linesOf(matching), pageNum, Constants.TERRAIN_DATA_DISPLAY_TIME)) {
             Text.erP(p, searchTerm.length === 0 ? `no terrain type saved` : `no terrain type matching "${searchTerm}"`)
-        } else {
-            Text.P_timed(
-                p,
-                Constants.TERRAIN_DATA_DISPLAY_TIME,
-                `|cff00ff00Terrain Types (page |cff00ccff${pageNum}|r|cff00ff00/|cff00ccff${pag.totalPages}|r|cff00ff00)|r`
-            )
-            for (const l of pag.cmds) {
-                Text.P_timed(p, Constants.TERRAIN_DATA_DISPLAY_TIME, l)
-            }
         }
     }
 

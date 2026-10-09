@@ -7,8 +7,9 @@ import { MemoryHandler } from '../../../Utils/MemoryHandler'
 import { createPoint } from '../../../Utils/Point'
 import {
     compareLabels,
+    displayPaginated,
     handlePaginationArgs,
-    handlePaginationObj,
+    linesOf,
     matchesSearchTerm,
 } from '../../06_COMMANDS/Helpers/Pagination'
 import { BaseArray } from '../BaseArray'
@@ -406,24 +407,21 @@ export class MonsterSpawnArray extends BaseArray<MonsterSpawn> {
             })
         }
 
-        const pag = handlePaginationObj(lines, pageNum, detailled)
-
-        if (pag.cmds.length === 0) {
+        if (
+            !displayPaginated(
+                p,
+                'Monster Spawns',
+                linesOf(lines, detailled),
+                pageNum,
+                Constants.TERRAIN_DATA_DISPLAY_TIME
+            )
+        ) {
             Text.erP(
                 p,
                 searchTerm.length === 0
                     ? `no monster spawn for this level`
                     : `no monster spawn matching "${searchTerm}"`
             )
-        } else {
-            Text.P_timed(
-                p,
-                Constants.TERRAIN_DATA_DISPLAY_TIME,
-                `|cff00ff00Monster Spawns (page |cff00ccff${pageNum}|r|cff00ff00/|cff00ccff${pag.totalPages}|r|cff00ff00)|r`
-            )
-            for (const l of pag.cmds) {
-                Text.P_timed(p, Constants.TERRAIN_DATA_DISPLAY_TIME, l)
-            }
         }
     }
 

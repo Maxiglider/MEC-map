@@ -3,7 +3,7 @@ import { Constants } from 'core/01_libraries/Constants'
 import { Text } from 'core/01_libraries/Text'
 import { Round32 } from '../../01_libraries/Basic_functions'
 import { udg_colorCode } from '../../01_libraries/Init_colorCodes'
-import { handlePaginationArgs, handlePaginationObj } from '../../06_COMMANDS/Helpers/Pagination'
+import { displayPaginated, handlePaginationArgs, linesOf } from '../../06_COMMANDS/Helpers/Pagination'
 
 const labelText = (label: string, alias: string) =>
     udg_colorCode[Constants.RED] + label + (alias !== '' ? ' ' + alias : '') + udg_colorCode[Constants.GREY] + ' : '
@@ -127,19 +127,9 @@ class TypeList<T extends { label: string; alias: string; toText: () => string; t
             return
         }
 
-        const pag = handlePaginationObj(this.types, pageNum)
-        if (pag.cmds.length === 0) {
+        const title = this.kind === 'door' ? 'Doors' : 'Keys for doors'
+        if (!displayPaginated(p, title, linesOf(this.types), pageNum, Constants.TERRAIN_DATA_DISPLAY_TIME)) {
             Text.erP(p, `no ${this.kind} saved`)
-            return
-        }
-
-        Text.P_timed(
-            p,
-            Constants.TERRAIN_DATA_DISPLAY_TIME,
-            `|cff00ff00${this.kind === 'door' ? 'Doors' : 'Keys for doors'} (page |cff00ccff${pageNum}|r|cff00ff00/|cff00ccff${pag.totalPages}|r|cff00ff00)|r`
-        )
-        for (const l of pag.cmds) {
-            Text.P_timed(p, Constants.TERRAIN_DATA_DISPLAY_TIME, l)
         }
     }
 }
