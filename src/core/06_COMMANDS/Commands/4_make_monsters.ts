@@ -2415,20 +2415,20 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterJumpPadEffect(setmjpe) [<jumpPadEffect>]
+    //-setMonsterJumpPadEffect(setmjpe) <jumpPadEffect> | none
     registerCommand({
         name: 'setMonsterJumpPadEffect',
         alias: ['setmjpe'],
         group,
-        argDescription: '[<jumpPadEffect>]',
+        argDescription: '<jumpPadEffect> | none',
         description:
-            'Gives the effect of their jump pad to the monsters picked - left click for one, left drag or two right clicks for a rectangle - until -stop. Without an effect, removes it',
+            'Gives the effect of their jump pad to the monsters picked - left click for one, left drag or two right clicks for a rectangle - until -stop. "none" removes it',
         cb: ({ nbParam, param1 }, escaper) => {
-            if (nbParam > 1) {
+            if (nbParam !== 1) {
                 return USAGE
             }
 
-            escaper.makeSetMonsterJumpPad(null, param1 !== '' ? param1 : undefined)
+            escaper.makeSetMonsterJumpPad(null, param1 === 'none' ? undefined : param1)
             Text.mkP(escaper.getPlayer(), 'jump pad effect setting on: pick monsters')
             return true
         },
