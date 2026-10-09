@@ -1,10 +1,15 @@
 import { Text } from 'core/01_libraries/Text'
 import { PortalMob } from 'core/04_STRUCTURES/Monster_properties/PortalMob'
-import { Make } from 'core/05_MAKE_STRUCTURES/Make/Make'
 import { Monster } from '../../04_STRUCTURES/Monster/Monster'
 import { PORTAL_MOB_MAX_FREEZE_DURATION } from '../../04_STRUCTURES/Monster_properties/PortalMob'
+import { MakeSelectMonsters } from '../Make/MakeSelectMonsters'
 
-export class MakePortalMob extends Make {
+/**
+ * -createPortalMob: a click on a monster, right or left, makes it the trigger mob of a new portal mob; then its target
+ * mob is picked as MakeSelectMonsters does - a left click, a left drag or two right clicks for a rectangle holding it
+ * alone - and the making stops.
+ */
+export class MakePortalMob extends MakeSelectMonsters {
     private freezeDuration: number
     private portalMob?: PortalMob
     private triggerMob?: Monster
@@ -56,45 +61,69 @@ export class MakePortalMob extends Make {
         return false
     }
 
-    clickMade = (monster: Monster) => {
-        if (!this.portalMob) {
-            //creation of the portalMob
-            this.triggerMob = monster
-            this.createPortalMob()
-            Text.mkP(this.makerOwner, 'trigger mob added for a new portal mob')
-        } else {
-            //vérification que le portal mob existe toujours
-            if (!this.portalMob.getTriggerMob()) {
-                Text.erP(this.makerOwner, 'the portal mob you are working on has been removed')
-                this.escaper.destroyMake()
-                return
-            }
-            if (this.portalMob.getTargetMob() === monster) {
-                Text.erP(this.makerOwner, 'this monster is already a target mob of this portal mob')
-                return
-            } else {
-                this.setTargetMob(monster)
-                Text.mkP(this.makerOwner, 'target mob added')
-                this.escaper.destroyMake()
-            }
-        }
+    private setTrigger = (monster: Monster) => {
+        this.triggerMob = monster
+        this.createPortalMob()
+        Text.mkP(
+            this.makerOwner,
+            'trigger mob added for a new portal mob: now pick its target mob (left click, left drag or two right clicks)'
+        )
     }
 
+    /** A right click: on the trigger mob first, then a corner of a rectangle holding the target mob */
     doActions = () => {
-        if (super.doBaseActions()) {
-            //recherche du monstre cliqué
-            const monster = this.escaper.getMakingLevel().monsters.getMonsterNear(this.orderX, this.orderY)
-
-            //application du clic
-            if (!monster) {
-                Text.erP(this.makerOwner, 'no monster clicked for your making level')
-            } else {
-                this.clickMade(monster)
-            }
+        if (!this.doBaseActions()) {
+            return
         }
+
+        if (this.portalMob) {
+            this.selectionRightClick()
+            return
+        }
+
+        const monster = this.escaper.getMakingLevel().monsters.getMonsterNear(this.orderX, this.orderY)
+        monster ? this.setTrigger(monster) : Text.erP(this.makerOwner, 'no monster clicked for your making level')
+    }
+
+    protected onMonstersSelected(monsters: Monster[]) {
+        if (monsters.length > 1) {
+            Text.erP(
+                this.makerOwner,
+                this.portalMob
+                    ? 'a portal mob has a single target mob: pick one monster'
+                    : 'click a single monster for the trigger mob'
+            )
+            return
+        }
+
+        const monster = monsters[0]
+        if (!this.portalMob) {
+            this.setTrigger(monster)
+            return
+        }
+
+        //vérification que le portal mob existe toujours
+        if (!this.portalMob.getTriggerMob()) {
+            Text.erP(this.makerOwner, 'the portal mob you are working on has been removed')
+            this.escaper.destroyMake()
+            return
+        }
+
+        if (this.portalMob.getTargetMob() === monster) {
+            Text.erP(this.makerOwner, 'this monster is already a target mob of this portal mob')
+            return
+        }
+
+        this.setTargetMob(monster)
+        Text.mkP(this.makerOwner, 'target mob added')
+        this.escaper.destroyMake()
     }
 
     cancelLastAction = () => {
+        if (this.cancelCorner()) {
+            return true
+        }
+
         if (this.portalMob) {
             if (this.cancelOneTargetMob()) {
                 Text.mkP(this.makerOwner, 'last target mob removed')

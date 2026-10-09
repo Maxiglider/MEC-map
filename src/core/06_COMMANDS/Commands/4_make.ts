@@ -874,7 +874,8 @@ export const initExecuteCommandMake = () => {
         alias: ['crpm'],
         group,
         argDescription: '<freezeDuration> [<portalEffect> [<portalEffectDuration>]]',
-        description: 'Create a portal mob',
+        description:
+            'Create a portal mob: click its trigger mob, then pick its target mob - left click, left drag or two right clicks for a rectangle',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
             if (!(nbParam === 1 || nbParam === 2 || nbParam === 3)) {
                 return true
@@ -899,7 +900,7 @@ export const initExecuteCommandMake = () => {
             }
 
             escaper.makeCreatePortalMobs(x, param2, param3 === '' ? null : S2R(param3))
-            Text.mkP(escaper.getPlayer(), 'portal mob making on')
+            Text.mkP(escaper.getPlayer(), 'portal mob making on: click the trigger mob')
             return true
         },
     })

@@ -1,19 +1,24 @@
-import { arrayPush } from 'core/01_libraries/Basic_functions'
 import { Text } from 'core/01_libraries/Text'
 import {
-    ClearMob,
     CLEAR_MOB_MAX_DURATION,
+    ClearMob,
     FRONT_MONTANT_DURATION,
 } from 'core/04_STRUCTURES/Monster_properties/ClearMob'
-import { Make } from 'core/05_MAKE_STRUCTURES/Make/Make'
 import { Monster } from '../../04_STRUCTURES/Monster/Monster'
+import { MakeSelectMonsters } from '../Make/MakeSelectMonsters'
 
-export class MakeClearMob extends Make {
+/**
+ * -createClearMob: a click on a monster, right or left, makes it the trigger mob of a new clear mob; then its block mobs
+ * are picked as MakeSelectMonsters does - a left click for one, a left drag or two right clicks for a rectangle - until
+ * -stop. -cancel takes back the last pick, then the clear mob; -redo puts them back.
+ */
+export class MakeClearMob extends MakeSelectMonsters {
     private disableDuration: number
     private clearMob?: ClearMob
-    private blockMobs: Monster[] = []
-    private indexLastBlockNotCancelledMob: number
     private triggerMob?: Monster
+    /** The block mobs added, pick by pick: the first nbPicksMade are on the clear mob, the next ones cancelled */
+    private picks: Monster[][] = []
+    private nbPicksMade = 0
 
     constructor(maker: unit, disableDuration: number) {
         super(maker, 'createClearMob')
@@ -26,7 +31,6 @@ export class MakeClearMob extends Make {
         }
 
         this.disableDuration = disableDuration
-        this.indexLastBlockNotCancelledMob = 0
     }
 
     private createClearMob = () => {
@@ -35,110 +39,114 @@ export class MakeClearMob extends Make {
         }
     }
 
-    private addBlockMob = (monster: Monster) => {
-        //clear entries after the last not cancelled mob
-        const nbBlockMobs = this.blockMobs.length
-        for (let i = this.indexLastBlockNotCancelledMob + 1; i < nbBlockMobs; i++) {
-            this.blockMobs.splice(-1, 1)
-        }
-
-        //add the block mob
-        this.clearMob && this.clearMob.addBlockMob(monster)
-        arrayPush(this.blockMobs, monster)
-        this.indexLastBlockNotCancelledMob++
+    private setTriggerMob = (monster: Monster) => {
+        this.triggerMob = monster
+        this.picks = []
+        this.nbPicksMade = 0
+        this.createClearMob()
+        Text.mkP(
+            this.makerOwner,
+            'trigger mob added for a new clear mob: now pick its block mobs (left click, left drag or two right clicks)'
+        )
     }
 
-    private cancelOneBlockMob = () => {
-        if (this.clearMob && this.clearMob.removeLastBlockMob()) {
-            if (this.indexLastBlockNotCancelledMob != 0) {
-                this.indexLastBlockNotCancelledMob--
-            }
-
-            return true
-        }
-
-        return false
-    }
-
-    private redoOneBlockMob = () => {
-        if (this.clearMob && this.indexLastBlockNotCancelledMob < this.blockMobs.length - 1) {
-            this.indexLastBlockNotCancelledMob++
-            const monster = this.blockMobs[this.indexLastBlockNotCancelledMob]
-            this.clearMob.addBlockMob(monster)
-
-            return true
-        }
-
-        return false
-    }
-
-    clickMade = (monster: Monster) => {
-        if (!this.clearMob) {
-            //creation of the clearMob
-            this.triggerMob = monster
-            this.createClearMob()
-            Text.mkP(this.makerOwner, 'trigger mob added for a new clear mob')
-        } else {
-            //vérification que le clear mob existe toujours
-            if (!this.clearMob.getTriggerMob()) {
-                Text.erP(this.makerOwner, 'the clear mob you are working on has been removed')
-                this.escaper.destroyMake()
-                return
-            }
-            if (this.clearMob.getBlockMobs().containsMonster(monster)) {
-                Text.erP(this.makerOwner, 'this monster is already a block mob of this clear mob')
-                return
-            } else {
-                this.addBlockMob(monster)
-                Text.mkP(this.makerOwner, 'block mob added')
-            }
-        }
-    }
-
+    /** A right click: on the trigger mob first, then a corner of a rectangle of block mobs */
     doActions = () => {
-        if (super.doBaseActions()) {
-            //recherche du monstre cliqué
-            const monster = this.escaper.getMakingLevel().monsters.getMonsterNear(this.orderX, this.orderY)
-
-            //application du clic
-            if (!monster) {
-                Text.erP(this.makerOwner, 'no monster clicked for your making level')
-            } else {
-                this.clickMade(monster)
-            }
+        if (!this.doBaseActions()) {
+            return
         }
+
+        if (this.clearMob) {
+            this.selectionRightClick()
+            return
+        }
+
+        const monster = this.escaper.getMakingLevel().monsters.getMonsterNear(this.orderX, this.orderY)
+        monster ? this.setTriggerMob(monster) : Text.erP(this.makerOwner, 'no monster clicked for your making level')
+    }
+
+    protected onMonstersSelected(monsters: Monster[]) {
+        const clearMob = this.clearMob
+        if (!clearMob) {
+            monsters.length === 1
+                ? this.setTriggerMob(monsters[0])
+                : Text.erP(this.makerOwner, 'click a single monster for the trigger mob')
+            return
+        }
+
+        //vérification que le clear mob existe toujours
+        if (!clearMob.getTriggerMob()) {
+            Text.erP(this.makerOwner, 'the clear mob you are working on has been removed')
+            this.escaper.destroyMake()
+            return
+        }
+
+        const added = monsters.filter(monster => monster !== clearMob.getTriggerMob() && clearMob.addBlockMob(monster))
+        if (added.length === 0) {
+            Text.erP(
+                this.makerOwner,
+                monsters.length === 1
+                    ? 'this monster is already a block mob of this clear mob'
+                    : 'these monsters are already block mobs of this clear mob'
+            )
+            return
+        }
+
+        // a new pick drops the cancelled ones
+        this.picks.splice(this.nbPicksMade)
+        this.picks.push(added)
+        this.nbPicksMade++
+        Text.mkP(this.makerOwner, added.length === 1 ? 'block mob added' : I2S(added.length) + ' block mobs added')
     }
 
     cancelLastAction = () => {
-        if (this.clearMob) {
-            if (this.cancelOneBlockMob()) {
-                Text.mkP(this.makerOwner, 'last block mob removed')
-            } else {
-                this.clearMob.destroy()
-                delete this.clearMob
-                Text.mkP(this.makerOwner, 'clear mob removed')
-            }
-
+        if (this.cancelCorner()) {
             return true
-        } else {
+        }
+
+        if (!this.clearMob) {
             return false
         }
+
+        if (this.nbPicksMade > 0) {
+            this.nbPicksMade--
+            const pick = this.picks[this.nbPicksMade]
+            for (const _ of pick) {
+                this.clearMob.removeLastBlockMob()
+            }
+            Text.mkP(
+                this.makerOwner,
+                pick.length === 1 ? 'last block mob removed' : I2S(pick.length) + ' last block mobs removed'
+            )
+        } else {
+            this.clearMob.destroy()
+            delete this.clearMob
+            Text.mkP(this.makerOwner, 'clear mob removed')
+        }
+
+        return true
     }
 
     redoLastAction = () => {
         if (!this.clearMob) {
-            if (this.triggerMob) {
-                this.createClearMob()
-                Text.mkP(this.makerOwner, 'trigger mob added for a new clear mob')
-                return true
-            } else {
+            if (!this.triggerMob) {
                 return false
             }
-        } else if (this.redoOneBlockMob()) {
-            Text.mkP(this.makerOwner, 'block mob added')
+            this.createClearMob()
+            Text.mkP(this.makerOwner, 'trigger mob added for a new clear mob')
             return true
-        } else {
+        }
+
+        if (this.nbPicksMade >= this.picks.length) {
             return false
         }
+
+        const pick = this.picks[this.nbPicksMade]
+        this.nbPicksMade++
+        for (const monster of pick) {
+            this.clearMob.addBlockMob(monster)
+        }
+        Text.mkP(this.makerOwner, pick.length === 1 ? 'block mob added' : I2S(pick.length) + ' block mobs added')
+        return true
     }
 }

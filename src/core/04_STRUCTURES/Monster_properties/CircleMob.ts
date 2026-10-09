@@ -133,8 +133,18 @@ export class CircleMob {
         return true
     }
 
+    /** The last monster added leaves the circle: made again where it stands of its own (-cancel) */
     removeLastBlockMob = (): boolean => {
-        return !!this.mobs.splice(-1, 1)
+        const monsterId = this.mobs.pop()
+        if (monsterId === undefined) {
+            return false
+        }
+
+        const monster = this.level?.monsters.get(monsterId)
+        monster?.removeCircleMobParent()
+        monster?.createUnit()
+        requestContactChunksRebuild() // its area is where it stands again, not the circle
+        return true
     }
 
     removeAllBlockMobs = () => {

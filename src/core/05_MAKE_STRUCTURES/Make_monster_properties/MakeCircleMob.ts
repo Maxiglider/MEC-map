@@ -1,20 +1,25 @@
-import { arrayPush } from 'core/01_libraries/Basic_functions'
 import { Text } from 'core/01_libraries/Text'
 import { CircleMob } from 'core/04_STRUCTURES/Monster_properties/CircleMob'
-import { Make } from 'core/05_MAKE_STRUCTURES/Make/Make'
 import { Monster } from '../../04_STRUCTURES/Monster/Monster'
+import { MakeSelectMonsters } from '../Make/MakeSelectMonsters'
 
-export class MakeCircleMob extends Make {
+/**
+ * -createCircleMob: a click on a monster, right or left, makes it the centre of a new circle mob; without a radius
+ * given, a right click on the ground then sets it as its distance from the centre. Then the monsters of the circle are
+ * picked as MakeSelectMonsters does - a left click for one, a left drag or two right clicks for a rectangle - until
+ * -stop. -cancel takes back the last pick, then the circle mob; -redo puts them back.
+ */
+export class MakeCircleMob extends MakeSelectMonsters {
     private circleMob?: CircleMob
     private triggerMob: Monster | null = null
-    private mobs: Monster[] = []
+    /** The monsters of the circle added, pick by pick: the first nbPicksMade are on it, the next ones cancelled */
+    private picks: Monster[][] = []
+    private nbPicksMade = 0
 
     private speed: number | null
     private direction: 'cw' | 'ccw' | null
     private facing: 'cw' | 'ccw' | 'in' | 'out' | null
     private radius: number | null
-
-    private indexLastBlockNotCancelledMob = 0
 
     private firstClickRadius = false
 
@@ -49,134 +54,141 @@ export class MakeCircleMob extends Make {
         }
     }
 
-    private addBlockMob = (monster: Monster) => {
-        //circle entries after the last not cancelled mob
-        const nbBlockMobs = this.mobs.length
-        for (let i = this.indexLastBlockNotCancelledMob + 1; i < nbBlockMobs; i++) {
-            this.mobs.splice(-1, 1)
-        }
+    private isWaitingForRadius = () => this.firstClickRadius && !!this.circleMob
 
-        //add the block mob
-        this.circleMob && this.circleMob.addBlockMob(monster)
-        arrayPush(this.mobs, monster)
-        this.indexLastBlockNotCancelledMob++
+    /** The clicks pick no monster while the radius is awaited */
+    protected isSelecting() {
+        return !this.isWaitingForRadius()
     }
 
-    private cancelOneBlockMob = () => {
-        if (this.circleMob && this.circleMob.removeLastBlockMob()) {
-            if (this.indexLastBlockNotCancelledMob != 0) {
-                this.indexLastBlockNotCancelledMob--
-            }
+    private setTriggerMob = (monster: Monster) => {
+        this.triggerMob = monster
+        this.picks = []
+        this.nbPicksMade = 0
+        this.createCircleMob()
 
-            return true
-        }
-
-        return false
+        Text.mkP(
+            this.makerOwner,
+            'Center mob selected. ' +
+                (this.firstClickRadius
+                    ? 'Now right click at a chosen distance from the center mob to define the radius'
+                    : 'Now pick the monsters forming the circle (left click, left drag or two right clicks)')
+        )
     }
 
-    private redoOneBlockMob = () => {
-        if (this.circleMob && this.indexLastBlockNotCancelledMob < this.mobs.length - 1) {
-            this.indexLastBlockNotCancelledMob++
-            const monster = this.mobs[this.indexLastBlockNotCancelledMob]
-            this.circleMob.addBlockMob(monster)
-
-            return true
-        }
-
-        return false
-    }
-
-    clickMade = (monster: Monster) => {
-        if (!this.circleMob) {
-            this.triggerMob = monster
-            this.createCircleMob()
-
-            let msg = 'Center mob selected. '
-            if (this.firstClickRadius) {
-                msg += 'Now click to at a chosen distance from the center mob to define the radius'
-            } else {
-                msg += 'Now click on monsters to form the circle'
-            }
-
-            Text.mkP(this.makerOwner, msg)
-        } else {
-            //vérification que le circle mob existe toujours
-            if (!this.circleMob.getTriggerMob()) {
-                Text.erP(this.makerOwner, 'the circle mob you are working on has been removed')
-                this.escaper.destroyMake()
-                return
-            }
-            if (
-                monster.getId() === this.circleMob.getTriggerMob().getId() ||
-                this.circleMob.getBlockMobs().includes(monster.getId())
-            ) {
-                Text.erP(this.makerOwner, 'this monster is already a block mob of this circle mob')
-                return
-            } else {
-                this.addBlockMob(monster)
-                Text.mkP(this.makerOwner, 'circle mob added')
-            }
-        }
-    }
-
+    /** A right click: on the centre first, then where the radius ends if awaited, then a corner of a rectangle */
     doActions = () => {
-        if (super.doBaseActions()) {
-            if (this.firstClickRadius && this.triggerMob?.u) {
-                this.firstClickRadius = false
+        if (!this.doBaseActions()) {
+            return
+        }
 
-                const x1 = GetUnitX(this.triggerMob.u)
-                const y1 = GetUnitY(this.triggerMob.u)
-
-                const x2 = this.orderX
-                const y2 = this.orderY
-
-                this.radius = Math.sqrt(Math.pow(x1 - x2, 2) + Math.pow(y1 - y2, 2))
-                this.circleMob?.setRadius(this.radius)
-
-                Text.mkP(this.makerOwner, `Set radius to: '${this.radius}'. Now click on monsters to form the circle`)
+        if (this.isWaitingForRadius()) {
+            const u = this.triggerMob?.u
+            if (!u) {
                 return
             }
-
-            const monster = this.escaper.getMakingLevel().monsters.getMonsterNear(this.orderX, this.orderY)
-
-            if (!monster) {
-                Text.erP(this.makerOwner, 'no monster clicked for your making level')
-            } else {
-                this.clickMade(monster)
-            }
+            this.firstClickRadius = false
+            this.radius = Math.sqrt(Math.pow(GetUnitX(u) - this.orderX, 2) + Math.pow(GetUnitY(u) - this.orderY, 2))
+            this.circleMob?.setRadius(this.radius)
+            Text.mkP(
+                this.makerOwner,
+                `Set radius to: '${this.radius}'. Now pick the monsters forming the circle (left click, left drag or two right clicks)`
+            )
+            return
         }
+
+        if (this.circleMob) {
+            this.selectionRightClick()
+            return
+        }
+
+        const monster = this.escaper.getMakingLevel().monsters.getMonsterNear(this.orderX, this.orderY)
+        monster ? this.setTriggerMob(monster) : Text.erP(this.makerOwner, 'no monster clicked for your making level')
+    }
+
+    protected onMonstersSelected(monsters: Monster[]) {
+        const circleMob = this.circleMob
+        if (!circleMob) {
+            monsters.length === 1
+                ? this.setTriggerMob(monsters[0])
+                : Text.erP(this.makerOwner, 'click a single monster for the center mob')
+            return
+        }
+
+        //vérification que le circle mob existe toujours
+        if (!circleMob.getTriggerMob()) {
+            Text.erP(this.makerOwner, 'the circle mob you are working on has been removed')
+            this.escaper.destroyMake()
+            return
+        }
+
+        // the centre and the monsters already on it are left out by addBlockMob
+        const added = monsters.filter(monster => circleMob.addBlockMob(monster))
+        if (added.length === 0) {
+            Text.erP(
+                this.makerOwner,
+                monsters.length === 1
+                    ? 'this monster is already a block mob of this circle mob'
+                    : 'these monsters are already on this circle mob'
+            )
+            return
+        }
+
+        // a new pick drops the cancelled ones
+        this.picks.splice(this.nbPicksMade)
+        this.picks.push(added)
+        this.nbPicksMade++
+        Text.mkP(this.makerOwner, added.length === 1 ? 'circle mob added' : I2S(added.length) + ' circle mobs added')
     }
 
     cancelLastAction = () => {
-        if (this.circleMob) {
-            if (this.cancelOneBlockMob()) {
-                Text.mkP(this.makerOwner, 'last block mob removed')
-            } else {
-                this.circleMob.destroy()
-                delete this.circleMob
-                Text.mkP(this.makerOwner, 'circle mob removed')
-            }
-
+        if (this.cancelCorner()) {
             return true
-        } else {
+        }
+
+        if (!this.circleMob) {
             return false
         }
+
+        if (this.nbPicksMade > 0) {
+            this.nbPicksMade--
+            const pick = this.picks[this.nbPicksMade]
+            for (const _ of pick) {
+                this.circleMob.removeLastBlockMob()
+            }
+            Text.mkP(
+                this.makerOwner,
+                pick.length === 1 ? 'last block mob removed' : I2S(pick.length) + ' last block mobs removed'
+            )
+        } else {
+            this.circleMob.destroy()
+            delete this.circleMob
+            Text.mkP(this.makerOwner, 'circle mob removed')
+        }
+
+        return true
     }
 
     redoLastAction = () => {
         if (!this.circleMob) {
-            if (this.triggerMob) {
-                this.createCircleMob()
-                Text.mkP(this.makerOwner, 'trigger mob added for a new circle mob')
-                return true
-            } else {
+            if (!this.triggerMob) {
                 return false
             }
-        } else if (this.redoOneBlockMob()) {
-            Text.mkP(this.makerOwner, 'block mob added')
+            this.createCircleMob()
+            Text.mkP(this.makerOwner, 'trigger mob added for a new circle mob')
             return true
-        } else {
+        }
+
+        if (this.nbPicksMade >= this.picks.length) {
             return false
         }
+
+        const pick = this.picks[this.nbPicksMade]
+        this.nbPicksMade++
+        for (const monster of pick) {
+            this.circleMob.addBlockMob(monster)
+        }
+        Text.mkP(this.makerOwner, pick.length === 1 ? 'block mob added' : I2S(pick.length) + ' block mobs added')
+        return true
     }
 }

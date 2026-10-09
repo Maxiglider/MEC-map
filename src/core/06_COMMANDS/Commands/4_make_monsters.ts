@@ -2063,7 +2063,8 @@ export const initExecuteCommandMake_monsters = () => {
         alias: ['crcm'],
         group,
         argDescription: '<disableDuration>',
-        description: 'Create a clear mob',
+        description:
+            'Create a clear mob: click its trigger mob, then pick its block mobs - left click for one, left drag or two right clicks for a rectangle - until -stop',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
                 return true
@@ -2080,7 +2081,7 @@ export const initExecuteCommandMake_monsters = () => {
                 return true
             }
             escaper.makeCreateClearMobs(x)
-            Text.mkP(escaper.getPlayer(), 'clear mob making on')
+            Text.mkP(escaper.getPlayer(), 'clear mob making on: click the trigger mob')
             return true
         },
     })
@@ -2170,7 +2171,8 @@ export const initExecuteCommandMake_monsters = () => {
         alias: ['crcim'],
         group,
         argDescription: '[<speed> [<direction> [<facing [<radius>]]]]',
-        description: '',
+        description:
+            'Create a circle mob: click its center mob, right click where its radius ends if not given, then pick the monsters forming the circle - left click for one, left drag or two right clicks for a rectangle - until -stop',
         cb: ({ param1, param2, param3, param4 }, escaper) => {
             if (param1 !== '' && param1 !== '0' && S2I(param1) === 0) {
                 Text.erP(escaper.getPlayer(), 'Speed must be > 0')
