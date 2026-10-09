@@ -36,6 +36,21 @@ const MAXIMUM_SPANWED_MONSTERS_SIMULTANEOUSLY = 500
  * line now (SpawnWalkWatch), never missed.
  */
 export const MOVE_SPEEDS_MIN_PART_LENGTH = Constants.LARGEUR_CASE
+
+/**
+ * The speed factors of a spawn as typed, 1 and 1.2 rather than 1.000 and 1.200, comma separated: R2S rounds off what a
+ * real read by S2R may carry
+ */
+export const formatMoveSpeeds = (moveSpeeds: number[]) =>
+    moveSpeeds
+        .map(factor => {
+            const str = R2S(factor) ?? ''
+            let end = str.length
+            while (end > 0 && str[end - 1] === '0') end--
+            return str.substring(0, str[end - 1] === '.' ? end - 1 : end)
+        })
+        .join(', ')
+
 const HIDE_REGION_DEBUG_COLOR = 'green'
 
 const MonsterSpawn_Actions = errorHandler(() => {
@@ -703,6 +718,10 @@ export class MonsterSpawn implements SpawnWalkOwner {
             ') freq(' +
             R2S(this.frequency) +
             ')'
+
+        if (this.moveSpeeds.length > 0) {
+            text = text + ' speeds(' + formatMoveSpeeds(this.moveSpeeds) + ')'
+        }
 
         if (this.spawnAmount !== 1) {
             text = text + ' spawnAmount(' + this.spawnAmount + ')'
