@@ -63,6 +63,14 @@ export class CircleMobArray extends BaseArray<CircleMob> {
         delete this.data[circleMobArrayId]
     }
 
+    /** Whether this circle is on the level: CircleMob.disable takes it off without destroying it */
+    isRegistered = (circleMob: CircleMob) => this.data[circleMob.id] === circleMob
+
+    /** A circle taken off by CircleMob.disable put back under its id */
+    register = (circleMob: CircleMob) => {
+        this.data[circleMob.id] = circleMob
+    }
+
     circleCircleMob = (circleMobId: number): boolean => {
         if (this.data[circleMobId]) {
             this.data[circleMobId].destroy()

@@ -2,12 +2,14 @@ import { Text } from 'core/01_libraries/Text'
 import { CircleMob } from 'core/04_STRUCTURES/Monster_properties/CircleMob'
 import { Monster } from '../../04_STRUCTURES/Monster/Monster'
 import { MakeSelectMonsters } from '../Make/MakeSelectMonsters'
+import { MakeCircleMobAction } from '../MakeLastActions/MakeCircleMobAction'
 
 /**
  * -createCircleMob: a click on a monster, right or left, makes it the centre of a new circle mob; without a radius
  * given, a right click on the ground then sets it as its distance from the centre. Then the monsters of the circle are
  * picked as MakeSelectMonsters does - a left click for one, a left drag or two right clicks for a rectangle - until
- * -stop. -cancel takes back the last pick, then the circle mob; -redo puts them back.
+ * -stop. -cancel takes back the last pick, then the circle mob; -redo puts them back. Once the making is over, the
+ * whole circle is one action of the maker, cancelled and redone at once.
  */
 export class MakeCircleMob extends MakeSelectMonsters {
     private circleMob?: CircleMob
@@ -190,5 +192,19 @@ export class MakeCircleMob extends MakeSelectMonsters {
         }
         Text.mkP(this.makerOwner, pick.length === 1 ? 'block mob added' : I2S(pick.length) + ' block mobs added')
         return true
+    }
+
+    /**
+     * The making over (-stop, another making, another making level): the circle made, if any is left, becomes one
+     * action, of its own level
+     */
+    destroy() {
+        super.destroy()
+
+        const circleMob = this.circleMob
+        const level = circleMob?.level
+        if (circleMob && level?.circleMobs.isRegistered(circleMob)) {
+            this.escaper.newAction(new MakeCircleMobAction(level, circleMob))
+        }
     }
 }

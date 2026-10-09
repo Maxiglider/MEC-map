@@ -156,21 +156,57 @@ export class CircleMob {
         requestContactChunksRebuild()
     }
 
-    destroy = () => {
+    /**
+     * The circle stops: its mobs let go, made again where they stand of their own, its center shown again and no longer
+     * a circle
+     */
+    private release = () => {
         this.close()
         this.triggerMob.removeCircleMob()
 
         this.getBlockMobs().forEach(monsterId => {
-            this.level?.monsters.get(monsterId)?.createUnit()
+            const monster = this.level?.monsters.get(monsterId)
+            monster?.removeCircleMobParent()
+            monster?.createUnit()
         })
-
-        this.removeAllBlockMobs()
 
         this.circleTimer?.destroy()
         this.circleTimer = null
         this.triggerMob.u && ShowUnit(this.triggerMob.u, true)
+        requestContactChunksRebuild() // its mobs' areas are where they stand again, not the circle
+    }
 
+    destroy = () => {
+        this.release()
+        this.removeAllBlockMobs()
         this.level && this.level.circleMobs.removeCircleMob(this.id)
+    }
+
+    /**
+     * Taken off the map and its level, its mobs kept to be put back by enable (-cancel of -createCircleMob). Nothing
+     * done for a circle that is no longer on its level: deleted meanwhile.
+     */
+    disable = () => {
+        if (!this.level?.circleMobs.isRegistered(this)) {
+            return false
+        }
+        this.release()
+        this.level.circleMobs.removeCircleMob(this.id)
+        return true
+    }
+
+    /** Back on its level, its mobs turning around its center again (-redo of -createCircleMob) */
+    enable = () => {
+        if (!this.level || this.level.circleMobs.isRegistered(this) || this.triggerMob.isDeleted()) {
+            return false
+        }
+        this.level.circleMobs.register(this)
+        this.triggerMob.setCircleMob(this)
+        for (const monsterId of this.mobs) {
+            this.level.monsters.get(monsterId)?.setCircleMobParent(this)
+        }
+        this.activate(true)
+        return true
     }
 
     reactivate = () => {
