@@ -276,8 +276,12 @@ export class MonsterNoMove extends Monster {
         this.killRegion = undefined
     }
 
+    /**
+     * Its kill rect laid where it stands, once: none while a circle carries it, which moves its unit - it then carries
+     * its kill rect as any monster that moves (ContactChunks), along with its unit
+     */
     getKillRegion() {
-        return this.killRegion
+        return this.circleMobParent ? undefined : this.killRegion
     }
 
     /** The angle its kill rect is turned by: a monster made with a random angle has the one its unit was given */

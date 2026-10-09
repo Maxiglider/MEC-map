@@ -178,7 +178,7 @@ export abstract class Monster {
     }
 
     setCircleMobParent(circleMobParent: CircleMob) {
-        this.circleMobParent = circleMobParent
+        this.changeCircleMobParent(circleMobParent)
     }
 
     getCircleMobParent = () => {
@@ -186,7 +186,17 @@ export abstract class Monster {
     }
 
     removeCircleMobParent() {
-        delete this.circleMobParent
+        this.changeCircleMobParent(undefined)
+    }
+
+    /**
+     * Carried by a circle or let go: an immobile monster then carries its kill rect, or lays it where it stands again
+     * (getKillRegion), and its landmarks are drawn again to match - the lines of the one laid taken off first
+     */
+    private changeCircleMobParent = (circleMobParent: CircleMob | undefined) => {
+        this.getKillRegion()?.debugRects(false)
+        this.circleMobParent = circleMobParent
+        this.refreshCollisionLandmark()
     }
 
     getCircleMobs() {
