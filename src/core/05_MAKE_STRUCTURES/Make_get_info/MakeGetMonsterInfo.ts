@@ -1,9 +1,11 @@
 import { Constants } from 'core/01_libraries/Constants'
 import { Make } from 'core/05_MAKE_STRUCTURES/Make/Make'
 import { Ascii2String } from '../../01_libraries/Ascii'
+import { formatReal } from '../../01_libraries/Basic_functions'
 import { udg_colorCode } from '../../01_libraries/Init_colorCodes'
 import { Text } from '../../01_libraries/Text'
 import { MONSTER_NEAR_DIFF_MAX } from '../../04_STRUCTURES/Monster/MonsterArray'
+import { MonsterTeleport } from '../../04_STRUCTURES/Monster/MonsterTeleport'
 import { MonsterSpawn } from '../../04_STRUCTURES/MonsterSpawn/MonsterSpawn'
 
 export class MakeGetMonsterInfo extends Make {
@@ -91,6 +93,10 @@ export class MakeGetMonsterInfo extends Make {
             let instanceInfo = udg_colorCode[Constants.GREY] + 'ID: ' + I2S(monster.getId())
             instanceInfo += '   Life: ' + I2S(monster.getLife())
             instanceInfo += '   Distance: ' + I2S(distance)
+            if (monster instanceof MonsterTeleport) {
+                // how long it stays at each of its places (-setUnitTeleportPeriod)
+                instanceInfo += '   Teleport Period: ' + formatReal(monster.getPeriod()) + 's'
+            }
             Text.P_timed(this.makerOwner, Constants.TERRAIN_DATA_DISPLAY_TIME, instanceInfo)
 
             // Attack Ground Info
