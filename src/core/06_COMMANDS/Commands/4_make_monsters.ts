@@ -362,7 +362,7 @@ export const initExecuteCommandMake_monsters = () => {
         group,
         argDescription: '',
         description:
-            'Gives another variation, at random, to every monster you click whose monster type is made with a destructable of several variations',
+            'Gives another variation, at random, to the monsters picked - left click for one, left drag or two right clicks for a rectangle - whose monster type is made with a destructable of several variations, until -stop',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
                 return USAGE

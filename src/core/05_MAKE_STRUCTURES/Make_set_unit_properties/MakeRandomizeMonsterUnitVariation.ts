@@ -1,23 +1,38 @@
 import { Text } from '../../01_libraries/Text'
-import { Make } from '../Make/Make'
+import { Monster } from '../../04_STRUCTURES/Monster/Monster'
+import { MakeSelectMonsters } from '../Make/MakeSelectMonsters'
 
-export class MakeRandomizeMonsterUnitVariation extends Make {
+/**
+ * -randomizeMonsterUnitVariation: the monsters picked as MakeSelectMonsters does are given another variation at
+ * random, those whose type is made with a destructable of several variations, until -stop
+ */
+export class MakeRandomizeMonsterUnitVariation extends MakeSelectMonsters {
     constructor(maker: unit) {
         super(maker, 'randomizeMonsterUnitVariation')
     }
 
-    doActions = () => {
-        if (super.doBaseActions()) {
-            const monster = this.escaper.getMakingLevel().monsters.getMonsterNear(this.orderX, this.orderY)
-            if (!monster) {
-                return
-            }
+    protected onMonstersSelected(monsters: Monster[]) {
+        const randomized = monsters.filter(monster => monster.randomizeDestructableVariation())
 
-            if (monster.randomizeDestructableVariation()) {
-                Text.mkP(this.makerOwner, 'variation : ' + I2S(monster.getDestructableVariation()))
-            } else {
-                Text.erP(this.makerOwner, 'this monster has no destructable of several variations')
-            }
+        if (randomized.length === 0) {
+            Text.erP(
+                this.makerOwner,
+                monsters.length === 1
+                    ? 'this monster has no destructable of several variations'
+                    : 'none of these monsters has a destructable of several variations'
+            )
+        } else if (monsters.length === 1) {
+            Text.mkP(this.makerOwner, 'variation : ' + I2S(randomized[0].getDestructableVariation()))
+        } else {
+            Text.mkP(
+                this.makerOwner,
+                I2S(randomized.length) +
+                    (randomized.length > 1 ? ' monsters' : ' monster') +
+                    ' given another variation' +
+                    (randomized.length < monsters.length
+                        ? ' (' + I2S(monsters.length - randomized.length) + ' without several variations left out)'
+                        : '')
+            )
         }
     }
 }
