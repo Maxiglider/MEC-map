@@ -41,6 +41,7 @@ import { MakeMonsterAttackGroundOrder } from '../../05_MAKE_STRUCTURES/Make_mons
 import { MakeMonsterHitboxOffset } from '../../05_MAKE_STRUCTURES/Make_monster_properties/MakeMonsterHitboxOffset'
 import { MakePortalMob } from '../../05_MAKE_STRUCTURES/Make_monster_properties/MakePortalMob'
 import { MakeSetBlockMobEffect } from '../../05_MAKE_STRUCTURES/Make_monster_properties/MakeSetBlockMobEffect'
+import { MakeSetCircleMobShown } from '../../05_MAKE_STRUCTURES/Make_monster_properties/MakeSetCircleMobShown'
 import { MakeSetClearMobEffect } from '../../05_MAKE_STRUCTURES/Make_monster_properties/MakeSetClearMobEffect'
 import {
     JumpPadChange,
@@ -739,6 +740,11 @@ export abstract class EscaperMake {
     makeSetMonsterJumpPad(jumpPad: JumpPadChange<number>, jumpPadEffect: JumpPadChange<string>) {
         this.destroyMake()
         if (this.hero) this.make = new MakeSetMonsterJumpPad(this.hero, jumpPad, jumpPadEffect)
+    }
+
+    makeSetCircleMobShown(shown: boolean) {
+        this.destroyMake()
+        if (this.hero) this.make = new MakeSetCircleMobShown(this.hero, shown)
     }
 
     makeSetMonsterAttackGroundOrder(delay: number = 0) {

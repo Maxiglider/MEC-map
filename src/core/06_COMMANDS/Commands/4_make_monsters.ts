@@ -2351,6 +2351,31 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
+    //-setCircleMobShown(setcimsn) <boolean>
+    registerCommand({
+        name: 'setCircleMobShown',
+        alias: ['setcimsn'],
+        group,
+        argDescription: '<boolean>',
+        description:
+            'Hides the monsters of circles picked - left click for one, left drag or two right clicks for a rectangle - or shows them again, until -stop. A hidden one leaves a gap turning with its circle, unseen and harmless. A circle keeps one monster shown at least',
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam !== 1 || !IsBoolString(param1)) {
+                return USAGE
+            }
+
+            const shown = S2B(param1)
+            escaper.makeSetCircleMobShown(shown)
+            Text.mkP(
+                escaper.getPlayer(),
+                shown
+                    ? 'circle mob showing on: pick monsters of circles'
+                    : 'circle mob hiding on: pick monsters of circles'
+            )
+            return true
+        },
+    })
+
     //-setCircleMobShape(setcimsh) <shape>
     registerCommand({
         name: 'setCircleMobShape',

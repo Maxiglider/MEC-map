@@ -33,6 +33,11 @@ export class CircleMob {
 
     private triggerMob: Monster
     private mobs: number[] = []
+    /**
+     * The mobs hidden by -setCircleMobShown: they keep their place on the circle, a gap turning with it, unseen and
+     * harmless. At least one of its mobs stays shown.
+     */
+    private hiddenMobs: number[] = []
 
     private rotationSpeed: number
     private direction: 'cw' | 'ccw'
@@ -139,6 +144,7 @@ export class CircleMob {
         if (monsterId === undefined) {
             return false
         }
+        this.forgetHidden(monsterId)
 
         const monster = this.level?.monsters.get(monsterId)
         monster?.removeCircleMobParent()
@@ -149,11 +155,43 @@ export class CircleMob {
 
     removeAllBlockMobs = () => {
         this.mobs.length = 0
+        this.hiddenMobs.length = 0
     }
 
     removeMob = (monsterId: number) => {
         this.mobs.splice(this.mobs.indexOf(monsterId), 1)
+        this.forgetHidden(monsterId)
         requestContactChunksRebuild()
+    }
+
+    private forgetHidden = (monsterId: number) => {
+        const index = this.hiddenMobs.indexOf(monsterId)
+        index !== -1 && this.hiddenMobs.splice(index, 1)
+    }
+
+    isMobHidden = (monsterId: number) => this.hiddenMobs.includes(monsterId)
+
+    /**
+     * Hides one of its mobs, or shows it again (-setCircleMobShown). False for a monster not on it, or for the last of
+     * its mobs shown: a circle keeps one at least.
+     */
+    setMobShown = (monster: Monster, shown: boolean): boolean => {
+        const monsterId = monster.getId()
+        if (!this.mobs.includes(monsterId)) {
+            return false
+        }
+
+        if (shown) {
+            this.forgetHidden(monsterId)
+        } else if (!this.isMobHidden(monsterId)) {
+            if (this.hiddenMobs.length + 1 >= this.mobs.length) {
+                return false
+            }
+            arrayPush(this.hiddenMobs, monsterId)
+        }
+
+        monster.u && ShowUnit(monster.u, shown)
+        return true
     }
 
     /**
@@ -247,6 +285,10 @@ export class CircleMob {
                     const mob = this.level?.monsters.get(monsterId)
 
                     if (mob?.u) {
+                        // a gap in its place, still moved along: picked again where the gap is (-setCircleMobShown);
+                        // hidden again if anything showed it
+                        this.hiddenMobs.includes(monsterId) && !IsUnitHidden(mob.u) && ShowUnit(mob.u, false)
+
                         let unitX: number
                         let unitY: number
 
@@ -408,6 +450,9 @@ export class CircleMob {
         output['id'] = this.id
         output['mainMobId'] = this.triggerMob.id
         output['blockMobsIds'] = blockMobIds
+        if (this.hiddenMobs.length > 0) {
+            output['hiddenMobsIds'] = [...this.hiddenMobs]
+        }
         output['rotationSpeed'] = this.rotationSpeed
         output['direction'] = this.direction
         output['facing'] = this.facing

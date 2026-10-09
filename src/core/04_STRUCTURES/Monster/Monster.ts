@@ -579,6 +579,9 @@ export abstract class Monster {
             this.clearMob.redoTriggerMobPermanentEffect()
         }
 
+        // a gap of the circle it is on (-setCircleMobShown): hidden at once, before its circle hides it
+        this.u && this.circleMobParent?.isMobHidden(this.id) && ShowUnit(this.u, false)
+
         // the tag of its type, and its animation played at least once as it appears (-setMonsterAnimation)
         const animatedMonsterType = this.getMonsterType()
         animatedMonsterType && onMonsterTypeUnitAppears(animatedMonsterType, this.u, this.d, !this.movesByOrders())

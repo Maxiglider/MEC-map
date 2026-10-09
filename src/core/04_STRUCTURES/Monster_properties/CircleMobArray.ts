@@ -55,6 +55,13 @@ export class CircleMobArray extends BaseArray<CircleMob> {
                         circleMob.addBlockMob(mob)
                     }
                 }
+
+                if (cm.hiddenMobsIds) {
+                    for (const [_, hiddenMobId] of pairs(cm.hiddenMobsIds)) {
+                        const mob = this.level.monsters.get(hiddenMobId)
+                        mob && circleMob.setMobShown(mob, false)
+                    }
+                }
             }
         }
     }
