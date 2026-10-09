@@ -42,7 +42,10 @@ import { MakeMonsterHitboxOffset } from '../../05_MAKE_STRUCTURES/Make_monster_p
 import { MakePortalMob } from '../../05_MAKE_STRUCTURES/Make_monster_properties/MakePortalMob'
 import { MakeSetBlockMobEffect } from '../../05_MAKE_STRUCTURES/Make_monster_properties/MakeSetBlockMobEffect'
 import { MakeSetClearMobEffect } from '../../05_MAKE_STRUCTURES/Make_monster_properties/MakeSetClearMobEffect'
-import { MakeSetMonsterJumpPad } from '../../05_MAKE_STRUCTURES/Make_monster_properties/MakeSetMonsterJumpPad'
+import {
+    JumpPadChange,
+    MakeSetMonsterJumpPad,
+} from '../../05_MAKE_STRUCTURES/Make_monster_properties/MakeSetMonsterJumpPad'
 import { MakeMonsterSpawn, MakeMonsterSpawnKind } from '../../05_MAKE_STRUCTURES/Make_monster_spawn/MakeMonsterSpawn'
 import { MakeMonsterSpawnHideRegion } from '../../05_MAKE_STRUCTURES/Make_monster_spawn/MakeMonsterSpawnHideRegion'
 import { MakeMonsterSpawnRemoveHideRegion } from '../../05_MAKE_STRUCTURES/Make_monster_spawn/MakeMonsterSpawnRemoveHideRegion'
@@ -732,8 +735,8 @@ export abstract class EscaperMake {
         }
     }
 
-    /** null: left as each monster has it */
-    makeSetMonsterJumpPad(jumpPad: number | undefined | null, jumpPadEffect: string | undefined | null) {
+    /** undefined: left as each monster has it; { value: undefined }: removed */
+    makeSetMonsterJumpPad(jumpPad: JumpPadChange<number>, jumpPadEffect: JumpPadChange<string>) {
         this.destroyMake()
         if (this.hero) this.make = new MakeSetMonsterJumpPad(this.hero, jumpPad, jumpPadEffect)
     }

@@ -17,14 +17,20 @@ const setJumpPad = (monster: Monster, { jumpPad, effect }: JumpPad) => {
 }
 
 /**
+ * What a property of the monsters picked is given: { value } - a value undefined to remove it - or undefined to leave
+ * it as each monster has it. Not null against undefined: both are nil in Lua, which told "remove" from "leave" no more.
+ */
+export type JumpPadChange<T> = { value: T | undefined } | undefined
+
+/**
  * -setMonsterJumpPad and -setMonsterJumpPadEffect: the monsters picked as MakeSelectMonsters does are given the
- * height of a jump pad, its effect, or both, until -stop. What is not given (null) is left as each monster has it.
+ * height of a jump pad, its effect, or both, until -stop. What is not given is left as each monster has it.
  */
 export class MakeSetMonsterJumpPad extends MakeSelectMonsters {
-    private jumpPad: number | undefined | null
-    private effect: string | undefined | null
+    private jumpPad: JumpPadChange<number>
+    private effect: JumpPadChange<string>
 
-    constructor(maker: unit, jumpPad: number | undefined | null, effect: string | undefined | null) {
+    constructor(maker: unit, jumpPad: JumpPadChange<number>, effect: JumpPadChange<string>) {
         super(maker, 'setMonsterJumpPad')
         this.jumpPad = jumpPad
         this.effect = effect
@@ -36,8 +42,8 @@ export class MakeSetMonsterJumpPad extends MakeSelectMonsters {
         for (const monster of monsters) {
             const before = getJumpPad(monster)
             const after: JumpPad = {
-                jumpPad: this.jumpPad === null ? before.jumpPad : this.jumpPad,
-                effect: this.effect === null ? before.effect : this.effect,
+                jumpPad: this.jumpPad ? this.jumpPad.value : before.jumpPad,
+                effect: this.effect ? this.effect.value : before.effect,
             }
             setJumpPad(monster, after)
             changes.push({ monster, before, after })
@@ -55,11 +61,13 @@ export class MakeSetMonsterJumpPad extends MakeSelectMonsters {
 
     private describe = () => {
         const parts: string[] = []
-        if (this.jumpPad !== null) {
-            parts.push(this.jumpPad === undefined ? 'no jump pad' : 'jump pad ' + I2S(this.jumpPad))
+        if (this.jumpPad) {
+            const jumpPad = this.jumpPad.value
+            parts.push(jumpPad === undefined ? 'no jump pad' : 'jump pad ' + I2S(jumpPad))
         }
-        if (this.effect !== null) {
-            parts.push(this.effect === undefined ? 'no effect' : 'effect ' + this.effect)
+        if (this.effect) {
+            const effect = this.effect.value
+            parts.push(effect === undefined ? 'no effect' : 'effect ' + effect)
         }
         return parts.join(', ')
     }

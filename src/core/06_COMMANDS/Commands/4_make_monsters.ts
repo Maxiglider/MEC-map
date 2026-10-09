@@ -2394,7 +2394,7 @@ export const initExecuteCommandMake_monsters = () => {
             'Makes the monsters picked - left click for one, left drag or two right clicks for a rectangle - jump pads throwing heroes to jumpPadZ (1 to 100), with jumpPadEffect shown if given, until -stop. "off": they are no longer jump pads, their effect removed',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam === 1 && param1 === 'off') {
-                escaper.makeSetMonsterJumpPad(undefined, undefined)
+                escaper.makeSetMonsterJumpPad({ value: undefined }, { value: undefined })
                 Text.mkP(escaper.getPlayer(), 'jump pad removing on: pick monsters')
                 return true
             }
@@ -2409,7 +2409,7 @@ export const initExecuteCommandMake_monsters = () => {
                 return true
             }
 
-            escaper.makeSetMonsterJumpPad(jumpPad, nbParam === 2 ? param2 : null)
+            escaper.makeSetMonsterJumpPad({ value: jumpPad }, nbParam === 2 ? { value: param2 } : undefined)
             Text.mkP(escaper.getPlayer(), 'jump pad setting on: pick monsters')
             return true
         },
@@ -2428,7 +2428,7 @@ export const initExecuteCommandMake_monsters = () => {
                 return USAGE
             }
 
-            escaper.makeSetMonsterJumpPad(null, param1 === 'none' ? undefined : param1)
+            escaper.makeSetMonsterJumpPad(undefined, { value: param1 === 'none' ? undefined : param1 })
             Text.mkP(escaper.getPlayer(), 'jump pad effect setting on: pick monsters')
             return true
         },
