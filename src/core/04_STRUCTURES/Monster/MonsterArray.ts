@@ -104,6 +104,28 @@ export class MonsterArray extends BaseArray<Monster> {
         return filteredMonsters
     }
 
+    /**
+     * The monsters seen inside the rectangle of corners x1, y1 and x2, y2: where their model stands, a hitbox offset
+     * putting it off its unit, as getMonsterNear reads it. Sorted by id, so that every machine walks them alike.
+     */
+    getMonstersInRect = (x1: number, y1: number, x2: number, y2: number): Monster[] => {
+        const minX = Math.min(x1, x2)
+        const maxX = Math.max(x1, x2)
+        const minY = Math.min(y1, y2)
+        const maxY = Math.max(y1, y2)
+        const monsters: Monster[] = []
+
+        for (const [_, monster] of pairs(this.data)) {
+            const center = monster.isDeleted() ? undefined : monster.getHitboxCenter()
+            if (center && center.x >= minX && center.x <= maxX && center.y >= minY && center.y <= maxY) {
+                monsters.push(monster)
+            }
+        }
+
+        monsters.sort((a, b) => a.getId() - b.getId())
+        return monsters
+    }
+
     getMonsterNoMoveNearTile = (x: number, y: number): Monster | null => {
         for (const [_, monster] of pairs(this.data)) {
             if (monster instanceof MonsterNoMove && !monster.isDeleted()) {

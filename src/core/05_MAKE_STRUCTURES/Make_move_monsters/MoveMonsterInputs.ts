@@ -4,6 +4,7 @@ import { Constants } from '../../01_libraries/Constants'
 import { getAsyncMousePosition } from '../../Async_slide/AsyncMouse'
 import { screen2World } from '../../Async_slide/Screen2World'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
+import { MakeMassMoveMonsters } from './MakeMassMoveMonsters'
 import { MakeMoveMonster } from './MakeMoveMonster'
 
 /**
@@ -11,7 +12,8 @@ import { MakeMoveMonster } from './MakeMoveMonster'
  * read there, as the mouse moves):
  * - a click of the mouse wheel picks a monster of the making level without -moveMonster, and places the one held
  *   (-unassign mouseWheelClick turns it off for whoever does not want it, -assign mouseWheelClick back on);
- * - End makes it a half-turn as in a mirror: it faces the other way, its patrol mirrored.
+ * - End makes it a half-turn as in a mirror: it faces the other way, its patrol mirrored. It mirrors the group held by
+ *   -massMoveMonsters as well.
  *
  * The game tells no mouse event of the wheel button: it keeps it to drag the camera. So the machine of each maker
  * watches it as the async slide watches its buttons (BlzIsMouseButtonPressed, a native of Warcraft III 3.0 answering
@@ -30,7 +32,7 @@ const canMoveMonsters = (escaper: { canCheat(): boolean; cmdAccessMap: { [cmd: s
 
 const getMoveMonsterMake = (playerId: number) => {
     const make = getUdgEscapers().get(playerId)?.getMake()
-    return make instanceof MakeMoveMonster ? make : null
+    return make instanceof MakeMoveMonster || make instanceof MakeMassMoveMonsters ? make : null
 }
 
 /** Told by the machine of the maker: where its cursor pointed on the ground when it clicked the wheel button */

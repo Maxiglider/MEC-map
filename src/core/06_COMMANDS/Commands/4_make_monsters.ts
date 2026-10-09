@@ -828,6 +828,26 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
+    //-massMoveMonsters(mmvm)   --> pick a group of monsters, then where its centre goes
+    registerCommand({
+        name: 'massMoveMonsters',
+        alias: ['mmvm'],
+        group,
+        argDescription: '',
+        description:
+            'Pick monsters with two right clicks for the corners of a rectangle, or by dragging the left button, then click where the centre of the group goes, until -stop. ' +
+            'Meanwhile: shift + mouse turns the group, End mirrors it, ctrl + click pastes copies, -cancel lets it go',
+        cb: ({ noParam }, escaper) => {
+            if (!noParam) {
+                return USAGE
+            }
+
+            escaper.makeMassMoveMonsters()
+            Text.mkP(escaper.getPlayer(), 'monsters mass moving on: two right clicks or a left drag to pick monsters')
+            return true
+        },
+    })
+
     //-setMonsterHitboxOffset(setmho) <monsterLabel> <offsetX> <offsetY> | clicks(c)
     registerCommand({
         name: 'setMonsterHitboxOffset',

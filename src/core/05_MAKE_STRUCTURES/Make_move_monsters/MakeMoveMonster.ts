@@ -1,28 +1,20 @@
 import { MemoryHandler } from 'Utils/MemoryHandler'
 import { getUdgLevels } from '../../../../globals'
 import { createEvent } from '../../../Utils/mapUtils'
-import { DrawLine, setLineAlpha } from '../../01_libraries/Draw_lines'
 import { Text } from '../../01_libraries/Text'
 import { Monster } from '../../04_STRUCTURES/Monster/Monster'
 import { MONSTER_NEAR_DIFF_MAX } from '../../04_STRUCTURES/Monster/MonsterArray'
-import { turned, turnFacing, turnPointAround } from '../../04_STRUCTURES/Monster/TurnAround'
+import { turnFacing } from '../../04_STRUCTURES/Monster/TurnAround'
 import { isCtrlHeld, isShiftHeld } from '../../Keyboard_shortcuts/ModifierKeys'
-import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { Make } from '../Make/Make'
 import { MakeMonsterAction } from '../MakeLastActions/MakeMonsterAction'
 import { MakeMoveMonsterAction } from '../MakeLastActions/MakeMoveMonsterAction'
+import { createMonsterGhost, GhostPatrolLines } from './MonsterGhost'
 
-/** How much of the ghost the maker sees through: 60% */
-const GHOST_ALPHA = 102
-const ABILITY_LOCUST = FourCC('Aloc')
-const ABILITY_FORME_CORBEAU = FourCC('Amrf')
-/** The copy of its patrol under the mouse: as the red lines of -debugRegions, in yellow */
-const PATROL_LINE_COLOR = 'yellow'
-const PATROL_LINE_WIDTH = 2
 /** The angles the monster held is turned by stay multiples of it, in degrees */
-const TURN_STEP = 5
+export const TURN_STEP = 5
 /** Closer to the ghost, the cursor gives no clear way for it to face */
-const AIM_MIN_DISTANCE = 32
+export const AIM_MIN_DISTANCE = 32
 
 /**
  * -moveMonster: a first click picks a monster of the making level, which freezes where it stands; a second one is
@@ -38,13 +30,11 @@ const AIM_MIN_DISTANCE = 32
  * A click of the mouse wheel on a monster picks it without -moveMonster (`oneShot`): once it has gone, or has been let
  * go, the making stops by itself. The middle button places it as the right one does.
  *
- * Between the two clicks, a ghost of the monster follows the mouse of the maker: a unit of the same type and skin,
- * facing the same way, seen only by the maker. It is a unit, and units are the same on every machine: it is made
- * and moved on all of them, moved by the mouse of the maker as the game carries it to everybody - only its
- * transparency is told apart, which nothing of the game reads.
+ * Between the two clicks, a ghost of the monster follows the mouse of the maker (see MonsterGhost), moved on every
+ * machine by the mouse of the maker as the game carries it to everybody.
  *
  * A monster that patrols has a copy of its patrol following the mouse with its ghost, in yellow: where its legs will
- * be once moved. Lines made and moved on every machine as the ghost is, and seen by the maker only.
+ * be once moved.
  */
 export class MakeMoveMonster extends Make {
     private monster: Monster | null = null
@@ -77,9 +67,8 @@ export class MakeMoveMonster extends Make {
     private mouseY = 0
     private ghost: unit | null = null
     private tMouseMove: trigger | null = null
-    /** The legs of its patrol as they are, and the yellow copy drawn of each, shifted with the mouse */
-    private patrolSegments: number[][] = []
-    private patrolLines: lightning[] = []
+    /** The yellow copy of its patrol, shifted with the mouse */
+    private patrolLines: GhostPatrolLines | null = null
 
     constructor(maker: unit, oneShot = false) {
         super(maker, 'monsterMove')
@@ -280,36 +269,19 @@ export class MakeMoveMonster extends Make {
     }
 
     private createGhost = (u: unit) => {
-        const ghost = Natives.UCreateUnit(
-            Natives.UPlayer(PLAYER_NEUTRAL_PASSIVE),
-            GetUnitTypeId(u),
+        if (!this.monster) {
+            return
+        }
+
+        this.ghost = createMonsterGhost(
+            this.monster,
+            u,
             this.orderX - this.offsetX,
             this.orderY - this.offsetY,
-            GetUnitFacing(u)
+            this.makerOwner
         )
-        BlzSetUnitSkin(ghost, BlzGetUnitSkin(u))
-        SetUnitColor(ghost, GetPlayerColor(GetOwningPlayer(u)))
-        UnitAddAbility(ghost, ABILITY_LOCUST)
-        SetUnitPathing(ghost, false)
-        SetUnitInvulnerable(ghost, true)
-        PauseUnit(ghost, true)
-
-        const scale = this.monster?.getMonsterType()?.getScale() ?? -1
-        if (scale !== -1) {
-            SetUnitScale(ghost, scale, scale, scale)
-        }
-
-        const flyHeight = GetUnitFlyHeight(u)
-        if (flyHeight > 0) {
-            UnitAddAbility(ghost, ABILITY_FORME_CORBEAU)
-            SetUnitFlyHeight(ghost, flyHeight, 0)
-        }
-
-        // the one thing told apart between the machines: only the maker sees it, and through it
-        SetUnitVertexColor(ghost, 255, 255, 255, GetLocalPlayer() === this.makerOwner ? GHOST_ALPHA : 0)
-
-        this.ghost = ghost
-        this.createPatrolLines()
+        this.patrolLines = new GhostPatrolLines(this.monster, this.makerOwner)
+        this.placePatrolLines(this.orderX, this.orderY)
 
         // the mouse of the maker travels to every machine while this event is listened to, and only then
         this.tMouseMove = createEvent({
@@ -339,34 +311,16 @@ export class MakeMoveMonster extends Make {
         this.placePatrolLines(x, y)
     }
 
-    private createPatrolLines = () => {
-        const isMaker = GetLocalPlayer() === this.makerOwner
-
-        this.monster?.forEachPatrolSegment((x1, y1, x2, y2) => {
-            const line = DrawLine(x1, y1, x2, y2, PATROL_LINE_COLOR, PATROL_LINE_WIDTH)
-            if (line) {
-                !isMaker && setLineAlpha(line, 0)
-                this.patrolSegments.push([x1, y1, x2, y2])
-                this.patrolLines.push(line)
-            }
-        })
-
-        this.placePatrolLines(this.orderX, this.orderY)
-    }
-
     /** Mirrored, turned and shifted as the monster would be, the ghost standing at x, y */
     private placePatrolLines = (x: number, y: number) => {
-        const dx = x - this.frozenX
-        const dy = y - this.frozenY
-
-        for (let i = 0; i < this.patrolLines.length; i++) {
-            const [x1, y1, x2, y2] = this.patrolSegments[i]
-            turnPointAround(x1, y1, this.pivotX(), this.pivotY(), this.angle, this.mirrored)
-            const tx1 = turned.x
-            const ty1 = turned.y
-            turnPointAround(x2, y2, this.pivotX(), this.pivotY(), this.angle, this.mirrored)
-            MoveLightning(this.patrolLines[i], false, tx1 + dx, ty1 + dy, turned.x + dx, turned.y + dy)
-        }
+        this.patrolLines?.place(
+            this.pivotX(),
+            this.pivotY(),
+            this.angle,
+            this.mirrored,
+            x - this.frozenX,
+            y - this.frozenY
+        )
     }
 
     /** The ghost and the mouse let go of; the monster is the caller's business */
@@ -375,11 +329,8 @@ export class MakeMoveMonster extends Make {
         this.tMouseMove = null
         this.ghost && RemoveUnit(this.ghost)
         this.ghost = null
-        for (const line of this.patrolLines) {
-            DestroyLightning(line)
-        }
-        this.patrolLines = []
-        this.patrolSegments = []
+        this.patrolLines?.destroy()
+        this.patrolLines = null
         this.monster = null
         this.angle = 0
         this.mirrored = false
