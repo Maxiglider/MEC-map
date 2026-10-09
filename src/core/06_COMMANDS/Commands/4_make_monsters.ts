@@ -2362,37 +2362,52 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterJumpPad(setmjp) <jumpPadZ>
+    //-setMonsterJumpPad(setmjp) <jumpPadZ> [<jumpPadEffect>] | off
     registerCommand({
         name: 'setMonsterJumpPad',
         alias: ['setmjp'],
         group,
-        argDescription: '<jumpPadZ>',
-        description: '',
-        cb: ({ param1 }, escaper) => {
-            if (!(S2I(param1) > 0 && S2I(param1) <= 100)) {
+        argDescription: '<jumpPadZ> [<jumpPadEffect>] | off',
+        description:
+            'Makes the monsters picked - left click for one, left drag or two right clicks for a rectangle - jump pads throwing heroes to jumpPadZ (1 to 100), with jumpPadEffect shown if given, until -stop. "off": they are no longer jump pads, their effect removed',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1 && param1 === 'off') {
+                escaper.makeSetMonsterJumpPad(undefined, undefined)
+                Text.mkP(escaper.getPlayer(), 'jump pad removing on: pick monsters')
+                return true
+            }
+
+            if (nbParam < 1 || nbParam > 2) {
+                return USAGE
+            }
+
+            const jumpPad = S2I(param1)
+            if (!(jumpPad > 0 && jumpPad <= 100)) {
                 Text.erP(escaper.getPlayer(), 'JumpPad must be > 0 and <= 100')
                 return true
             }
 
-            escaper.makeSetMonsterJumpPad(S2I(param1) === 0 ? undefined : S2I(param1))
-
-            Text.mkP(escaper.getPlayer(), 'Click on a monster to apply')
+            escaper.makeSetMonsterJumpPad(jumpPad, nbParam === 2 ? param2 : null)
+            Text.mkP(escaper.getPlayer(), 'jump pad setting on: pick monsters')
             return true
         },
     })
 
-    //-setMonsterJumpPadEffect(setmjpe) <jumpPadEffect>
+    //-setMonsterJumpPadEffect(setmjpe) [<jumpPadEffect>]
     registerCommand({
         name: 'setMonsterJumpPadEffect',
         alias: ['setmjpe'],
         group,
-        argDescription: '[jumpPadEffect]',
-        description: '',
-        cb: ({ param1 }, escaper) => {
-            escaper.makeSetMonsterJumpPadEffect(param1)
+        argDescription: '[<jumpPadEffect>]',
+        description:
+            'Gives the effect of their jump pad to the monsters picked - left click for one, left drag or two right clicks for a rectangle - until -stop. Without an effect, removes it',
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam > 1) {
+                return USAGE
+            }
 
-            Text.mkP(escaper.getPlayer(), 'Click on a monster to apply')
+            escaper.makeSetMonsterJumpPad(null, param1 !== '' ? param1 : undefined)
+            Text.mkP(escaper.getPlayer(), 'jump pad effect setting on: pick monsters')
             return true
         },
     })
