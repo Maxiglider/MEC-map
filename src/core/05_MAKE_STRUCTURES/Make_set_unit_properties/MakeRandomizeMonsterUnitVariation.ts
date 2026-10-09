@@ -1,6 +1,7 @@
 import { Text } from '../../01_libraries/Text'
 import { Monster } from '../../04_STRUCTURES/Monster/Monster'
 import { MakeSelectMonsters } from '../Make/MakeSelectMonsters'
+import { MakeMonstersChangeAction, MonsterChange } from '../MakeLastActions/MakeMonstersChangeAction'
 
 /**
  * -randomizeMonsterUnitVariation: the monsters picked as MakeSelectMonsters does are given another variation at
@@ -12,7 +13,25 @@ export class MakeRandomizeMonsterUnitVariation extends MakeSelectMonsters {
     }
 
     protected onMonstersSelected(monsters: Monster[]) {
-        const randomized = monsters.filter(monster => monster.randomizeDestructableVariation())
+        const changes: MonsterChange<number>[] = []
+        for (const monster of monsters) {
+            const before = monster.getDestructableVariation()
+            if (monster.randomizeDestructableVariation()) {
+                changes.push({ monster, before, after: monster.getDestructableVariation() })
+            }
+        }
+        const randomized = changes.map(change => change.monster)
+
+        if (changes.length > 0) {
+            this.escaper.newAction(
+                new MakeMonstersChangeAction(
+                    this.escaper.getMakingLevel(),
+                    changes,
+                    (monster, variation) => monster.changeDestructableVariation(variation),
+                    'variation change'
+                )
+            )
+        }
 
         if (randomized.length === 0) {
             Text.erP(

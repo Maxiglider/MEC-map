@@ -427,6 +427,13 @@ export abstract class Monster {
         // one of the others: the draw skips the one it has
         let variation = GetRandomInt(0, nbVariations - 2)
         variation >= this.destructableVariation && variation++
+        this.changeDestructableVariation(variation)
+
+        return true
+    }
+
+    /** Gives its destructable the variation given, and lays it again: -cancel and -redo of -randomizeMonsterUnitVariation */
+    changeDestructableVariation = (variation: number) => {
         this.destructableVariation = variation
 
         // made again, as alive or dead as it was
@@ -436,8 +443,6 @@ export abstract class Monster {
             this.createUnit()
             isAlive || this.killUnit()
         }
-
-        return true
     }
 
     /**
