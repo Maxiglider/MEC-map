@@ -213,6 +213,7 @@ const initCheckTerrainTrigger = () => {
         const y = escaper.getHeroY()
         const lastTerrainType = escaper.getLastTerrainType()
         const currentTerrainType = getUdgTerrainTypes().getTerrainType(x, y)
+        escaper.noteTerrainUnderHero(x, y, currentTerrainType)
 
         if (!currentTerrainType || (lastTerrainType === currentTerrainType && !isDeathTerrain(currentTerrainType))) {
             return
@@ -299,6 +300,8 @@ const initCheckTerrainTrigger = () => {
         if (escaper.isStaticSliding()) {
             return
         }
+
+        escaper.noteTerrainUnderHero(x, y, currentTerrainType)
 
         if (escaper.isHeroOnGround()) {
             if (

@@ -77,10 +77,17 @@ const raceAutorevive = (hero: unit, n: number) => {
                 return
             }
 
-            const terrainTypeUnderHero = getUdgTerrainTypes().getTerrainType(escaper.getHeroX(), escaper.getHeroY())
+            // back where it was last on the ground of a slide terrain; for want of one, out of the death terrain it
+            // died on, if it did
+            const lastSlideGround = escaper.getLastSlideGround()
+            if (lastSlideGround) {
+                escaper.moveHero(lastSlideGround.x, lastSlideGround.y)
+            } else {
+                const terrainTypeUnderHero = getUdgTerrainTypes().getTerrainType(escaper.getHeroX(), escaper.getHeroY())
 
-            if (terrainTypeUnderHero && isDeathTerrain(terrainTypeUnderHero)) {
-                DeplacementHeroHorsDeathPath.DeplacementHeroHorsDeathPath(hero2)
+                if (terrainTypeUnderHero && isDeathTerrain(terrainTypeUnderHero)) {
+                    DeplacementHeroHorsDeathPath.DeplacementHeroHorsDeathPath(hero2)
+                }
             }
 
             escaper.coopReviveHero()

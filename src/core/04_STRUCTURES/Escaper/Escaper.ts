@@ -282,6 +282,28 @@ export class Escaper extends EscaperMake {
     private slideMirror: boolean = false
     private baseColorId: number
     private cameraField: number
+    /**
+     * The last place it was seen on the ground of a slide terrain, alive: where the race mode revives it by itself.
+     * Forgotten as it is taken elsewhere than by its slide (moveHero). Read by the terrain check on every machine for a
+     * hero that is a unit; for one sliding as an effect, by its own machine alone and carried to the others in its
+     * packets (HeroMovementState): only read after its death, which every machine applies from the same packet.
+     */
+    private lastSlideGround: { x: number; y: number } | undefined
+
+    /** The terrain check saw it at x, y on that terrain */
+    noteTerrainUnderHero = (x: number, y: number, terrainType: TerrainType | null | undefined) => {
+        if (terrainType instanceof TerrainTypeSlide && this.isHeroOnGround() && this.isAlive()) {
+            if (this.lastSlideGround) {
+                this.lastSlideGround.x = x
+                this.lastSlideGround.y = y
+            } else {
+                this.lastSlideGround = { x, y }
+            }
+        }
+    }
+
+    getLastSlideGround = () => this.lastSlideGround
+
     /** How the camera of the player looks down (-camera): its angle of attack, kept through every reset of it */
     private cameraView: CameraView = 'normal'
     private lastTerrainType?: TerrainType
@@ -1036,6 +1058,8 @@ export class Escaper extends EscaperMake {
 
         if (updateLast) {
             this.setLastPos()
+            // taken somewhere else than by its slide: where it last slid is no more where it is
+            this.lastSlideGround = undefined
         }
 
         if (this.isHeroEffectMovementBlocked()) {
@@ -1249,6 +1273,9 @@ export class Escaper extends EscaperMake {
         terrainTypeId: this.lastTerrainType?.getTerrainTypeId() ?? 0,
         staticSlideId: this.staticSliding?.id ?? -1,
         staticSlidePreviousSpeed: this.staticSliding?.getPreviousSlideSpeed(this.escaperId) ?? 0,
+        hasLastSlideGround: this.lastSlideGround ? 1 : 0,
+        lastSlideGroundX: this.lastSlideGround?.x ?? 0,
+        lastSlideGroundY: this.lastSlideGround?.y ?? 0,
     })
 
     /** Where every machine agrees the hero is, from a packet every machine applies on the same turn */
@@ -1391,6 +1418,10 @@ export class Escaper extends EscaperMake {
         // only what the effect shows: the speed itself came above
         this.setSlideSpeedControlState(movement.speedControlState, movement.speedControlRatio)
         this.lastTerrainType = getUdgTerrainTypes().getByTerrainTypeId(movement.terrainTypeId) ?? undefined
+        this.lastSlideGround =
+            movement.hasLastSlideGround === 1
+                ? { x: movement.lastSlideGroundX, y: movement.lastSlideGroundY }
+                : undefined
 
         // last, once all of it is set: moving the unit may fire the triggers of a map
         this.moveHeroUnitToSyncedPos()

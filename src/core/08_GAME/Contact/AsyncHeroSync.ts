@@ -80,7 +80,17 @@ export type HeroMovementState = {
     terrainTypeId: number
     staticSlideId: number
     staticSlidePreviousSpeed: number
+    /**
+     * The last place the hero was on the ground of a slide terrain, which only its own machine reads: where the race
+     * mode revives it by itself. hasLastSlideGround 0 for none yet.
+     */
+    hasLastSlideGround: number
+    lastSlideGroundX: number
+    lastSlideGroundY: number
 }
+
+/** How many numbers a movement takes in a packet, after the escaper id and the sequence: what a packet adds follows */
+const MOVEMENT_PACKET_FIELDS = 22
 
 const state = { isInitialized: false, sequence: 0 }
 
@@ -91,7 +101,8 @@ const encode = (escaperId: number, sequence: number, movement: HeroMovementState
             `${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.4f${FIELD_SEPARATOR}%.2f` +
             `${FIELD_SEPARATOR}%.4f${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.4f${FIELD_SEPARATOR}%.4f` +
             `${FIELD_SEPARATOR}%d${FIELD_SEPARATOR}%d${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.4f` +
-            `${FIELD_SEPARATOR}%d${FIELD_SEPARATOR}%.3f`,
+            `${FIELD_SEPARATOR}%d${FIELD_SEPARATOR}%.3f` +
+            `${FIELD_SEPARATOR}%d${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.2f`,
         escaperId,
         sequence,
         movement.x,
@@ -110,7 +121,10 @@ const encode = (escaperId: number, sequence: number, movement: HeroMovementState
         movement.staticSlidePreviousSpeed,
         movement.slideInertia,
         movement.speedControlState,
-        movement.speedControlRatio
+        movement.speedControlRatio,
+        movement.hasLastSlideGround,
+        movement.lastSlideGroundX,
+        movement.lastSlideGroundY
     )
 
 const decodeNumbers = (data: string) => {
@@ -127,7 +141,7 @@ const decodeNumbers = (data: string) => {
 const decode = (data: string) => {
     const fields = decodeNumbers(data)
 
-    if (fields.length < 19) {
+    if (fields.length < MOVEMENT_PACKET_FIELDS) {
         return undefined
     }
 
@@ -152,6 +166,9 @@ const decode = (data: string) => {
             slideInertia: fields[16],
             speedControlState: fields[17],
             speedControlRatio: fields[18],
+            hasLastSlideGround: fields[19],
+            lastSlideGroundX: fields[20],
+            lastSlideGroundY: fields[21],
         },
     }
 }
@@ -282,7 +299,7 @@ export const initAsyncHeroSync = () => {
 
         // the killing effect the machine of that hero showed, for every machine to destroy (-1 for none)
         const fields = decodeNumbers(data)
-        const killingEffectIndex = fields.length > 17 ? fields[17] : -1
+        const killingEffectIndex = fields.length > MOVEMENT_PACKET_FIELDS ? fields[MOVEMENT_PACKET_FIELDS] : -1
 
         packet &&
             getUdgEscapers()
