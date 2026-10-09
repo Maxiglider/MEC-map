@@ -9,18 +9,22 @@ import { MakeMECRegionMode } from '../../05_MAKE_STRUCTURES/Make_create_region/M
 import { MakeMonsterSpawnKind } from '../../05_MAKE_STRUCTURES/Make_monster_spawn/MakeMonsterSpawn'
 import { CmdParam, USAGE } from '../Helpers/Command_functions'
 
+/** How many times a second a monster spawn makes monsters, at least and at most */
+const FREQUENCY_MIN = 0.01
+const FREQUENCY_MAX = 30
+
 export const initExecuteCommandMake_spawns = () => {
     const { registerCommand } = ServiceManager.getService('Cmd')
     const group = 'make'
 
-    //-createMonsterSpawn(crmsp) <monsterSpawnLabel> <monsterLabel> <direction> [<frequency>]   --> default frequency is 2, minimum is 0.1, maximum is 30
+    //-createMonsterSpawn(crmsp) <monsterSpawnLabel> <monsterLabel> <direction> [<frequency>]   --> default frequency is 2, minimum is 0.01, maximum is 30
     registerCommand({
         name: 'createMonsterSpawn',
         alias: ['crmsp'],
         group,
         argDescription: '<monsterSpawnLabel> <monsterLabel> <kind> [<frequency>] [straight|random]',
         description:
-            'Kind must be "up", "down", "left", "right", "line", "rect", "parallelogram" or "trapeze". Default frequency is 2, minimum is 0.1, maximum is 30',
+            'Kind must be "up", "down", "left", "right", "line", "rect", "parallelogram" or "trapeze". Default frequency is 2, minimum is 0.01, maximum is 30',
         cb: ({ nbParam, param1, param2, param3, param4, param5 }, escaper) => {
             if (!(nbParam >= 3 && nbParam <= 5)) {
                 return USAGE
@@ -54,8 +58,11 @@ export const initExecuteCommandMake_spawns = () => {
             let frequency = 2
             if (nbParam >= 4) {
                 frequency = S2R(param4)
-                if (frequency < 0.1 || frequency > 30) {
-                    Text.erP(escaper.getPlayer(), 'frequency must be a real between 0.1 and 30')
+                if (frequency < FREQUENCY_MIN || frequency > FREQUENCY_MAX) {
+                    Text.erP(
+                        escaper.getPlayer(),
+                        'frequency must be a real between ' + R2S(FREQUENCY_MIN) + ' and ' + R2S(FREQUENCY_MAX)
+                    )
                     return true
                 }
             }
@@ -182,7 +189,7 @@ export const initExecuteCommandMake_spawns = () => {
         alias: ['setmsf'],
         group,
         argDescription: '<monsterSpawnLabel> <frequency>',
-        description: 'Set how often monsters spawn (frequency between 0.1 and 30)',
+        description: 'Set how often monsters spawn (frequency between 0.01 and 30)',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
                 return true
@@ -194,8 +201,11 @@ export const initExecuteCommandMake_spawns = () => {
                 return true
             }
             const x = S2R(param2)
-            if (x < 0.1 || x > 30) {
-                Text.erP(escaper.getPlayer(), 'frequency must be a real between 0.1 and 30')
+            if (x < FREQUENCY_MIN || x > FREQUENCY_MAX) {
+                Text.erP(
+                    escaper.getPlayer(),
+                    'frequency must be a real between ' + R2S(FREQUENCY_MIN) + ' and ' + R2S(FREQUENCY_MAX)
+                )
                 return true
             }
 

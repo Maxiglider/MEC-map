@@ -124,11 +124,11 @@ Don't hand-transcribe the full list — run `yarn generate-help` (see [CLAUDE.md
 
 | Command                                                                 | Purpose                                                                                                                    |
 | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `createMonsterSpawn` (`crmsp`)                                          | Create a new spawn: label, monster type, zone kind, optional frequency (0.1–30) and direction mode.                        |
+| `createMonsterSpawn` (`crmsp`)                                          | Create a new spawn: label, monster type, zone kind, optional frequency (0.01–30) and direction mode.                       |
 | `setMonsterSpawnLabel` (`setmsl`)                                       | Rename.                                                                                                                    |
 | `setMonsterSpawnMonster` (`setmsm`)                                     | Change which `MonsterType` it spawns.                                                                                      |
 | `setMonsterSpawnZone` (`setmsz`)                                        | Redefine the zone shape/position via clicks.                                                                               |
-| `setMonsterSpawnFrequency` (`setmsf`)                                   | Spawn ticks per second (0.1–30).                                                                                           |
+| `setMonsterSpawnFrequency` (`setmsf`)                                   | Spawn ticks per second (0.01–30).                                                                                          |
 | `setMonsterSpawnAmount` (`setmsa`)                                      | Units created per tick (1–500).                                                                                            |
 | `setMonsterSpawnOffset` (`setmso`)                                      | Distance between units within one tick (0–16384).                                                                          |
 | `setMonsterSpawnFixedSpawnOffset` (`setmsfso`)                          | Deterministic spacing between spawns, a number or `"auto"` (0–16384).                                                      |
