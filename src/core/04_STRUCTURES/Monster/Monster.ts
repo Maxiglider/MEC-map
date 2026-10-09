@@ -350,6 +350,12 @@ export abstract class Monster {
     }
 
     /**
+     * Where its destructable is asked to stand, which its moves shift: the game lays a destructable a little off, on its
+     * grid of pathing, so GetDestructableX tells where it was laid instead
+     */
+    getDestructableAskedPlace = () => this.getDestructablePlace()
+
+    /**
      * Makes the destructable of its type, which it stands as instead of a unit. The variation is drawn the first
      * time, and again when its type has no longer that many: a draw made where the monsters are made, on every
      * machine alike.

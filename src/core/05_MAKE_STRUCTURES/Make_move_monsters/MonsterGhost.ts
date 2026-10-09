@@ -13,10 +13,23 @@ const ABILITY_FORME_CORBEAU = FourCC('Amrf')
 const PATROL_LINE_COLOR = 'yellow'
 const PATROL_LINE_WIDTH = 2
 
-/** Where a monster stands on the map, its unit or its destructable: undefined when it has neither */
+/**
+ * Where a monster stands on the map, its unit or its destructable: undefined when it has neither. A destructable is
+ * where it was asked to stand, not where the game laid it: its ghost, made from there, is then laid by the game where
+ * the destructable will be once moved, both rounded alike to the grid of pathing.
+ */
 export const getMonsterWidgetPlace = (monster: Monster) => {
     const widget = monster.getWidget()
-    return widget ? { x: GetWidgetX(widget), y: GetWidgetY(widget), facing: getMonsterWidgetFacing(widget) } : undefined
+    if (!widget) {
+        return undefined
+    }
+
+    const asked = monster.d ? monster.getDestructableAskedPlace() : undefined
+    return {
+        x: asked ? asked.x : GetWidgetX(widget),
+        y: asked ? asked.y : GetWidgetY(widget),
+        facing: getMonsterWidgetFacing(widget),
+    }
 }
 
 /**
