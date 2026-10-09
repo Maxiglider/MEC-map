@@ -192,11 +192,18 @@ export class MonsterMultiplePatrols extends Monster {
         requestContactChunksRebuild()
     }
 
-    /** Every leg, and the one back from the last point to the first */
+    /**
+     * Every leg, and the one back from the last point to the first in "normal" mode, as describeOwnContactArea has
+     * them: in "string" mode the monster turns back at the last point, never walking from it to the first
+     */
     forEachPatrolSegment(cb: (this: void, x1: number, y1: number, x2: number, y2: number) => void) {
-        for (let i = 0; i < this.x.length; i++) {
-            const next = i + 1 > this.x.length - 1 ? 0 : i + 1
-            cb(this.x[i], this.y[i], this.x[next], this.y[next])
+        for (let i = 1; i < this.x.length; i++) {
+            cb(this.x[i - 1], this.y[i - 1], this.x[i], this.y[i])
+        }
+
+        if (this.sens === 0 && this.x.length > 2) {
+            const last = this.x.length - 1
+            cb(this.x[last], this.y[last], this.x[0], this.y[0])
         }
     }
 
