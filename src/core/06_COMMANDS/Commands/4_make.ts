@@ -25,7 +25,7 @@ import { MonsterNoMove } from '../../04_STRUCTURES/Monster/MonsterNoMove'
 import { MonsterSimplePatrol } from '../../04_STRUCTURES/Monster/MonsterSimplePatrol'
 import { PORTAL_MOB_MAX_FREEZE_DURATION } from '../../04_STRUCTURES/Monster_properties/PortalMob'
 import { TEXT_TAG_MAX_SIZE, TEXT_TAG_MIN_SIZE } from '../../04_STRUCTURES/TextTag/LevelTextTag'
-import { CmdParam, parseText, USAGE } from '../Helpers/Command_functions'
+import { CmdParam, deprecatedForMonsterPicking, parseText, USAGE } from '../Helpers/Command_functions'
 import { adaptMonstersImmolation, snapPatrolsToSlideOffsetMap, snapPointToSlide } from '../Helpers/commands-helpers'
 
 export const initExecuteCommandMake = () => {
@@ -543,7 +543,8 @@ export const initExecuteCommandMake = () => {
         alias: ['clp'],
         group,
         argDescription: '<targetLvl>',
-        description: '',
+        description:
+            'Copy the monsters picked to a level - left click for one, left drag or two right clicks for a rectangle - until -stop',
         cb: ({ param1 }, escaper) => {
             const targetLevel = getUdgLevels().get(S2I(param1))
 
@@ -552,31 +553,23 @@ export const initExecuteCommandMake = () => {
                 return true
             }
 
-            escaper.makeCopyLevelPatrol(targetLevel, 'oneByOne')
-            Text.mkP(escaper.getPlayer(), `Click on a monster to copy to level: ${targetLevel.getId()}`)
+            escaper.makeCopyLevelPatrol(targetLevel)
+            Text.mkP(
+                escaper.getPlayer(),
+                `Pick monsters to copy to level ${targetLevel.getId()}: left click for one, left drag or two right clicks for a rectangle`
+            )
             return true
         },
     })
 
-    //-copyLevelPatrolBetweenPoints <targetLvl>
+    //-copyLevelPatrolBetweenPoints(clpbp) <targetLvl>   --> deprecated: -copyLevelPatrol
     registerCommand({
         name: 'copyLevelPatrolBetweenPoints',
         alias: ['clpbp'],
         group,
         argDescription: '<targetLvl>',
-        description: '',
-        cb: ({ param1 }, escaper) => {
-            const targetLevel = getUdgLevels().get(S2I(param1))
-
-            if (!targetLevel || param1 === '') {
-                Text.erP(escaper.getPlayer(), 'Target level does not exist')
-                return true
-            }
-
-            escaper.makeCopyLevelPatrol(targetLevel, 'all')
-            Text.mkP(escaper.getPlayer(), `Click on a region to copy to level: ${targetLevel.getId()}`)
-            return true
-        },
+        description: 'Deprecated: use -copyLevelPatrol (clp)',
+        cb: (_, escaper) => deprecatedForMonsterPicking(escaper, 'copyLevelPatrol (clp)'),
     })
 
     //-setLivesEarned(setle) <livesNumber> [<levelID>]   --> the number of lives earned at the specified level

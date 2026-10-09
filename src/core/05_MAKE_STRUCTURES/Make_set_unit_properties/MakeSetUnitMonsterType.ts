@@ -1,58 +1,25 @@
-import { MemoryHandler } from 'Utils/MemoryHandler'
-import { MakeOneByOneOrTwoClicks } from 'core/05_MAKE_STRUCTURES/Make/MakeOneByOneOrTwoClicks'
 import { Text } from '../../01_libraries/Text'
+import { Monster } from '../../04_STRUCTURES/Monster/Monster'
 import { MonsterType } from '../../04_STRUCTURES/Monster/MonsterType'
+import { MakeSelectMonsters } from '../Make/MakeSelectMonsters'
 
-export class MakeSetUnitMonsterType extends MakeOneByOneOrTwoClicks {
+/** -setUnitMonsterType: the monsters picked as MakeSelectMonsters does are given a monster type, until -stop */
+export class MakeSetUnitMonsterType extends MakeSelectMonsters {
     private mt: MonsterType
 
-    constructor(maker: unit, mode: string, mt: MonsterType) {
-        super(maker, 'setUnitMonsterType', mode)
+    constructor(maker: unit, mt: MonsterType) {
+        super(maker, 'setUnitMonsterType')
         this.mt = mt
     }
 
-    getMonsterType = (): MonsterType => {
-        return this.mt
-    }
-
-    doActions = () => {
-        if (super.doBaseActions()) {
-            //modes : oneByOne, twoClics
-            let nbMonstersFixed = 0
-
-            if (this.getMode() == 'oneByOne') {
-                let monster = this.escaper.getMakingLevel().monsters.getMonsterNear(this.orderX, this.orderY)
-                if (monster) {
-                    if (monster.setMonsterType(this.getMonsterType())) {
-                        nbMonstersFixed = 1
-                    }
-                }
-            } else {
-                //mode twoClics
-                if (!this.isLastLocSavedUsed()) {
-                    this.saveLoc(this.orderX, this.orderY)
-                    return
-                }
-
-                const monsters = this.escaper
-                    .getMakingLevel()
-                    .monsters.getMonstersBetweenLocs(this.lastX, this.lastY, this.orderX, this.orderY)
-
-                for (const monster of monsters) {
-                    if (monster.setMonsterType(this.getMonsterType())) {
-                        nbMonstersFixed++
-                    }
-                }
-
-                MemoryHandler.destroyArray(monsters)
+    protected onMonstersSelected(monsters: Monster[]) {
+        let nbMonstersFixed = 0
+        for (const monster of monsters) {
+            if (monster.setMonsterType(this.mt)) {
+                nbMonstersFixed++
             }
-
-            if (nbMonstersFixed <= 1) {
-                Text.mkP(this.makerOwner, I2S(nbMonstersFixed) + ' monster fixed.')
-            } else {
-                Text.mkP(this.makerOwner, I2S(nbMonstersFixed) + ' monsters fixed.')
-            }
-            this.unsaveLocDefinitely()
         }
+
+        Text.mkP(this.makerOwner, I2S(nbMonstersFixed) + (nbMonstersFixed > 1 ? ' monsters fixed.' : ' monster fixed.'))
     }
 }

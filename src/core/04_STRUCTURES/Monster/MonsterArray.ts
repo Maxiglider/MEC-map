@@ -1,5 +1,3 @@
-import { MemoryHandler } from 'Utils/MemoryHandler'
-import { IsUnitBetweenLocs, arrayPush } from '../../01_libraries/Basic_functions'
 import { MecHookArray } from '../../API/MecHookArray'
 import { BaseArray } from '../BaseArray'
 import { Caster } from '../Caster/Caster'
@@ -68,40 +66,6 @@ export class MonsterArray extends BaseArray<Monster> {
         }
 
         return null
-    }
-
-    getMonstersBetweenLocs(x1: number, y1: number, x2: number, y2: number, filterMonsterClassName?: string | string[]) {
-        let filterMonsterClassNameArr: string[] | null = null
-        let clearArrayAtEnd = false
-
-        if (filterMonsterClassName) {
-            if (typeof filterMonsterClassName == 'string') {
-                filterMonsterClassNameArr = MemoryHandler.getEmptyArray()
-                clearArrayAtEnd = true
-                filterMonsterClassNameArr[0] = filterMonsterClassName
-            } else {
-                filterMonsterClassNameArr = filterMonsterClassName
-            }
-        }
-
-        const filteredMonsters = MemoryHandler.getEmptyArray<Monster>()
-
-        for (const [_, monster] of pairs(this.data)) {
-            const widget = monster.getWidget()
-            if (widget) {
-                if (!filterMonsterClassNameArr || filterMonsterClassNameArr.includes(monster.constructor.name)) {
-                    if (IsUnitBetweenLocs(widget, x1, y1, x2, y2)) {
-                        arrayPush(filteredMonsters, monster)
-                    }
-                }
-            }
-        }
-
-        if (clearArrayAtEnd) {
-            filterMonsterClassNameArr && MemoryHandler.destroyArray(filterMonsterClassNameArr)
-        }
-
-        return filteredMonsters
     }
 
     /**

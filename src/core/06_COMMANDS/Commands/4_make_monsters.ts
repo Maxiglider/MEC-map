@@ -37,7 +37,13 @@ import {
 import { CLEAR_MOB_MAX_DURATION, FRONT_MONTANT_DURATION } from '../../04_STRUCTURES/Monster_properties/ClearMob'
 import { getRaceSkillBananaMonster, getRaceSkillShellMonster } from '../../04_STRUCTURES/RaceMode/RaceMode'
 import { MakeMonsterSimplePatrol } from '../../05_MAKE_STRUCTURES/Make_create_monsters/MakeMonsterSimplePatrol'
-import { CmdParam, parseTextAfterParams, parseTextAndRestAfterParams, USAGE } from '../Helpers/Command_functions'
+import {
+    CmdParam,
+    deprecatedForMonsterPicking,
+    parseTextAfterParams,
+    parseTextAndRestAfterParams,
+    USAGE,
+} from '../Helpers/Command_functions'
 
 /** A destructable stands still: its monster type makes immobile monsters only, and true says it was refused */
 export const refuseDestructableMonsterType = (p: player, monsterType: MonsterType | null | undefined) => {
@@ -1414,7 +1420,8 @@ export const initExecuteCommandMake_monsters = () => {
         alias: ['setutp'],
         group,
         argDescription: '<period>',
-        description: 'Set the period for the unit teleport being created',
+        description:
+            'Set the period of the teleporting monsters picked - left click for one, left drag or two right clicks for a rectangle - until -stop',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam !== 1) {
                 return true
@@ -1432,40 +1439,20 @@ export const initExecuteCommandMake_monsters = () => {
                 return true
             }
             //apply command
-            escaper.makeSetUnitTeleportPeriod('oneByOne', x)
+            escaper.makeSetUnitTeleportPeriod(x)
             Text.mkP(escaper.getPlayer(), 'setting unit teleport period on')
             return true
         },
     })
 
-    //-setUnitTeleportPeriodBetweenPoints(setutpbp) <period>
+    //-setUnitTeleportPeriodBetweenPoints(setutpbp) <period>   --> deprecated: -setUnitTeleportPeriod
     registerCommand({
         name: 'setUnitTeleportPeriodBetweenPoints',
         alias: ['setutpbp'],
         group,
         argDescription: '<period>',
-        description: 'Set the period for the unit teleport being created',
-        cb: ({ nbParam, param1 }, escaper) => {
-            if (nbParam !== 1) {
-                return true
-            }
-            //checkParam1
-            const x = S2R(param1)
-            if (x < MONSTER_TELEPORT_PERIOD_MIN || x > MONSTER_TELEPORT_PERIOD_MAX) {
-                Text.erP(
-                    escaper.getPlayer(),
-                    'the period must be between ' +
-                        R2S(MONSTER_TELEPORT_PERIOD_MIN) +
-                        ' and ' +
-                        R2S(MONSTER_TELEPORT_PERIOD_MAX)
-                )
-                return true
-            }
-            //apply command
-            escaper.makeSetUnitTeleportPeriod('twoClics', x)
-            Text.mkP(escaper.getPlayer(), 'setting unit teleport period on')
-            return true
-        },
+        description: 'Deprecated: use -setUnitTeleportPeriod (setutp)',
+        cb: (_, escaper) => deprecatedForMonsterPicking(escaper, 'setUnitTeleportPeriod (setutp)'),
     })
 
     //-getUnitTeleportPeriod(getutp)
@@ -1492,7 +1479,8 @@ export const initExecuteCommandMake_monsters = () => {
         alias: ['setumt'],
         group,
         argDescription: '<monsterLabel>',
-        description: '',
+        description:
+            'Give a monster type to the monsters picked - left click for one, left drag or two right clicks for a rectangle - until -stop',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam !== 1) {
                 return true
@@ -1504,34 +1492,20 @@ export const initExecuteCommandMake_monsters = () => {
             }
             //apply command
             const monsterType = getUdgMonsterTypes().getByLabel(param1)
-            monsterType && escaper.makeSetUnitMonsterType('oneByOne', monsterType)
+            monsterType && escaper.makeSetUnitMonsterType(monsterType)
             Text.mkP(escaper.getPlayer(), 'setting unit monster type on')
             return true
         },
     })
 
-    //-setUnitMonsterTypeBetweenPoints(setumtbp) <monsterLabel>
+    //-setUnitMonsterTypeBetweenPoints(setumtbp) <monsterLabel>   --> deprecated: -setUnitMonsterType
     registerCommand({
         name: 'setUnitMonsterTypeBetweenPoints',
         alias: ['setumtbp'],
         group,
         argDescription: '<monsterLabel>',
-        description: '',
-        cb: ({ nbParam, param1 }, escaper) => {
-            if (nbParam !== 1) {
-                return true
-            }
-            //checkParam1
-            if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
-                Text.erP(escaper.getPlayer(), 'unknown monster type')
-                return true
-            }
-            //apply command
-            const monsterType = getUdgMonsterTypes().getByLabel(param1)
-            monsterType && escaper.makeSetUnitMonsterType('twoClics', monsterType)
-            Text.mkP(escaper.getPlayer(), 'setting unit monster type on')
-            return true
-        },
+        description: 'Deprecated: use -setUnitMonsterType (setumt)',
+        cb: (_, escaper) => deprecatedForMonsterPicking(escaper, 'setUnitMonsterType (setumt)'),
     })
 
     //-displayMonsters(dm) [<monsterLabel>] [page]   --> displays the characteristics of the kinds of monsters added by the maker(s)
@@ -1547,50 +1521,14 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-deleteMonstersBetweenPoints(delmbp) [<deleteMode>]   --> delete monsters in a rectangle formed with two clicks
+    //-deleteMonstersBetweenPoints(delmbp) [<deleteMode>]   --> deprecated: -deleteMonster
     registerCommand({
         name: 'deleteMonstersBetweenPoints',
         alias: ['delmbp'],
         group,
         argDescription: '[<deleteMode>]',
-        description: 'Delete monsters in a rectangle formed with two clicks',
-        cb: ({ nbParam, param1 }, escaper) => {
-            //delete modes : all, noMove, move, simplePatrol, multiplePatrols
-            if (!(nbParam <= 1)) {
-                return true
-            }
-
-            let str = ''
-
-            if (nbParam === 1) {
-                if (param1 === 'all' || param1 === 'a') {
-                    str = 'all'
-                } else {
-                    if (param1 === 'noMove' || param1 === 'nm') {
-                        str = 'noMove'
-                    } else {
-                        if (param1 === 'move' || param1 === 'm') {
-                            str = 'move'
-                        } else {
-                            if (param1 === 'simplePatrol' || param1 === 'sp') {
-                                str = 'simplePatrol'
-                            } else {
-                                if (param1 === 'multiplePatrols' || param1 === 'mp') {
-                                    str = 'multiplePatrols'
-                                } else {
-                                    return true
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                str = 'all'
-            }
-            escaper.makeDeleteMonsters(str)
-            Text.mkP(escaper.getPlayer(), 'monsters deleting on')
-            return true
-        },
+        description: 'Deprecated: use -deleteMonster (delm)',
+        cb: (_, escaper) => deprecatedForMonsterPicking(escaper, 'deleteMonster (delm)'),
     })
 
     //-deleteMonster(delm)   --> delete the monsters clicked by the player
@@ -1599,10 +1537,11 @@ export const initExecuteCommandMake_monsters = () => {
         alias: ['delm'],
         group,
         argDescription: '',
-        description: 'Delete the monsters clicked by the player',
+        description:
+            'Delete the monsters picked - left click for one, left drag or two right clicks for a rectangle - until -stop',
         cb: ({ noParam }, escaper) => {
             if (noParam) {
-                escaper.makeDeleteMonsters('oneByOne')
+                escaper.makeDeleteMonsters()
                 Text.mkP(escaper.getPlayer(), 'monster deleting on')
             }
             return true
@@ -2078,20 +2017,14 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-deleteCastersBetweenPoints(delcbp)   --> delete casters in a rectangle formed with two clicks
+    //-deleteCastersBetweenPoints(delcbp)   --> deprecated: -deleteCaster
     registerCommand({
         name: 'deleteCastersBetweenPoints',
         alias: ['delcbp'],
         group,
         argDescription: '',
-        description: 'Delete casters in a rectangle formed with two clicks',
-        cb: ({ noParam }, escaper) => {
-            if (noParam) {
-                escaper.makeDeleteCasters('twoClics')
-                Text.mkP(escaper.getPlayer(), 'casters deleting on')
-            }
-            return true
-        },
+        description: 'Deprecated: use -deleteCaster (delc)',
+        cb: (_, escaper) => deprecatedForMonsterPicking(escaper, 'deleteCaster (delc)'),
     })
 
     //-deleteCaster(delc)   --> delete the casters clicked by the player
@@ -2100,10 +2033,11 @@ export const initExecuteCommandMake_monsters = () => {
         alias: ['delc'],
         group,
         argDescription: '',
-        description: 'Delete the casters clicked by the player',
+        description:
+            'Delete the casters picked - left click for one, left drag or two right clicks for a rectangle - until -stop',
         cb: ({ noParam }, escaper) => {
             if (noParam) {
-                escaper.makeDeleteCasters('oneByOne')
+                escaper.makeDeleteCasters()
                 Text.mkP(escaper.getPlayer(), 'casters deleting on')
             }
             return true

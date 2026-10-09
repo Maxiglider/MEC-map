@@ -358,28 +358,21 @@ export abstract class EscaperMake {
         if (this.hero) this.make = new MakeMoveRegionPoint(this.hero)
     }
 
-    makeCopyLevelPatrol = (targetLevel: Level, mode: string) => {
+    makeCopyLevelPatrol = (targetLevel: Level) => {
         this.destroyMake()
-        if (this.hero) this.make = new MakeCopyLevelPatrol(this.hero, mode, targetLevel)
+        if (this.hero) this.make = new MakeCopyLevelPatrol(this.hero, targetLevel)
     }
 
-    makeDeleteMonsters(mode: string) {
+    makeDeleteMonsters() {
+        this.destroyMake()
+        if (this.hero) this.make = new MakeDeleteMonsters(this.hero)
+    }
+
+    makeSetUnitTeleportPeriod(period: number) {
         this.destroyMake()
 
         try {
-            if (this.hero) this.make = new MakeDeleteMonsters(this.hero, mode)
-        } catch (error) {
-            if (typeof error == 'string') {
-                Text.erP(this.p, error)
-            }
-        }
-    }
-
-    makeSetUnitTeleportPeriod(mode: string, period: number) {
-        this.destroyMake()
-
-        try {
-            if (this.hero) this.make = new MakeSetUnitTeleportPeriod(this.hero, mode, period)
+            if (this.hero) this.make = new MakeSetUnitTeleportPeriod(this.hero, period)
         } catch (error) {
             if (typeof error == 'string') {
                 Text.erP(this.p, error)
@@ -397,16 +390,9 @@ export abstract class EscaperMake {
         if (this.hero) this.make = new MakeRandomizeMonsterUnitVariation(this.hero)
     }
 
-    makeSetUnitMonsterType(mode: string, mt: MonsterType) {
+    makeSetUnitMonsterType(mt: MonsterType) {
         this.destroyMake()
-
-        try {
-            if (this.hero) this.make = new MakeSetUnitMonsterType(this.hero, mode, mt)
-        } catch (error) {
-            if (typeof error == 'string') {
-                Text.erP(this.p, error)
-            }
-        }
+        if (this.hero) this.make = new MakeSetUnitMonsterType(this.hero, mt)
     }
 
     makeCreateMeteor = () => {
@@ -483,16 +469,9 @@ export abstract class EscaperMake {
         if (this.hero) this.make = new MakeCaster(this.hero, casterType, angle)
     }
 
-    makeDeleteCasters(mode: string) {
+    makeDeleteCasters() {
         this.destroyMake()
-
-        try {
-            if (this.hero) this.make = new MakeDeleteCasters(this.hero, mode)
-        } catch (error) {
-            if (typeof error == 'string') {
-                Text.erP(this.p, error)
-            }
-        }
+        if (this.hero) this.make = new MakeDeleteCasters(this.hero)
     }
 
     makeCreateClearMobs(disableDuration: number) {

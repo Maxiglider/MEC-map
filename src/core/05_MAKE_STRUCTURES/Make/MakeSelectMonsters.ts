@@ -22,7 +22,8 @@ const DRAG_MIN_DISTANCE = 16
  *
  * A monster is picked where its model is seen, a hitbox offset putting it off its unit (MonsterArray.getMonstersInRect).
  * What is done with the monsters picked is the business of the subclass (onMonstersSelected), as well as when the
- * picking listens: isSelecting.
+ * picking listens: isSelecting. A subclass for one kind of monster names its class (pickedClassName): the others are
+ * not picked, as getMonsterNear filters them.
  */
 export abstract class MakeSelectMonsters extends Make {
     /** The first corner set by a right click, marked on the ground until the second one */
@@ -33,9 +34,14 @@ export abstract class MakeSelectMonsters extends Make {
     private dragStart: { x: number; y: number } | null = null
     private tLeftDown: trigger | null = null
     private tLeftUp: trigger | null = null
+    /** The class of the monsters picked (Caster, MonsterTeleport...), and what they are called: any monster without */
+    private pickedClassName: string | undefined
+    private pickedNoun: string
 
-    constructor(maker: unit, kind: string) {
+    constructor(maker: unit, kind: string, pickedClassName?: string, pickedNoun = 'monster') {
         super(maker, kind)
+        this.pickedClassName = pickedClassName
+        this.pickedNoun = pickedNoun
 
         this.tLeftDown = createEvent({
             events: [t => TriggerRegisterPlayerEvent(t, this.makerOwner, EVENT_PLAYER_MOUSE_DOWN)],
@@ -53,6 +59,13 @@ export abstract class MakeSelectMonsters extends Make {
     /** Whether the clicks pick monsters now: a subclass holding the ones picked keeps the clicks for itself */
     protected isSelecting(): boolean {
         return true
+    }
+
+    /** A right click: a corner of the rectangle. A subclass doing more with right clicks replaces it. */
+    doActions = () => {
+        if (this.doBaseActions() && this.isSelecting()) {
+            this.selectionRightClick()
+        }
     }
 
     /** A right click at orderX, orderY while picking: a corner of the rectangle */
@@ -119,9 +132,12 @@ export abstract class MakeSelectMonsters extends Make {
 
     /** The monster near x, y picked alone: false when there is none */
     protected selectNear = (x: number, y: number) => {
-        const monster = this.escaper.getMakingLevel().monsters.getMonsterNear(x, y)
+        const monster = this.escaper.getMakingLevel().monsters.getMonsterNear(x, y, this.pickedClassName)
         if (!monster) {
-            Text.erP(this.makerOwner, 'no monster found near click location (max range: ' + MONSTER_NEAR_DIFF_MAX + ')')
+            Text.erP(
+                this.makerOwner,
+                'no ' + this.pickedNoun + ' found near click location (max range: ' + MONSTER_NEAR_DIFF_MAX + ')'
+            )
             return false
         }
         this.onMonstersSelected([monster])
@@ -129,9 +145,13 @@ export abstract class MakeSelectMonsters extends Make {
     }
 
     private selectInRect = (x1: number, y1: number, x2: number, y2: number) => {
-        const monsters = this.escaper.getMakingLevel().monsters.getMonstersInRect(x1, y1, x2, y2)
+        const className = this.pickedClassName
+        const monsters = this.escaper
+            .getMakingLevel()
+            .monsters.getMonstersInRect(x1, y1, x2, y2)
+            .filter(monster => !className || monster.constructor.name === className)
         if (monsters.length === 0) {
-            Text.erP(this.makerOwner, 'no monster found in this rectangle')
+            Text.erP(this.makerOwner, 'no ' + this.pickedNoun + ' found in this rectangle')
             return
         }
         this.onMonstersSelected(monsters)

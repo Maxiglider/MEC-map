@@ -1,17 +1,18 @@
-import { MemoryHandler } from 'Utils/MemoryHandler'
-import { MakeOneByOneOrTwoClicks } from 'core/05_MAKE_STRUCTURES/Make/MakeOneByOneOrTwoClicks'
 import { Text } from '../../01_libraries/Text'
+import { Monster } from '../../04_STRUCTURES/Monster/Monster'
 import {
     MONSTER_TELEPORT_PERIOD_MAX,
     MONSTER_TELEPORT_PERIOD_MIN,
     MonsterTeleport,
 } from '../../04_STRUCTURES/Monster/MonsterTeleport'
+import { MakeSelectMonsters } from '../Make/MakeSelectMonsters'
 
-export class MakeSetUnitTeleportPeriod extends MakeOneByOneOrTwoClicks {
+/** -setUnitTeleportPeriod: the teleporting monsters picked as MakeSelectMonsters does are given a period, until -stop */
+export class MakeSetUnitTeleportPeriod extends MakeSelectMonsters {
     private period: number
 
-    constructor(maker: unit, mode: string, period: number) {
-        super(maker, 'setUnitTeleportPeriod', mode)
+    constructor(maker: unit, period: number) {
+        super(maker, 'setUnitTeleportPeriod', 'MonsterTeleport', 'teleporting monster')
 
         if (period < MONSTER_TELEPORT_PERIOD_MIN || period > MONSTER_TELEPORT_PERIOD_MAX) {
             throw this.constructor.name + ' : wrong period "' + period + '"'
@@ -20,54 +21,15 @@ export class MakeSetUnitTeleportPeriod extends MakeOneByOneOrTwoClicks {
         this.period = period
     }
 
-    getPeriod = (): number => {
-        return this.period
-    }
-
-    doActions = () => {
-        if (super.doBaseActions()) {
-            let nbMonstersFixed = 0
-
-            if (this.getMode() == 'oneByOne') {
-                const monsterTP = this.escaper
-                    .getMakingLevel()
-                    .monsters.getMonsterNear(this.orderX, this.orderY, 'MonsterTeleport')
-
-                if (monsterTP instanceof MonsterTeleport) {
-                    monsterTP.setPeriod(this.getPeriod())
-                    nbMonstersFixed = 1
-                }
-            } else {
-                //mode twoClics
-                if (!this.isLastLocSavedUsed()) {
-                    this.saveLoc(this.orderX, this.orderY)
-                    return
-                }
-
-                const monstersTP = this.escaper
-                    .getMakingLevel()
-                    .monsters.getMonstersBetweenLocs(
-                        this.lastX,
-                        this.lastY,
-                        this.orderX,
-                        this.orderY,
-                        'MonsterTeleport'
-                    )
-
-                for (const monsterTP of monstersTP) {
-                    if (monsterTP instanceof MonsterTeleport) monsterTP.setPeriod(this.getPeriod())
-                    nbMonstersFixed++
-                }
-
-                MemoryHandler.destroyArray(monstersTP)
+    protected onMonstersSelected(monsters: Monster[]) {
+        let nbMonstersFixed = 0
+        for (const monster of monsters) {
+            if (monster instanceof MonsterTeleport) {
+                monster.setPeriod(this.period)
+                nbMonstersFixed++
             }
-
-            if (nbMonstersFixed <= 1) {
-                Text.mkP(this.makerOwner, I2S(nbMonstersFixed) + ' monster fixed.')
-            } else {
-                Text.mkP(this.makerOwner, I2S(nbMonstersFixed) + ' monsters fixed.')
-            }
-            this.unsaveLocDefinitely()
         }
+
+        Text.mkP(this.makerOwner, I2S(nbMonstersFixed) + (nbMonstersFixed > 1 ? ' monsters fixed.' : ' monster fixed.'))
     }
 }

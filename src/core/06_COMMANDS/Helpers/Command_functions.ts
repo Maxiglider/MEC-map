@@ -4,6 +4,7 @@ import { forRange, runInTrigger } from '../../../Utils/mapUtils'
 import { arrayPush, IsBoolString, S2B, stringReplaceAll } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
 import { ColorString2Id } from '../../01_libraries/Init_colorCodes'
+import { Text } from '../../01_libraries/Text'
 import { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
 import type { Level } from '../../04_STRUCTURES/Level/Level'
 import { TerrainTypeWalk } from '../../04_STRUCTURES/TerrainType/TerrainTypeWalk'
@@ -18,6 +19,20 @@ import { Natives } from '../../wc3_natives_unsecured/Natives'
 // Deliberately defined here, not in Command_execution.ts: that file imports every Commands/*.ts module, so a
 // command file importing USAGE back from it would be a circular require - this file has no such back-edge.
 export const USAGE = 'USAGE' as const
+
+/**
+ * What a deprecated command answers, kept so that whoever still types it learns which one replaces it: the commands
+ * "...BetweenPoints" are replaced by their base one, which picks monsters as MakeSelectMonsters does
+ */
+export const deprecatedForMonsterPicking = (escaper: Escaper, replacement: string): true => {
+    Text.erP(
+        escaper.getPlayer(),
+        'this command is deprecated: use -' +
+            replacement +
+            ' instead, which picks one monster by a left click, or a rectangle by a left drag or two right clicks'
+    )
+    return true
+}
 
 // The last parameter a removing command asks for when what it removes is still used in some level, since there is
 // no undoing it afterwards (-delvt, -removeDoor, -removeKeyForDoor, -removeCaster, -removeMonster).
