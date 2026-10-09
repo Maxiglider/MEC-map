@@ -7,7 +7,7 @@ import {
     matchesSearchTerm,
 } from '../../06_COMMANDS/Helpers/Pagination'
 import { BaseArray } from '../BaseArray'
-import { MonsterType } from './MonsterType'
+import { MonsterType, noMonsterAnimation } from './MonsterType'
 
 export class MonsterTypeArray extends BaseArray<MonsterType> {
     constructor() {
@@ -89,16 +89,25 @@ export class MonsterTypeArray extends BaseArray<MonsterType> {
             if (mt.sightRadius) {
                 monsterType.setSightRadius(mt.sightRadius)
             }
-            if (mt.animationMode !== undefined) {
-                monsterType.setAnimation(
-                    mt.animationMode,
-                    mt.animationName,
-                    mt.animationSpeedRatio ?? 1,
-                    mt.animationEffect
-                )
+            // "onMove" is no more: the game plays the walk over it, and a tag replaces it
+            const animated = mt.animationMode !== undefined && mt.animationMode !== 'onMove'
+            if (animated || mt.animationTag) {
+                monsterType.setAnimation({
+                    when: animated ? mt.animationMode : undefined,
+                    name: animated ? mt.animationName : undefined,
+                    speedRatio: (animated && mt.animationSpeedRatio) || 1,
+                    frozenAt: animated ? mt.animationFrozenAt : undefined,
+                    tag: mt.animationTag,
+                    effect: animated ? mt.animationEffect : undefined,
+                })
             } else if (mt.idlePeriod) {
                 // saved before -setMonsterAnimation: a periodic animation, played at the normal speed
-                monsterType.setAnimation(mt.idlePeriod, mt.idleAnimation, 1, mt.idleEffect)
+                monsterType.setAnimation({
+                    ...noMonsterAnimation(),
+                    when: mt.idlePeriod,
+                    name: mt.idleAnimation,
+                    effect: mt.idleEffect,
+                })
             }
             if (mt.obstacle) {
                 monsterType.setObstacle(true)

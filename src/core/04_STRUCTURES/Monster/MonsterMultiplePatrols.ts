@@ -211,6 +211,10 @@ export class MonsterMultiplePatrols extends Monster {
         return true
     }
 
+    movesByOrders() {
+        return true
+    }
+
     protected turnPointsAround(cx: number, cy: number, angle: number, mirror: boolean) {
         for (let i = 0; i < this.x.length; i++) {
             turnPointAround(this.x[i], this.y[i], cx, cy, angle, mirror)

@@ -3,7 +3,6 @@ import { Constants } from '../../01_libraries/Constants'
 import { DefineDrawLineType, DrawLine } from '../../01_libraries/Draw_lines'
 import { udg_colorCode } from '../../01_libraries/Init_colorCodes'
 import { Text } from '../../01_libraries/Text'
-import { issueMonsterPointOrder } from './Monster_functions'
 import { MAX_TICKS_BETWEEN_CHECKS, PlannedCheck, planCheck, ticksToCover } from './PlannedChecks'
 
 /**
@@ -59,7 +58,7 @@ export class ArrivalWatch implements PlannedCheck {
         this.targetY = y
         this.lostOrderWarned = false
 
-        issueMonsterPointOrder(u, 'move', x, y)
+        IssuePointOrder(u, 'move', x, y)
         this.drawDebug()
         this.planFrom(this.distanceLeft(u))
     }

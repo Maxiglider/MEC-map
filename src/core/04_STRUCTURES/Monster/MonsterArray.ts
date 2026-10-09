@@ -141,7 +141,7 @@ export class MonsterArray extends BaseArray<Monster> {
             if (!monster.getWidget() || monster.isDisabled() || !monster.isWidgetAlive()) {
                 continue
             }
-            playMonsterTypeAnimation(mt, monster.u, monster.d)
+            playMonsterTypeAnimation(mt, monster.u, monster.d, !monster.movesByOrders())
         }
     }
 

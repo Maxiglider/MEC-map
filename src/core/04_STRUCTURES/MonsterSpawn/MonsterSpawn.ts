@@ -4,7 +4,7 @@ import { Constants } from 'core/01_libraries/Constants'
 import { CombineHooks } from 'core/API/MecHookArray'
 import { Timer } from 'w3ts'
 import { registerSpawnedMonster, unregisterSpawnedMonster } from '../../../../globals'
-import { arrayPush } from '../../01_libraries/Basic_functions'
+import { arrayPush, formatReal } from '../../01_libraries/Basic_functions'
 import { udg_colorCode } from '../../01_libraries/Init_colorCodes'
 import { Text } from '../../01_libraries/Text'
 import { hooks } from '../../API/GeneralHooks'
@@ -17,7 +17,7 @@ import { IssueMoveOrderForLongDistance, LongDistanceMoveOrder } from '../Monster
 import { Monster } from '../Monster/Monster'
 import { MONSTER_NEAR_DIFF_MAX } from '../Monster/MonsterArray'
 import { MonsterType } from '../Monster/MonsterType'
-import { playMonsterTypeAnimation } from '../Monster/Monster_animation'
+import { onMonsterTypeUnitAppears } from '../Monster/Monster_animation'
 import { NewImmobileMonster } from '../Monster/Monster_functions'
 import { MECRegion, StartAndEndPoints } from '../Region/MECRegion'
 import type { MonsterSpawnEvent, MonsterSpawnEventAction } from './MonsterSpawnEvent'
@@ -37,19 +37,8 @@ const MAXIMUM_SPANWED_MONSTERS_SIMULTANEOUSLY = 500
  */
 export const MOVE_SPEEDS_MIN_PART_LENGTH = Constants.LARGEUR_CASE
 
-/**
- * The speed factors of a spawn as typed, 1 and 1.2 rather than 1.000 and 1.200, comma separated: R2S rounds off what a
- * real read by S2R may carry
- */
-export const formatMoveSpeeds = (moveSpeeds: number[]) =>
-    moveSpeeds
-        .map(factor => {
-            const str = R2S(factor) ?? ''
-            let end = str.length
-            while (end > 0 && str[end - 1] === '0') end--
-            return str.substring(0, str[end - 1] === '.' ? end - 1 : end)
-        })
-        .join(', ')
+/** The speed factors of a spawn as typed (formatReal), comma separated */
+export const formatMoveSpeeds = (moveSpeeds: number[]) => moveSpeeds.map(factor => formatReal(factor)).join(', ')
 
 const HIDE_REGION_DEBUG_COLOR = 'green'
 
@@ -524,8 +513,9 @@ export class MonsterSpawn implements SpawnWalkOwner {
             MonsterSpawn.anyMonsterUnitId2MonsterSpawn.set(GetHandleId(monster), this)
         }
 
-        // the animation of its type, played at least once as it appears (-setMonsterAnimation)
-        this.mt.getAnimationMode() !== undefined && playMonsterTypeAnimation(this.mt, monster)
+        // the tag of its type, and its animation played at least once as it appears (-setMonsterAnimation): a spawned
+        // unit walks by orders, never frozen
+        onMonsterTypeUnitAppears(this.mt, monster, undefined, false)
 
         //hook after create unit
         const hookArray2 = CombineHooks(

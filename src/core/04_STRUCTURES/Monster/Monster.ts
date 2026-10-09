@@ -31,7 +31,7 @@ import { forgetMonsterInChunks, registerMonsterInChunks, unregisterMonsterFromCh
 import { hitboxCenter } from './HitboxOffset'
 import { isImmolationSystemEnabled } from './Immolation_system'
 import { computeKillRectCorners } from './KillRectGeometry'
-import { playMonsterTypeAnimation } from './Monster_animation'
+import { onMonsterTypeUnitAppears } from './Monster_animation'
 import { MonsterType } from './MonsterType'
 import {
     getMonsterWidgetFacing,
@@ -231,6 +231,14 @@ export abstract class Monster {
     }
 
     protected hasMovePoints(): boolean {
+        return false
+    }
+
+    /**
+     * Whether its unit walks by orders, the game then playing its walk over any animation: the frozenAt of
+     * -setMonsterAnimation leaves it alone. Each kind that does says so.
+     */
+    movesByOrders(): boolean {
         return false
     }
 
@@ -571,11 +579,9 @@ export abstract class Monster {
             this.clearMob.redoTriggerMobPermanentEffect()
         }
 
-        // the animation of its type, played at least once as it appears (-setMonsterAnimation)
+        // the tag of its type, and its animation played at least once as it appears (-setMonsterAnimation)
         const animatedMonsterType = this.getMonsterType()
-        if (animatedMonsterType?.getAnimationMode() !== undefined) {
-            playMonsterTypeAnimation(animatedMonsterType, this.u, this.d)
-        }
+        animatedMonsterType && onMonsterTypeUnitAppears(animatedMonsterType, this.u, this.d, !this.movesByOrders())
 
         //hook onAfterCreateMonsterUnit
         const hookArray2 = CombineHooks(

@@ -423,3 +423,14 @@ export const ClearText = () => {
 export const ReplaceBackslahsesInLinks = (str: string): string => {
     return strings().replaceBackslahsesInLinks(str)
 }
+
+/**
+ * A real as typed, 1 and 1.2 rather than 1.000 and 1.200: R2S rounds off what a real read by S2R may carry
+ * (1.2000000476837), and the zeros it leaves are taken off
+ */
+export const formatReal = (n: number) => {
+    const str = R2S(n) ?? ''
+    let end = str.length
+    while (end > 0 && str[end - 1] === '0') end--
+    return str.substring(0, str[end - 1] === '.' ? end - 1 : end)
+}

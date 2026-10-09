@@ -8,7 +8,7 @@ import { registerMonsterInChunks, type ContactAreaBuilder } from './ContactChunk
 import { hitboxCenterAt } from './HitboxOffset'
 import { computeKillRectCorners } from './KillRectGeometry'
 import { Monster } from './Monster'
-import { issueMonsterPointOrder, NewImmobileMonster } from './Monster_functions'
+import { NewImmobileMonster } from './Monster_functions'
 import { MonsterType } from './MonsterType'
 import { getMonsterWidgetFacing } from './MonsterWidget'
 import { turned, turnFacing, turnPointAround } from './TurnAround'
@@ -95,6 +95,11 @@ export class MonsterNoMove extends Monster {
         return this.level.regions.getRegionAtWithFlag(this.x, this.y, 'wanderable')
     }
 
+    /** A wandering one walks by orders */
+    movesByOrders() {
+        return !!this.getWanderRegion()
+    }
+
     getContactAreaLabel(): string {
         if (this.circleMobParent) {
             return super.getContactAreaLabel()
@@ -174,7 +179,7 @@ export class MonsterNoMove extends Monster {
                             targetPoint = region.getRandomPoint()
                         }
 
-                        issueMonsterPointOrder(targetUnit, 'move', targetPoint.x, targetPoint.y)
+                        IssuePointOrder(targetUnit, 'move', targetPoint.x, targetPoint.y)
 
                         this.wanderEffect && DestroyEffect(this.wanderEffect)
                         this.wanderEffect = null

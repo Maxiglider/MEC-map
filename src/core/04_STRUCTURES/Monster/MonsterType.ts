@@ -4,7 +4,7 @@ import { Text } from 'core/01_libraries/Text'
 import { getUdgEscapers, getUdgLevels } from '../../../../globals'
 import { errorHandler } from '../../../Utils/mapUtils'
 import { Ascii2String } from '../../01_libraries/Ascii'
-import { ReplaceBackslahsesInLinks } from '../../01_libraries/Basic_functions'
+import { formatReal, ReplaceBackslahsesInLinks } from '../../01_libraries/Basic_functions'
 import { ColorString2Id, udg_colorCode } from '../../01_libraries/Init_colorCodes'
 import { Level } from '../Level/Level'
 import { requestContactChunksRebuild } from './ContactChunks'
@@ -19,9 +19,51 @@ export const MAX_ANIMATION_SPEED_RATIO = 10
 
 /**
  * When the units of a monster type play its animation (-setMonsterAnimation), besides once as each appears: every
- * that many seconds (a number), never again (once), or after each move order they are given (onMove)
+ * that many seconds (a number), or never again (once)
  */
-export type MonsterAnimationMode = number | 'once' | 'onMove'
+export type MonsterAnimationWhen = number | 'once'
+
+/** What every unit of a monster type plays on its own (-setMonsterAnimation) */
+export type MonsterAnimation = {
+    /** When it plays its animation and effect: undefined for never */
+    when: MonsterAnimationWhen | undefined
+    /** The animation played, at speedRatio times its speed: the ratio stays on the unit, its walk included */
+    name: string | undefined
+    speedRatio: number
+    /**
+     * How far into the animation, in seconds of the animation, it stops each time it is played, until played again:
+     * not for the monsters moving by orders, whose walk the game plays
+     */
+    frozenAt: number | undefined
+    /** An animation property given to its units as they appear: the game then plays "walk <tag>" for "walk"... */
+    tag: string | undefined
+    /** An effect over its head, each time its animation is played */
+    effect: string | undefined
+}
+
+/**
+ * As -setMonsterAnimation takes it: when=5 anim="stand second" speedRatio=1.5 frozenAt=0.3 tag=alternate effect=...,
+ * what it has only. Empty for nothing.
+ */
+export const describeMonsterAnimation = ({ when, name, speedRatio, frozenAt, tag, effect }: MonsterAnimation) => {
+    const parts: string[] = []
+    when !== undefined && parts.push('when=' + (typeof when === 'number' ? formatReal(when) : when))
+    name && parts.push('anim=' + (name.includes(' ') ? '"' + name + '"' : name))
+    speedRatio !== 1 && parts.push('speedRatio=' + formatReal(speedRatio))
+    frozenAt !== undefined && parts.push('frozenAt=' + formatReal(frozenAt))
+    tag && parts.push('tag=' + tag)
+    effect && parts.push('effect=' + effect)
+    return parts.join(' ')
+}
+
+export const noMonsterAnimation = (): MonsterAnimation => ({
+    when: undefined,
+    name: undefined,
+    speedRatio: 1,
+    frozenAt: undefined,
+    tag: undefined,
+    effect: undefined,
+})
 
 /** As far as a monster may be asked to see: a little over the widest sight the game gives a unit of its own */
 export const MAX_MONSTER_SIGHT = 2000
@@ -99,14 +141,8 @@ export class MonsterType {
     private baseColorId = -1
     private baseColorStr?: string
 
-    /**
-     * what every unit of this type plays on its own - an animation at `animationSpeedRatio` times its speed, an
-     * effect over its head, or both - as it appears, then as `animationMode` says; undefined plays nothing
-     */
-    private animationMode?: MonsterAnimationMode
-    private animationName?: string
-    private animationSpeedRatio = 1
-    private animationEffect?: string
+    /** what every unit of this type plays on its own (-setMonsterAnimation) */
+    private animation: MonsterAnimation = noMonsterAnimation()
     private animationTimer?: timer
 
     constructor(
@@ -501,67 +537,45 @@ export class MonsterType {
         this.refresh()
     }
 
-    getAnimationMode = (): MonsterAnimationMode | undefined => {
-        return this.animationMode
-    }
-
-    getAnimationName = (): string | undefined => {
-        return this.animationName
-    }
-
-    getAnimationSpeedRatio = (): number => {
-        return this.animationSpeedRatio
-    }
-
-    getAnimationEffect = (): string | undefined => {
-        return this.animationEffect
-    }
+    /** A copy: what it plays is changed by setAnimation only */
+    getAnimation = (): MonsterAnimation => ({ ...this.animation })
 
     /**
      * Makes every unit of this type play an animation, an effect over its head, or both, on its own - what many old
-     * maps do to their monsters to keep them alive on the screen: as each appears, then as `mode` says. With
-     * `recreateUnits`, the units of the type are made again, and play it as they appear: the speed ratio stays on a
-     * unit, which only a new one sheds (-setMonsterAnimation, its -cancel and -redo) - not while the map loads, its
-     * levels not there yet. No mode, or neither an animation nor an effect, stops it. False for a period or a speed
-     * ratio out of bounds.
+     * maps do to their monsters to keep them alive on the screen: as each appears, then as `when` says - and wear a
+     * tag. With `recreateUnits`, the units of the type are made again, and take it as they appear: the speed ratio and
+     * the tag stay on a unit, which only a new one sheds (-setMonsterAnimation, its -cancel and -redo) - not while the
+     * map loads, its levels not there yet. Nothing to play leaves `when` undefined. False for a period, a speed ratio
+     * or a freeze out of bounds.
      */
-    setAnimation = (
-        mode: MonsterAnimationMode | undefined,
-        animation?: string,
-        speedRatio = 1,
-        effect?: string,
-        recreateUnits = false
-    ): boolean => {
-        if (typeof mode === 'number' && (mode < MIN_ANIMATION_PERIOD || mode > MAX_ANIMATION_PERIOD)) {
+    setAnimation = (animation: MonsterAnimation, recreateUnits = false): boolean => {
+        const { when, speedRatio, frozenAt } = animation
+        if (typeof when === 'number' && (when < MIN_ANIMATION_PERIOD || when > MAX_ANIMATION_PERIOD)) {
             return false
         }
         if (speedRatio <= 0 || speedRatio > MAX_ANIMATION_SPEED_RATIO) {
             return false
         }
+        if (frozenAt !== undefined && frozenAt < 0) {
+            return false
+        }
 
         this.animationTimer && PauseTimer(this.animationTimer)
 
-        if (mode === undefined || (!animation && !effect)) {
-            this.animationMode = undefined
-            this.animationName = undefined
-            this.animationSpeedRatio = 1
-            this.animationEffect = undefined
-            recreateUnits && this.refresh()
-            return true
+        this.animation = { ...animation }
+        this.animation.effect = animation.effect ? ReplaceBackslahsesInLinks(animation.effect) : undefined
+        if (!this.animation.name && !this.animation.effect && this.animation.frozenAt === undefined) {
+            this.animation.when = undefined
         }
 
-        this.animationMode = mode
-        this.animationName = animation
-        this.animationSpeedRatio = speedRatio
-        this.animationEffect = effect ? ReplaceBackslahsesInLinks(effect) : undefined
-
-        if (typeof mode === 'number') {
+        const period = this.animation.when
+        if (typeof period === 'number') {
             if (!this.animationTimer) {
                 this.animationTimer = CreateTimer()
             }
             TimerStart(
                 this.animationTimer,
-                mode,
+                period,
                 true,
                 errorHandler(() => this.playAnimationOnEveryUnit())
             )
@@ -646,12 +660,9 @@ export class MonsterType {
         if (this.baseColorStr) {
             display = display + space + 'color_' + udg_colorCode[this.baseColorId] + this.baseColorStr + '|r'
         }
-        if (this.animationMode !== undefined) {
-            const mode = typeof this.animationMode === 'number' ? R2S(this.animationMode) + 's' : this.animationMode
-            display = display + space + 'anim_' + mode
-            this.animationName && (display = display + '_' + this.animationName)
-            this.animationSpeedRatio !== 1 && (display = display + '_x' + R2S(this.animationSpeedRatio))
-            this.animationEffect && (display = display + '_' + this.animationEffect)
+        const animation = describeMonsterAnimation(this.animation)
+        if (animation !== '') {
+            display = display + space + 'anim(' + animation + ')'
         }
         if (this.killRectDimensions) {
             display =
@@ -723,18 +734,23 @@ export class MonsterType {
             output['shadow'] = false
         }
 
-        if (this.animationMode !== undefined) {
-            output['animationMode'] = this.animationMode
-            output['animationName'] = this.animationName
-            output['animationSpeedRatio'] = this.animationSpeedRatio
-            output['animationEffect'] = this.animationEffect
+        const { when, name, speedRatio, frozenAt, tag, effect } = this.animation
+        if (when !== undefined) {
+            output['animationMode'] = when
+            output['animationName'] = name
+            output['animationSpeedRatio'] = speedRatio
+            output['animationEffect'] = effect
+            output['animationFrozenAt'] = frozenAt
             // the same under its former names for a periodic one, for a MEC core older than -setMonsterAnimation, which
             // reads only those (and plays it at the normal speed)
-            if (typeof this.animationMode === 'number') {
-                output['idlePeriod'] = this.animationMode
-                output['idleAnimation'] = this.animationName
-                output['idleEffect'] = this.animationEffect
+            if (typeof when === 'number') {
+                output['idlePeriod'] = when
+                output['idleAnimation'] = name
+                output['idleEffect'] = effect
             }
+        }
+        if (tag) {
+            output['animationTag'] = tag
         }
 
         if (this.killRectDimensions) {

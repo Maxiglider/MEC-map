@@ -215,6 +215,55 @@ export const parseTextAndRestAfterParams = (
 }
 
 /** What is given after the first `skippedParams` params, null if there are not that many */
+/**
+ * The named params given after the first `skippedParams` params: key=value, the value "between double quotes" if it
+ * has spaces - -setMonsterAnimation <label> anim="stand second" when=5. The keys in lower case, as typed otherwise.
+ * Null for a word that is no key=value, an empty value, an unclosed quote, or a key given twice.
+ */
+export const parseNamedParamsAfterParams = (cmd: string, skippedParams: number): { [key: string]: string } | null => {
+    let raw = rawAfterParams(cmd, skippedParams)
+    if (raw === null) {
+        return null
+    }
+
+    const params: { [key: string]: string } = {}
+    while (true) {
+        while (raw.startsWith(' ')) {
+            raw = raw.substring(1)
+        }
+        if (raw === '') {
+            return params
+        }
+
+        const equalIndex = raw.indexOf('=')
+        const spaceIndex = raw.indexOf(' ')
+        if (equalIndex <= 0 || (spaceIndex !== -1 && spaceIndex < equalIndex)) {
+            return null
+        }
+        const key = raw.substring(0, equalIndex).toLowerCase()
+        raw = raw.substring(equalIndex + 1)
+
+        let value: string
+        if (raw.startsWith('"')) {
+            const closingIndex = raw.indexOf('"', 1)
+            if (closingIndex === -1) {
+                return null
+            }
+            value = raw.substring(1, closingIndex)
+            raw = raw.substring(closingIndex + 1)
+        } else {
+            const valueEnd = raw.indexOf(' ')
+            value = valueEnd === -1 ? raw : raw.substring(0, valueEnd)
+            raw = valueEnd === -1 ? '' : raw.substring(valueEnd)
+        }
+
+        if (value === '' || params[key] !== undefined) {
+            return null
+        }
+        params[key] = value
+    }
+}
+
 const rawAfterParams = (cmd: string, skippedParams: number): string | null => {
     let raw = CmdParam(cmd, 0)
 

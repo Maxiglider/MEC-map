@@ -98,6 +98,10 @@ export class MonsterSimplePatrol extends Monster {
         return true
     }
 
+    movesByOrders() {
+        return true
+    }
+
     protected turnPointsAround(cx: number, cy: number, angle: number, mirror: boolean) {
         turnPointAround(this.x1, this.y1, cx, cy, angle, mirror)
         this.x1 = turned.x

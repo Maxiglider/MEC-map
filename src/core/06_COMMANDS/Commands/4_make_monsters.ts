@@ -26,26 +26,24 @@ import { IMMOLATION_SKILLS } from '../../04_STRUCTURES/Monster/Immolation_skills
 import { isImmolationSystemEnabled } from '../../04_STRUCTURES/Monster/Immolation_system'
 import { MONSTER_TELEPORT_PERIOD_MAX, MONSTER_TELEPORT_PERIOD_MIN } from '../../04_STRUCTURES/Monster/MonsterTeleport'
 import {
+    describeMonsterAnimation,
     MAX_ANIMATION_PERIOD,
     MAX_ANIMATION_SPEED_RATIO,
     MAX_DESTRUCTABLE_VARIATIONS,
     MAX_MONSTER_SIGHT,
     MIN_ANIMATION_PERIOD,
-    MonsterAnimationMode,
     MonsterType,
+    noMonsterAnimation,
 } from '../../04_STRUCTURES/Monster/MonsterType'
 import { CLEAR_MOB_MAX_DURATION, FRONT_MONTANT_DURATION } from '../../04_STRUCTURES/Monster_properties/ClearMob'
 import { getRaceSkillBananaMonster, getRaceSkillShellMonster } from '../../04_STRUCTURES/RaceMode/RaceMode'
 import { MakeMonsterSimplePatrol } from '../../05_MAKE_STRUCTURES/Make_create_monsters/MakeMonsterSimplePatrol'
-import {
-    getMonsterTypeAnimation,
-    MakeMonsterTypeAnimationAction,
-} from '../../05_MAKE_STRUCTURES/MakeLastActions/MakeMonsterTypeAnimationAction'
+import { MakeMonsterTypeAnimationAction } from '../../05_MAKE_STRUCTURES/MakeLastActions/MakeMonsterTypeAnimationAction'
 import {
     CmdParam,
     deprecatedForMonsterPicking,
+    parseNamedParamsAfterParams,
     parseTextAfterParams,
-    parseTextAndRestAfterParams,
     USAGE,
 } from '../Helpers/Command_functions'
 
@@ -605,15 +603,21 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterAnimation(setmanim) <monsterLabel> <period>|once|onMove|none [<animation> [<speedRatio> [<effect>]]]   --> "between quotes" if the animation has spaces
+    //-setMonsterAnimation(setmanim) <monsterLabel> [anim=<animation>] [when=once|<period>|never] [speedRatio=<ratio>] [frozenAt=<time>] [tag=<tag>] [effect=<effect>]
     registerCommand({
         name: 'setMonsterAnimation',
         alias: ['setmanim'],
         group,
-        argDescription: '<monsterLabel> <period>|once|onMove|none [<animation> [<speedRatio> [<effect>]]]',
+        argDescription:
+            '<monsterLabel> [anim=<animation>] [when=once|<period>|never] [speedRatio=<ratio>] [frozenAt=<time>] [tag=<tag>] [effect=<effect>]',
         description:
-            'Makes every unit of this monster type play an animation at <speedRatio> times its speed (1 by default), and an effect over its head, as it appears, then every <period> seconds, never again (once), or right after each move order it is given (onMove, for the monsters moving by orders: patrols, spawns, wandering ones). none removes it. The animation "between double quotes" if it has spaces, none for an effect alone: -setmanim <monsterLabel> 5 "stand second" 1.5 <effect>. The speed ratio stays on the unit, its other animations included',
-        cb: ({ cmd, nbParam, param1, param2 }, escaper) => {
+            'Makes every unit of this monster type play an animation on its own, as it appears (when=once, by default), then every <period> seconds. ' +
+            'speedRatio: the speed it is played at (1 by default), which stays on the unit, its walk included. ' +
+            'frozenAt: it stops that many seconds into the animation, until played again - not for the monsters moving by orders (patrols, spawns, wandering ones), whose walk the game plays. ' +
+            'tag: an animation tag its units wear, the game then playing "walk <tag>" for their walk, "stand <tag>"... if their model has them. ' +
+            'effect: an effect over its head each time the animation is played. ' +
+            'What is not given is kept; <param>=none removes it; when=never removes everything. The animation "between double quotes" if it has spaces: anim="stand second"',
+        cb: ({ cmd, nbParam, param1 }, escaper) => {
             if (nbParam < 2) {
                 return USAGE
             }
@@ -623,72 +627,103 @@ export const initExecuteCommandMake_monsters = () => {
                 Text.erP(escaper.getPlayer(), 'unknown monster type')
                 return true
             }
-            //checkParam2
-            const modeParam = param2.toLowerCase()
-            const before = getMonsterTypeAnimation(monsterType)
-            if (modeParam === 'none' || modeParam === 'n') {
-                monsterType.setAnimation(undefined, undefined, 1, undefined, true)
-                escaper.newAction(
-                    new MakeMonsterTypeAnimationAction(monsterType, before, getMonsterTypeAnimation(monsterType))
-                )
-                Text.mkP(escaper.getPlayer(), 'animation removed for this monster type')
-                return true
-            }
-            let mode: MonsterAnimationMode
-            if (modeParam === 'once') {
-                mode = 'once'
-            } else if (modeParam === 'onmove') {
-                mode = 'onMove'
-            } else {
-                const period = S2R(param2)
-                if (period < MIN_ANIMATION_PERIOD || period > MAX_ANIMATION_PERIOD) {
-                    Text.erP(
-                        escaper.getPlayer(),
-                        `the period must be between ${R2S(MIN_ANIMATION_PERIOD)} and ${R2S(MAX_ANIMATION_PERIOD)} seconds, or once, onMove or none`
-                    )
-                    return true
-                }
-                mode = period
-            }
-            //checkParam3 to checkParam5: an animation or an effect at least, the animation maybe between quotes
-            if (nbParam === 2) {
-                Text.erP(escaper.getPlayer(), 'give an animation, an effect, or both')
-                return true
-            }
-            const animationAndRest = parseTextAndRestAfterParams(cmd, 2)
-            if (!animationAndRest) {
+            //the others: key=value
+            const params = parseNamedParamsAfterParams(cmd, 1)
+            if (!params) {
                 return USAGE
             }
-            const rest = animationAndRest.rest.split(' ').filter(word => word !== '')
-            if (rest.length > 2) {
-                return USAGE
+
+            const before = monsterType.getAnimation()
+            let after = monsterType.getAnimation()
+            const error = (message: string) => {
+                Text.erP(escaper.getPlayer(), message)
+                return true as const
             }
-            let speedRatio = 1
-            if (rest.length >= 1) {
-                speedRatio = S2R(rest[0])
-                if (speedRatio <= 0 || speedRatio > MAX_ANIMATION_SPEED_RATIO) {
-                    Text.erP(
-                        escaper.getPlayer(),
-                        `the speed ratio must be over 0 and up to ${R2S(MAX_ANIMATION_SPEED_RATIO)}`
-                    )
-                    return true
+            const real = (key: string, value: string) => {
+                const n = tonumber(value)
+                return n === undefined ? error(`${key} must be a number, or none`) : n
+            }
+
+            // in an order of their own: the order pairs walks a table of strings in may differ from a machine to another
+            const keys = ['when', 'anim', 'speedratio', 'frozenat', 'tag', 'effect']
+            for (const [key] of pairs(params)) {
+                if (typeof key !== 'string' || !keys.includes(key)) {
+                    return error(`unknown parameter "${key}": anim, when, speedRatio, frozenAt, tag or effect`)
                 }
             }
-            const text = animationAndRest.text
-            const animation = text === 'none' || text === 'n' ? undefined : text
-            const effect = rest.length === 2 ? rest[1] : undefined
-            if (!animation && !effect) {
-                Text.erP(escaper.getPlayer(), 'give an animation, an effect, or both')
-                return true
+
+            for (const key of keys) {
+                const value = params[key]
+                if (value === undefined) {
+                    continue
+                }
+                const removed = value.toLowerCase() === 'none'
+                if (key === 'when') {
+                    const when = value.toLowerCase()
+                    if (when === 'never') {
+                        if (nbParam > 2) {
+                            return error('when=never removes everything: give it alone')
+                        }
+                        after = noMonsterAnimation()
+                    } else if (when === 'once') {
+                        after.when = 'once'
+                    } else {
+                        const period = real(key, value)
+                        if (period === true) {
+                            return true
+                        }
+                        if (period < MIN_ANIMATION_PERIOD || period > MAX_ANIMATION_PERIOD) {
+                            return error(
+                                `the period must be between ${R2S(MIN_ANIMATION_PERIOD)} and ${R2S(MAX_ANIMATION_PERIOD)} seconds, or once or never`
+                            )
+                        }
+                        after.when = period
+                    }
+                } else if (key === 'anim') {
+                    after.name = removed ? undefined : value
+                } else if (key === 'speedratio') {
+                    const speedRatio = removed ? 1 : real(key, value)
+                    if (speedRatio === true) {
+                        return true
+                    }
+                    if (speedRatio <= 0 || speedRatio > MAX_ANIMATION_SPEED_RATIO) {
+                        return error(`the speed ratio must be over 0 and up to ${R2S(MAX_ANIMATION_SPEED_RATIO)}`)
+                    }
+                    after.speedRatio = speedRatio
+                } else if (key === 'frozenat') {
+                    const frozenAt = removed ? undefined : real(key, value)
+                    if (frozenAt === true) {
+                        return true
+                    }
+                    if (frozenAt !== undefined && frozenAt < 0) {
+                        return error('frozenAt must be 0 or more seconds')
+                    }
+                    after.frozenAt = frozenAt
+                } else if (key === 'tag') {
+                    after.tag = removed ? undefined : value
+                } else if (key === 'effect') {
+                    after.effect = removed ? undefined : value
+                }
             }
-            if (!monsterType.setAnimation(mode, animation, speedRatio, effect, true)) {
-                Text.erP(escaper.getPlayer(), 'wrong animation values')
-                return true
+
+            // something to play is played once at least, as it appears
+            if (after.when === undefined && (after.name || after.effect || after.frozenAt !== undefined)) {
+                after.when = 'once'
             }
-            escaper.newAction(
-                new MakeMonsterTypeAnimationAction(monsterType, before, getMonsterTypeAnimation(monsterType))
+
+            if (!monsterType.setAnimation(after, true)) {
+                return error('wrong animation values')
+            }
+            const now = monsterType.getAnimation()
+            escaper.newAction(new MakeMonsterTypeAnimationAction(monsterType, before, now))
+
+            const description = describeMonsterAnimation(now)
+            Text.mkP(
+                escaper.getPlayer(),
+                description === ''
+                    ? 'animation removed for this monster type'
+                    : 'animation of this monster type: ' + description
             )
-            Text.mkP(escaper.getPlayer(), 'animation changed for this monster type')
             return true
         },
     })
