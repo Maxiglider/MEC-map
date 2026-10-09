@@ -3,7 +3,11 @@ import { ServiceManager } from '../../../Services'
 import { IsBoolString, S2B } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
 import { Text } from '../../01_libraries/Text'
-import { MonsterDirectionMode, MOVE_SPEEDS_MIN_PART_LENGTH } from '../../04_STRUCTURES/MonsterSpawn/MonsterSpawn'
+import {
+    formatMoveSpeeds,
+    MonsterDirectionMode,
+    MOVE_SPEEDS_MIN_PART_LENGTH,
+} from '../../04_STRUCTURES/MonsterSpawn/MonsterSpawn'
 import { TrapezeRegion } from '../../04_STRUCTURES/Region/TrapezeRegion'
 import { MakeMECRegionMode } from '../../05_MAKE_STRUCTURES/Make_create_region/MakeMECRegion'
 import { MakeMonsterSpawnKind } from '../../05_MAKE_STRUCTURES/Make_monster_spawn/MakeMonsterSpawn'
@@ -438,14 +442,14 @@ export const initExecuteCommandMake_spawns = () => {
         },
     })
 
-    //-setMonsterSpawnMoveSpeeds(setmsms) <label> <speed1> <speed2> [<otherSpeeds...>] | default
+    //-setMonsterSpawnMoveSpeeds(setmsms) <label> <speed1> [<speed2> <otherSpeeds...>] | default
     registerCommand({
         name: 'setMonsterSpawnMoveSpeeds',
         alias: ['setmsms'],
         group,
-        argDescription: '<label> <speed1> <speed2> [<otherSpeeds...>] | <label> default',
+        argDescription: '<label> <speed1> [<speed2> <otherSpeeds...>] | <label> default',
         description:
-            "Cuts the walk of each monster of the spawn into as many equal parts as speeds given, each walked at the speed of the monster's type times its speed (0.5 for half, 2 for double). Each part has to be at least 128 long. default walks the whole of it at the speed of the type again",
+            "Cuts the walk of each monster of the spawn into as many equal parts as speeds given, each walked at the speed of the monster's type times its speed (0.5 for half, 2 for double); a single speed for the whole of it. Each part has to be at least 128 long. default walks the whole of it at the speed of the type again",
         cb: ({ cmd, nbParam, param1, param2 }, escaper) => {
             if (nbParam < 2) {
                 return USAGE
@@ -463,10 +467,6 @@ export const initExecuteCommandMake_spawns = () => {
                 return true
             }
 
-            if (nbParam < 3) {
-                return USAGE
-            }
-
             const speeds: number[] = []
             for (let i = 2; i <= nbParam; i++) {
                 const speed = S2R(CmdParam(cmd, i))
@@ -481,7 +481,8 @@ export const initExecuteCommandMake_spawns = () => {
             const region = monsterSpawn.getMecRegion()
             const length = region instanceof TrapezeRegion ? region.getLength() : 0
             const maxParts = Math.floor(length / MOVE_SPEEDS_MIN_PART_LENGTH)
-            if (speeds.length > maxParts) {
+            // a single speed cuts nothing
+            if (speeds.length > 1 && speeds.length > maxParts) {
                 Text.erP(
                     escaper.getPlayer(),
                     `too many speeds: the zone of this spawn, ${length} long, holds ${maxParts} parts of at least ${MOVE_SPEEDS_MIN_PART_LENGTH}`
@@ -493,7 +494,9 @@ export const initExecuteCommandMake_spawns = () => {
             monsterSpawn.setMoveSpeeds(speeds)
             Text.mkP(
                 escaper.getPlayer(),
-                `monsters of this spawn now walk ${speeds.length} parts at ${speeds.join(' ')}`
+                speeds.length === 1
+                    ? `monsters of this spawn now walk at ${formatMoveSpeeds(speeds)}`
+                    : `monsters of this spawn now walk ${speeds.length} parts at ${formatMoveSpeeds(speeds)}`
             )
 
             const maxSpeed = baseSpeed * monsterSpawn.getMaxMoveSpeedFactor()

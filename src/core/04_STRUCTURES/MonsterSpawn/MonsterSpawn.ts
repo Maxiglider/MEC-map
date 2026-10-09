@@ -244,7 +244,7 @@ export class MonsterSpawn implements SpawnWalkOwner {
     private hideRegions: { [x: number]: MECRegion } = MemoryHandler.getEmptyObject()
     /**
      * The speeds its monsters walk at, as factors of their type's (-setMonsterSpawnMoveSpeeds): their walk is cut into
-     * as many equal parts, each walked at its own. Empty, or a single one, for the speed of their type all along.
+     * as many equal parts, each walked at its own: a single one for the whole of it. Empty for the speed of their type.
      */
     private moveSpeeds: number[] = []
     /** What pauses or resumes it: a level starting or ending, a monster touched or killed (-createMonsterSpawnEvent) */
@@ -851,7 +851,7 @@ export class MonsterSpawn implements SpawnWalkOwner {
 
     /** The factors its monsters walk at, one per equal part of their walk; empty for the speed of their type */
     setMoveSpeeds = (moveSpeeds: number[]) => {
-        this.moveSpeeds = moveSpeeds.length > 1 ? moveSpeeds : []
+        this.moveSpeeds = moveSpeeds
         // the ones walking were started with the previous ones
         this._active && this.refresh()
     }
@@ -944,7 +944,7 @@ export class MonsterSpawn implements SpawnWalkOwner {
         output['keepAliveForNextLevel'] = this.keepAliveForNextLevel
         output['pausedByDefault'] = this.pausedByDefault
         output['fixedSpawnOffsetMirrored'] = this.fixedSpawnOffsetMirrored
-        if (this.moveSpeeds.length > 1) {
+        if (this.moveSpeeds.length > 0) {
             output['moveSpeeds'] = this.moveSpeeds
         }
 
