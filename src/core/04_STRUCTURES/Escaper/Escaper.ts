@@ -2227,6 +2227,17 @@ export class Escaper extends EscaperMake {
         return this.cameraField
     }
 
+    /**
+     * Whether the keys and the wheel of the player move its camera, as Warcraft III has them (-cameraControls): its
+     * rotation (Insert/Delete), its angle of attack (Page Up/Page Down) and its distance, the zoom (the wheel). Only the
+     * camera of the player changes: nothing to desync. Code still moves it, -cameraField included.
+     */
+    setCameraControls(enabled: boolean) {
+        for (const field of [CAMERA_FIELD_ROTATION, CAMERA_FIELD_ANGLE_OF_ATTACK, CAMERA_FIELD_TARGET_DISTANCE]) {
+            SetCameraFieldControlledByInputForPlayer(this.p, field, enabled)
+        }
+    }
+
     resetCamera = () => {
         if (!this.spinCamTimer) {
             ResetToGameCameraForPlayer(this.p, 0)

@@ -489,6 +489,26 @@ export const initCommandAll = () => {
         },
     })
 
+    //-cameraControls(camc) <boolean>   --> whether the keys and the wheel move your camera, on by default
+    registerCommand({
+        name: 'cameraControls',
+        alias: ['camc'],
+        group,
+        argDescription: '<boolean>',
+        description:
+            'Whether Insert/Delete turn your camera, Page Up/Page Down tilt it and the mouse wheel zooms it, as Warcraft III does: on by default. Off, they no longer move it; -cameraField still does',
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam !== 1 || !IsBoolString(param1)) {
+                return USAGE
+            }
+
+            const enabled = S2B(param1)
+            escaper.setCameraControls(enabled)
+            Text.P(escaper.getPlayer(), enabled ? 'camera controls on' : 'camera controls off')
+            return true
+        },
+    })
+
     //-debugCameraField
     registerCommand({
         name: 'debugCameraField',
