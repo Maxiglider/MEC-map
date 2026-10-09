@@ -30,7 +30,6 @@ import {
 import {
     getRaceModeAutoreviveDelay,
     getRaceModeDeathTerrain,
-    getRaceModeSpeedAtRevive,
     getRaceModeStartSound,
     RACE_DEFAULT_AUTOREVIVE_DELAY,
     RACE_DEFAULT_SKILL_BANANA_LIFE_TIME,
@@ -41,14 +40,12 @@ import {
     RACE_DEFAULT_SKILL_SHELL_LIFE_TIME,
     RACE_DEFAULT_SKILL_SHELL_MINIMUM_SPEED,
     RACE_DEFAULT_SKILL_SHELL_SPEED,
-    RACE_DEFAULT_SPEED_AT_REVIVE,
     RACE_DEFAULT_START_SOUND,
     RACE_MIN_SKILL_SHELL_SPEED,
     raceMode,
     setRaceModeAutoreviveDelay,
     setRaceModeDeathTerrain,
     setRaceModeEnabled,
-    setRaceModeSpeedAtRevive,
     setRaceModeStartSound,
     setRaceSkillBananaLifeTime,
     setRaceSkillCooldown,
@@ -155,9 +152,6 @@ export const initExecuteCommandMax = () => {
             'autoreviveDelay <time>|default: in coop, no revive by another hero, a dead hero revives by itself that many seconds after its death, where it died, as if saved (' +
             RACE_DEFAULT_AUTOREVIVE_DELAY +
             ' s by default); no life is lost. ' +
-            'speedAtRevive <ratio>|default: in coop, the speed a hero revived by itself sets off at again, as a ratio of the normal speed of the slide it is on, to win back with the slide speed control (only when that control is on and the hero slides async), ' +
-            RACE_DEFAULT_SPEED_AT_REVIVE +
-            ' by default. ' +
             'Skills, thrown while sliding, numpad 0 for the banana, numpad 1 for the shell, one cooldown for both, started at "Go!": ' +
             'skillBananaMonster <monsterLabel>|default: the immobile monster laid behind the hero, none by default (no banana). It goes once it has killed. ' +
             'skillBananaLifeTime <time>|default: in seconds, how long a banana that kills nobody stays, ' +
@@ -215,15 +209,6 @@ export const initExecuteCommandMax = () => {
                         (raceMode.autoreviveDelay !== undefined
                             ? R2S(raceMode.autoreviveDelay) + ' s'
                             : 'default (' + R2S(RACE_DEFAULT_AUTOREVIVE_DELAY) + ' s)')
-                )
-
-            const tellSpeedAtRevive = () =>
-                Text.mkP(
-                    p,
-                    'Race mode speed at revive (coop): ' +
-                        (raceMode.speedAtRevive !== undefined
-                            ? R2S(raceMode.speedAtRevive)
-                            : 'default (' + R2S(RACE_DEFAULT_SPEED_AT_REVIVE) + ')')
                 )
 
             const isTime = (value: string) => S2R(value) > 0 || value === '0'
@@ -380,7 +365,6 @@ export const initExecuteCommandMax = () => {
                 tellDeathTerrain()
                 tellStartSound()
                 tellAutoreviveDelay()
-                tellSpeedAtRevive()
                 for (const setting of [
                     'skillBananaMonster',
                     'skillBananaLifeTime',
@@ -449,19 +433,6 @@ export const initExecuteCommandMax = () => {
                     }
                     setRaceModeAutoreviveDelay(param2 === 'default' ? undefined : S2R(param2))
                     Text.mkP(p, 'race mode autorevive delay (coop): ' + R2S(getRaceModeAutoreviveDelay()) + ' s')
-                    return true
-
-                case 'speedAtRevive':
-                    if (nbParam === 1) {
-                        tellSpeedAtRevive()
-                        return true
-                    }
-                    if (param2 !== 'default' && !setRaceModeSpeedAtRevive(S2R(param2))) {
-                        Text.erP(p, 'the speed at revive must be above 0')
-                        return true
-                    }
-                    param2 === 'default' && setRaceModeSpeedAtRevive(undefined)
-                    Text.mkP(p, 'race mode speed at revive (coop): ' + R2S(getRaceModeSpeedAtRevive()))
                     return true
             }
 

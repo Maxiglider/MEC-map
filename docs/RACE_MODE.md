@@ -4,9 +4,9 @@ The race mode makes every hero set off at once: at each level start and each tea
 
 ## Settings
 
-`raceMode` (`src/core/04_STRUCTURES/RaceMode/RaceMode.ts`) is `{ enabled, deathTerrain, startSound, autoreviveDelay, speedAtRevive }` and the `skill...` settings (see Skills). `deathTerrain` is a `TerrainTypeDeath` or `undefined`, meaning the first death or burn terrain registered (the lowest id in the terrain type array, the same on every machine). A burn terrain is accepted: it does not spread from the race tiles (see below). A terrain that was set and then removed falls back to the default.
+`raceMode` (`src/core/04_STRUCTURES/RaceMode/RaceMode.ts`) is `{ enabled, deathTerrain, startSound, autoreviveDelay }` and the `skill...` settings (see Skills). `deathTerrain` is a `TerrainTypeDeath` or `undefined`, meaning the first death or burn terrain registered (the lowest id in the terrain type array, the same on every machine). A burn terrain is accepted: it does not spread from the race tiles (see below). A terrain that was set and then removed falls back to the default.
 
-`-smic` saves it as `gameData.raceMode = { enabled, deathTerrain?: <label>, startSound?, autoreviveDelay?, speedAtRevive?, skill...? }`, the monsters by label. It is loaded after the terrain types and the monster types, so the labels are found among them. Every setting but `enabled` is saved only when set: unset, a map follows the engine's default. An older save without `raceMode` keeps the current setting.
+`-smic` saves it as `gameData.raceMode = { enabled, deathTerrain?: <label>, startSound?, autoreviveDelay?, skill...? }`, the monsters by label. It is loaded after the terrain types and the monster types, so the labels are found among them. Every setting but `enabled` is saved only when set: unset, a map follows the engine's default. An older save without `raceMode` keeps the current setting.
 
 ## Which tiles
 
@@ -32,7 +32,7 @@ The race mode starts in the `all` level progression only, never in `allied` nor 
 
 In coop (`globals.coopModeActive`), while the race mode is played, no hero revives another: no power circle, no revive by standing where a hero died. A dead hero revives by itself `autoreviveDelay` seconds after its death (1 s by default), as if another hero had saved it (`coopReviveHero`): where it died, moved out of the death terrain it died on, with the coop freeze, sound and invulnerability. It never counts among the dead heroes, so no life is lost and the team is never revived at the start: the countdown only comes back at a level start. The race mode turned off before the delay ends, the hero gets the usual power circle instead.
 
-When the freeze ends and its slide is given back, the hero sets off at `speedAtRevive` times the normal speed of the slide it is on (0.5 by default), to win back with the slide speed control (`Escaper.slowDownAfterRaceRevive`). Only when its speed answers that control (`isSlideSpeedControlled`: the control on, the hero sliding async, no static slide): otherwise nothing would bring it back up before the next slide terrain, so it keeps the normal speed.
+When the freeze ends and its slide is given back, the hero sets off again at the speed it died at, limited to 100% of the normal speed of the slide it is on (`Escaper.keepSpeedAfterRaceRevive`): a boost is lost, a slow speed kept, to win back with the slide speed control. The speed is the one it had when the revival began, which neither its death nor its revive changes. There is no setting for it any more: the former `speedAtRevive` of a save is ignored. Only when its speed answers that control (`isSlideSpeedControlled`: the control on, the hero sliding async, no static slide): otherwise nothing would bring it back up before the next slide terrain, so it keeps the normal speed.
 
 The revival runs on a timer started by the death event, the same on every machine (`raceAutorevive` in `A_hero_dies_check_if_all_dead_and_sounds.ts`).
 
@@ -59,20 +59,19 @@ The tiles held are marked in `BurningTiles`, as the fire's are. So a fire does n
 
 `-setRaceMode(setrm) [<boolean> | <setting> [<value>]]`. Without a param, it tells every setting; with a setting alone, that one. `default` gives a setting back to the engine's own, which `-smic` then saves nothing for.
 
-| Setting                                      | What it does                                                                                                                                              |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled <boolean>`, or `<boolean>` alone    | Off by default. Off, the countdowns going on stop at once                                                                                                 |
-| `deathTerrain <deathTerrainLabel>\|default`  | A death or burn terrain. Default: the first one registered                                                                                                |
-| `startSound <soundFile>\|default`            | The sound at `Go!`. Default: `Sound\Interface\GameFound.wav`                                                                                              |
-| `autoreviveDelay <time>\|default`            | In coop, how long after its death a hero revives by itself. Default: `1` s                                                                                |
-| `speedAtRevive <ratio>\|default`             | In coop, the speed a hero revived by itself sets off at, as a ratio of the normal speed of its slide (slide speed control on, async hero). Default: `0.5` |
-| `skillBananaMonster <monsterLabel>\|default` | The banana. Default: none, no banana                                                                                                                      |
-| `skillBananaLifeTime <time>\|default`        | In seconds, for a banana that kills nobody. Default: 60                                                                                                   |
-| `skillShellMonster <monsterLabel>\|default`  | The shell. Default: none, no shell                                                                                                                        |
-| `skillShellSpeed <ratio>\|default`           | At least 1.1. Default: 1.5                                                                                                                                |
-| `skillShellMinimumSpeed <ratio>\|default`    | Above 0, of the normal slide speed. Default: 1                                                                                                            |
-| `skillShellLifeTime <time>\|default`         | In seconds. Default: 3                                                                                                                                    |
-| `skillShellCanPierce <boolean>\|default`     | Default: off                                                                                                                                              |
-| `skillCooldown <time>\|default`              | In seconds. Default: 20                                                                                                                                   |
-| `skillReadyAuraModel <model>\|default`       | Default: `Abilities\Spells\Other\GeneralAuraTarget\GeneralAuraTarget.mdl`                                                                                 |
-| `skillReadySound <soundFile>\|none\|default` | Default: `Sound\Interface\ItemReceived.wav`                                                                                                               |
+| Setting                                      | What it does                                                               |
+| -------------------------------------------- | -------------------------------------------------------------------------- |
+| `enabled <boolean>`, or `<boolean>` alone    | Off by default. Off, the countdowns going on stop at once                  |
+| `deathTerrain <deathTerrainLabel>\|default`  | A death or burn terrain. Default: the first one registered                 |
+| `startSound <soundFile>\|default`            | The sound at `Go!`. Default: `Sound\Interface\GameFound.wav`               |
+| `autoreviveDelay <time>\|default`            | In coop, how long after its death a hero revives by itself. Default: `1` s |
+| `skillBananaMonster <monsterLabel>\|default` | The banana. Default: none, no banana                                       |
+| `skillBananaLifeTime <time>\|default`        | In seconds, for a banana that kills nobody. Default: 60                    |
+| `skillShellMonster <monsterLabel>\|default`  | The shell. Default: none, no shell                                         |
+| `skillShellSpeed <ratio>\|default`           | At least 1.1. Default: 1.5                                                 |
+| `skillShellMinimumSpeed <ratio>\|default`    | Above 0, of the normal slide speed. Default: 1                             |
+| `skillShellLifeTime <time>\|default`         | In seconds. Default: 3                                                     |
+| `skillShellCanPierce <boolean>\|default`     | Default: off                                                               |
+| `skillCooldown <time>\|default`              | In seconds. Default: 20                                                    |
+| `skillReadyAuraModel <model>\|default`       | Default: `Abilities\Spells\Other\GeneralAuraTarget\GeneralAuraTarget.mdl`  |
+| `skillReadySound <soundFile>\|none\|default` | Default: `Sound\Interface\ItemReceived.wav`                                |

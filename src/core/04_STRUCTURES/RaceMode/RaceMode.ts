@@ -12,7 +12,6 @@ export const raceMode: {
     deathTerrain?: TerrainTypeDeath
     startSound?: string
     autoreviveDelay?: number
-    speedAtRevive?: number
     skillBananaMonster?: MonsterType
     skillShellMonster?: MonsterType
     skillBananaLifeTime?: number
@@ -34,12 +33,6 @@ export const raceMode: {
      * engine's own (RACE_DEFAULT_AUTOREVIVE_DELAY), and -smic saves nothing for it
      */
     autoreviveDelay: undefined,
-    /**
-     * In coop, the speed a hero revived by itself sets off at again, as a ratio of the normal speed of the slide it is
-     * on: to win back with the slide speed control. undefined: the engine's own (RACE_DEFAULT_SPEED_AT_REVIVE), and
-     * -smic saves nothing for it
-     */
-    speedAtRevive: undefined,
     /**
      * The skills, Mario Kart style (see RaceSkills): every setting undefined is the engine's own, which -smic saves
      * nothing for. A skill whose monster is undefined cannot be used.
@@ -200,20 +193,6 @@ export const setRaceModeAutoreviveDelay = (delay: number | undefined): boolean =
     return true
 }
 
-export const RACE_DEFAULT_SPEED_AT_REVIVE = 0.5
-
-export const getRaceModeSpeedAtRevive = () => raceMode.speedAtRevive ?? RACE_DEFAULT_SPEED_AT_REVIVE
-
-/** undefined: back to the engine's own. false when the ratio is not above 0 */
-export const setRaceModeSpeedAtRevive = (ratio: number | undefined): boolean => {
-    if (ratio !== undefined && ratio <= 0) {
-        return false
-    }
-
-    raceMode.speedAtRevive = ratio
-    return true
-}
-
 export const RACE_DEFAULT_START_SOUND = 'Sound\\Interface\\GameFound.wav'
 
 export const getRaceModeStartSound = () => raceMode.startSound ?? RACE_DEFAULT_START_SOUND
@@ -290,7 +269,6 @@ type RaceModeJson = {
     deathTerrain?: string
     startSound?: string
     autoreviveDelay?: number
-    speedAtRevive?: number
     skillBananaMonster?: string
     skillShellMonster?: string
     skillBananaLifeTime?: number
@@ -310,7 +288,6 @@ export const raceModeToJson = () => {
         deathTerrain: raceMode.deathTerrain?.label,
         startSound: raceMode.startSound,
         autoreviveDelay: raceMode.autoreviveDelay,
-        speedAtRevive: raceMode.speedAtRevive,
         skillBananaMonster: raceMode.skillBananaMonster?.label,
         skillShellMonster: raceMode.skillShellMonster?.label,
         skillBananaLifeTime: raceMode.skillBananaLifeTime,
@@ -336,7 +313,6 @@ export const raceModeFromJson = (json: RaceModeJson | undefined) => {
         setRaceModeDeathTerrain(json.deathTerrain)
         setRaceModeStartSound(json.startSound)
         setRaceModeAutoreviveDelay(json.autoreviveDelay)
-        setRaceModeSpeedAtRevive(json.speedAtRevive)
         setRaceSkillMonster('banana', json.skillBananaMonster) || setRaceSkillMonster('banana', undefined)
         setRaceSkillMonster('shell', json.skillShellMonster) || setRaceSkillMonster('shell', undefined)
         setRaceSkillBananaLifeTime(json.skillBananaLifeTime)

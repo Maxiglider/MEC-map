@@ -76,7 +76,7 @@ import { StaticSlide } from '../Level/StaticSlide'
 import { METEOR_NORMAL, udg_meteors } from '../Meteor/Meteor'
 import { isImmolationSystemEnabled } from '../Monster/Immolation_system'
 import { computeKillRectCorners } from '../Monster/KillRectGeometry'
-import { getRaceModeSpeedAtRevive, isRaceAutoreviveActive } from '../RaceMode/RaceMode'
+import { isRaceAutoreviveActive } from '../RaceMode/RaceMode'
 import { isDeathTerrain, type TerrainType } from '../TerrainType/TerrainType'
 import { TerrainTypeSlide } from '../TerrainType/TerrainTypeSlide'
 import { TerrainTypeWalk } from '../TerrainType/TerrainTypeWalk'
@@ -2373,6 +2373,10 @@ export class Escaper extends EscaperMake {
         const mirrorEscaper = GetMirrorEscaper(this)
         const mirrorHero = mirrorEscaper?.getHero()
 
+        // the speeds they died at, which neither death nor revive changes: the freeze below sets them to 0
+        const speedBeforeRevive = this.slideSpeed
+        const mirrorSpeedBeforeRevive = mirrorEscaper?.getSlideSpeed() ?? 0
+
         if (this.hero) {
             const xHero = this.getHeroX()
             const yHero = this.getHeroY()
@@ -2407,11 +2411,11 @@ export class Escaper extends EscaperMake {
         this.coopReviveTimer?.destroy()
         this.coopReviveTimer = createTimer(COOP_REVIVE_FREEZE_DURATION, false, () => {
             this.stopAbsoluteSlideSpeed()
-            this.slowDownAfterRaceRevive()
+            this.keepSpeedAfterRaceRevive(speedBeforeRevive)
             this.hero && SetUnitAnimation(this.hero, 'stand')
 
             mirrorEscaper?.stopAbsoluteSlideSpeed()
-            mirrorEscaper?.slowDownAfterRaceRevive()
+            mirrorEscaper?.keepSpeedAfterRaceRevive(mirrorSpeedBeforeRevive)
             mirrorHero && SetUnitAnimation(mirrorHero, 'stand')
 
             this.coopReviveTimer?.destroy()
@@ -2426,13 +2430,15 @@ export class Escaper extends EscaperMake {
     }
 
     /**
-     * A hero revived by itself in the race mode sets off again slower than its slide (-setRaceMode speedAtRevive), its
-     * speed to win back with the slide speed control: only when its speed answers that control, or it would stay slow
-     * up to the next slide terrain
+     * A hero revived by itself in the race mode sets off again at the speed it died at, up to the normal speed of the
+     * slide it is on: a boost is lost, a slow speed kept, to win back with the slide speed control. Only when its speed
+     * answers that control, or it would stay slow up to the next slide terrain.
      */
-    private slowDownAfterRaceRevive() {
+    private keepSpeedAfterRaceRevive(speedBeforeRevive: number) {
         if (isRaceAutoreviveActive() && isSlideSpeedControlled(this)) {
-            this.setSlideSpeed(this.slideSpeedBase * getRaceModeSpeedAtRevive())
+            const base = this.slideSpeedBase
+            const speed = Math.min(RAbsBJ(speedBeforeRevive), RAbsBJ(base))
+            this.setSlideSpeed(base < 0 ? -speed : speed)
         }
     }
 
