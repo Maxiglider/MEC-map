@@ -284,15 +284,6 @@ export abstract class Monster {
      */
     forEachPatrolSegment(_cb: (this: void, x1: number, y1: number, x2: number, y2: number) => void) {}
 
-    /** Stopped where it is, its planned moves with it, while -moveMonster holds it */
-    freeze() {
-        this.u && PauseUnit(this.u, true)
-    }
-
-    unfreeze() {
-        this.u && PauseUnit(this.u, false)
-    }
-
     removeUnit() {
         if (this.d) {
             unregisterMonsterFromChunks(this)

@@ -15,10 +15,10 @@ const TURN_STEP = 5
 /** Closer to the ghosts, the cursor gives no clear way for them to face */
 const AIM_MIN_DISTANCE = 32
 
-/** A monster held, frozen where it stood, and its ghost */
+/** A monster held, where it stood when picked, and its ghost */
 type HeldMonster = {
     monster: Monster
-    /** Where its unit or destructable stood when it froze, and the way it faced */
+    /** Where its unit or destructable stood when it was picked, and the way it faced */
     x: number
     y: number
     facing: number
@@ -31,23 +31,26 @@ type HeldMonster = {
 
 /**
  * -moveMonster (mvm): monsters of the making level are picked as MakeSelectMonsters does - a left click for one,
- * the left button dragged or two right clicks for the corners of a rectangle - and freeze where they stand. Each gets
+ * the left button dragged or two right clicks for the corners of a rectangle. Each gets, where it stands when picked,
  * a ghost (see MonsterGhost) and a yellow copy of its patrol, which follow the mouse of the maker together: the cursor
  * is the centre of the group, the middle of the rectangle around where their models were seen. A right click is where
  * that centre goes: every place each monster stands or goes to is shifted by as much. Then the next pick. -cancel
- * while they are held lets them go on.
+ * while they are held lets them go.
+ *
+ * The monsters picked are not stopped: their places are shifted from where they stood when picked, wherever they have
+ * gone since, and their units made again there. The level goes on as the players will see it.
  *
  * With shift held, the ghosts stop following the mouse and the monsters turn, their patrols with them, by steps of
  * TURN_STEP; End mirrors them (see MoveMonsterInputs); with ctrl held, the right click pastes copies there instead,
  * turned as they are shown, and the monsters stay held to paste more. One monster held is handled as it always was:
  * - shift makes it face the cursor, and End makes it a half-turn as in a mirror, its patrol mirrored across the line
- *   through where it froze that is square to the way it faced;
+ *   through where it was picked that is square to the way it faced;
  * - with -roundToGrid, its model goes on the grid.
  * A group turns as the cursor turns around its centre, from the way the cursor was when shift started turning it; End
  * mirrors it across the line going north through its centre; with -roundToGrid, its move is rounded, so that monsters
  * on the grid stay on it.
  *
- * Each monster turns around where its unit froze shifted as its model is from the centre: its places are those of its
+ * Each monster turns around where its unit was picked shifted as its model is from the centre: its places are those of its
  * unit, and the offset of its model stays the same whatever way it faces - turned around its model, it would end up
  * off its ghost. Without a hitbox offset, it is the centre itself.
  *
@@ -158,7 +161,6 @@ export class MakeMoveMonster extends MakeSelectMonsters {
             if (i === 0 || y + offsetY < minY) minY = y + offsetY
             if (i === 0 || y + offsetY > maxY) maxY = y + offsetY
 
-            monster.freeze()
             this.held.push({
                 monster,
                 x,
@@ -211,7 +213,7 @@ export class MakeMoveMonster extends MakeSelectMonsters {
         return grid ? Math.round(d / grid) * grid : d
     }
 
-    /** What a monster held turns around: where its unit froze, shifted as its model is from the centre */
+    /** What a monster held turns around: where its unit was picked, shifted as its model is from the centre */
     private pivotX = (h: HeldMonster) => this.centerX - h.offsetX
     private pivotY = (h: HeldMonster) => this.centerY - h.offsetY
 
@@ -234,7 +236,6 @@ export class MakeMoveMonster extends MakeSelectMonsters {
             if (monster.isDeleted() || !monster.getWidget()) {
                 continue
             }
-            monster.unfreeze()
             // the way its ghost faced, which the turn below starts from
             const fixedFacing = facingChosen && monster.fixRandomFacing(h.facing) ? h.facing : null
             const [cx, cy] = pivots[i]
@@ -351,7 +352,7 @@ export class MakeMoveMonster extends MakeSelectMonsters {
 
     /**
      * End pressed by the maker: the monsters held are mirrored as they are shown. A monster alone makes a half-turn: it
-     * faces the other way, its patrol mirrored across the line through where it froze that is square to the way it
+     * faces the other way, its patrol mirrored across the line through where it was picked that is square to the way it
      * faced - a route going ahead of it then goes behind it. A group is mirrored across the line going north through its
      * centre.
      *
@@ -401,28 +402,20 @@ export class MakeMoveMonster extends MakeSelectMonsters {
         this.aimReference = null
     }
 
-    private unfreezeAll = () => {
-        for (const h of this.held) {
-            h.monster.unfreeze()
-        }
-    }
-
     cancelLastAction = () => {
         if (this.held.length === 0) {
             return this.cancelCorner()
         }
         const nbHeld = this.held.length
-        this.unfreezeAll()
         this.release()
         Text.mkP(this.makerOwner, nbHeld === 1 ? 'monster unselected' : 'monsters unselected')
         this.stopIfOneShot()
         return true
     }
 
-    /** Stopped while holding monsters: they go on from where they froze */
+    /** Stopped while holding monsters: the ghosts go */
     destroy() {
         super.destroy()
-        this.unfreezeAll()
         this.release()
     }
 }

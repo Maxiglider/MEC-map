@@ -221,18 +221,6 @@ export class MonsterTeleport extends Monster {
         return true
     }
 
-    /** Its next teleport waits too: it is its timer that moves it */
-    freeze() {
-        super.freeze()
-        PauseTimer(this.t)
-    }
-
-    unfreeze() {
-        super.unfreeze()
-        // started again rather than resumed: a periodic timer resumed does not repeat any more
-        this.u && IsUnitAliveBJ(this.u) && TimerStart(this.t, this.period, true, MonsterTeleport_move_Actions)
-    }
-
     getContactAreaLabel(): string {
         return this.circleMobParent ? super.getContactAreaLabel() : 'teleport'
     }
