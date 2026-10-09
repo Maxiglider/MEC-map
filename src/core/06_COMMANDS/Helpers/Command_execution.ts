@@ -22,7 +22,7 @@ import { initExecuteCommandMake_visibility } from '../Commands/4_make_visibility
 import { initExecuteCommandMax } from '../Commands/5_admin'
 import { initExecuteCommandTrueMax } from '../Commands/6_superadmin'
 import { CmdName, CmdParam, IsCmd, NbParam, NoParam, USAGE } from './Command_functions'
-import { displayPaginated, forgetPaginatedDisplay, handlePaginationArgs } from './Pagination'
+import { displayPaginated, handlePaginationArgs } from './Pagination'
 
 export type ICommandExecution = ReturnType<typeof initCommandExecution>
 
@@ -176,9 +176,6 @@ export const initCommandExecution = () => {
                 MemoryHandler.destroyObject(parsedContext)
                 return
             }
-
-            // a list shown before is no more to turn the pages of, once another command runs
-            targetCmd && targetCmd.name !== 'page' && forgetPaginatedDisplay(escaper.getPlayer())
 
             const result = targetCmd?.cb(parsedContext, escaper)
             if (result === USAGE && targetCmd) {

@@ -490,14 +490,14 @@ export const initCommandAll = () => {
         },
     })
 
-    //-page(p) <number>|next(n)|previous(p)|last(l)   --> a page of the last list shown, if no other command ran since
+    //-page(p) <number>|next(n)|previous(p)|last(l)   --> a page of the last list shown
     registerCommand({
         name: 'page',
         alias: ['p'],
         group,
         argDescription: '<number> | next(n) | previous(p) | last(l)',
         description:
-            'Shows a page of the last list you were shown cut into pages (-help, -displayMonsters...), as long as you ran no other command since. Home, End, Page Up and Page Down do the same: first, last, next and previous page',
+            'Shows a page of the last list you were shown cut into pages (-help, -displayMonsters...), whatever you did since. Home, End, Page Up and Page Down do the same: first, last, next and previous page',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam !== 1) {
                 return USAGE

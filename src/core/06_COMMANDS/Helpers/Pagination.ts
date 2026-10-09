@@ -44,8 +44,8 @@ const paginate = (lines: string[]): string[][] => {
 
 /**
  * The last list cut into pages each player was shown, kept for -page and the keys Home, End, Page Up and Page Down to
- * turn its pages: until the player runs another command (Command_execution). What a command showed then, not the
- * list as it is now.
+ * turn its pages, whatever the player does meanwhile, until another list replaces it. What a command showed then, not
+ * the list as it is now.
  */
 type PaginatedDisplay = { title: string; pages: string[][]; pageNum: number; displayTime?: number }
 const paginatedDisplays: { [playerId: number]: PaginatedDisplay | undefined } = {}
@@ -87,7 +87,7 @@ export const displayPaginated = (
 /** What -page and its keys ask: a page number, the next, the previous or the last one */
 export type PageRequest = number | 'next' | 'previous' | 'last'
 
-/** A page of the last list shown to the player. False if there is none since its last command. */
+/** A page of the last list shown to the player. False if it was shown none yet. */
 export const showPaginatedPage = (p: player, request: PageRequest): boolean => {
     const display = paginatedDisplays[GetPlayerId(p)]
     if (!display) {
@@ -121,11 +121,6 @@ export const showPaginatedPage = (p: player, request: PageRequest): boolean => {
     display.pageNum = pageNum
     showPage(p, display)
     return true
-}
-
-/** The player ran another command: its list is no more to turn the pages of */
-export const forgetPaginatedDisplay = (p: player) => {
-    paginatedDisplays[GetPlayerId(p)] = undefined
 }
 
 /**

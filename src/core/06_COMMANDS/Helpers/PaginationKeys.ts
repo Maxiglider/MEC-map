@@ -7,8 +7,8 @@ import { PageRequest, showPaginatedPage } from './Pagination'
 
 /**
  * The keys turning the pages of the last list a player was shown, as -page does: Home for the first, End for the last,
- * Page Up for the next, Page Down for the previous. Nothing while the player has run another command since. Key
- * events, carried to every machine: the pages are shown alike, to that player only.
+ * Page Up for the next, Page Down for the previous, whatever the player did since. Key events, carried to every
+ * machine: the pages are shown alike, to that player only.
  *
  * Page Up and Page Down tilt the camera as well (-cameraControls off keeps it still). End is left to -moveMonster while
  * the player makes with it, started by the command or a click of the mouse wheel: there it mirrors the monsters held.
