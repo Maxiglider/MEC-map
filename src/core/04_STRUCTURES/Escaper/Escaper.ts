@@ -187,6 +187,17 @@ export function IsHeroCollisionSizeValid(collisionSize: number): boolean {
     return collisionSize >= 0 && collisionSize <= 200 && collisionSize % 5 === 0
 }
 
+/** How the camera of a player looks down (-camera): the angle of attack of each view, in degrees */
+export type CameraView = 'normal' | 'vertical' | 'down'
+const CAMERA_VIEW_ANGLES: { [view in CameraView]: number } = {
+    // Warcraft III's own
+    normal: 304,
+    // straight down to the ground
+    vertical: 270,
+    // between the two
+    down: 285,
+}
+
 export class Escaper extends EscaperMake {
     // On async slide mode, hero unit is converted to a hero effect
     private heroEffect?: effect
@@ -271,6 +282,8 @@ export class Escaper extends EscaperMake {
     private slideMirror: boolean = false
     private baseColorId: number
     private cameraField: number
+    /** How the camera of the player looks down (-camera): its angle of attack, kept through every reset of it */
+    private cameraView: CameraView = 'normal'
     private lastTerrainType?: TerrainType
     private controler: Escaper
 
@@ -2238,12 +2251,29 @@ export class Escaper extends EscaperMake {
         }
     }
 
+    getCameraView = () => this.cameraView
+
+    /** -camera: kept from now on, as resetCamera gives it back each time it puts the camera back */
+    setCameraView = (cameraView: CameraView) => {
+        this.cameraView = cameraView
+        this.applyCameraView()
+    }
+
+    /** Not in first person, which sets its own angle */
+    private applyCameraView = () => {
+        if (!this.firstPersonHandle.isFirstPerson()) {
+            SetCameraFieldForPlayer(this.p, CAMERA_FIELD_ANGLE_OF_ATTACK, CAMERA_VIEW_ANGLES[this.cameraView], 0)
+        }
+    }
+
     resetCamera = () => {
         if (!this.spinCamTimer) {
             ResetToGameCameraForPlayer(this.p, 0)
         }
 
         SetCameraFieldForPlayer(this.p, CAMERA_FIELD_TARGET_DISTANCE, this.cameraField, 0)
+        // the game camera just put back has its own angle: the one chosen with -camera instead
+        this.cameraView !== 'normal' && this.applyCameraView()
 
         if (this.lockCamTarget) {
             const hero = this.lockCamTarget.getHero()

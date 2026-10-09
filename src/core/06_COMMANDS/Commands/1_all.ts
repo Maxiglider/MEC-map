@@ -11,7 +11,7 @@ import { IsInteger, PercentageStringOrX2Integer } from '../../01_libraries/Funct
 import { checkOpacityValue, DrawGrid, SetGridOpacity, SetGridOpacityForAllGrids } from '../../01_libraries/Grid'
 import { ColorString2Id, udg_colorCode, udg_colorStrings } from '../../01_libraries/Init_colorCodes'
 import { Text } from '../../01_libraries/Text'
-import { Escaper, LUCKY_LUKE_DEFAULT_TRANSPARENCY } from '../../04_STRUCTURES/Escaper/Escaper'
+import { CameraView, Escaper, LUCKY_LUKE_DEFAULT_TRANSPARENCY } from '../../04_STRUCTURES/Escaper/Escaper'
 import { EscaperEffectFunctions } from '../../04_STRUCTURES/Escaper/EscaperEffect_functions'
 import { execute, newCmd } from '../../04_STRUCTURES/Escaper/EscaperSavedCommands'
 import { Disco } from '../../04_STRUCTURES/Escaper/Escaper_disco'
@@ -485,6 +485,34 @@ export const initCommandAll = () => {
                 escaper.setCameraField(S2I(param1))
             }
 
+            return true
+        },
+    })
+
+    //-camera(cam) normal(n)|vertical(v)|down(d)   --> how your camera looks down, kept until changed
+    registerCommand({
+        name: 'camera',
+        alias: ['cam'],
+        group,
+        argDescription: 'normal(n) | vertical(v) | down(d)',
+        description:
+            'How your camera looks down, kept whenever it is put back (revive, -resetCamera...): normal as Warcraft III has it, vertical straight down to the ground, down between the two',
+        cb: ({ nbParam, param1 }, escaper) => {
+            const views: { [name: string]: CameraView } = {
+                normal: 'normal',
+                n: 'normal',
+                vertical: 'vertical',
+                v: 'vertical',
+                down: 'down',
+                d: 'down',
+            }
+            const view = nbParam === 1 ? views[param1.toLowerCase()] : undefined
+            if (!view) {
+                return USAGE
+            }
+
+            escaper.setCameraView(view)
+            Text.P(escaper.getPlayer(), 'camera view: ' + view)
             return true
         },
     })
