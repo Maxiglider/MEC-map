@@ -3,10 +3,22 @@ import { Monster } from '../../04_STRUCTURES/Monster/Monster'
 import { MakeSelectMonsters } from '../Make/MakeSelectMonsters'
 import { MakeDeleteMonstersAction } from '../MakeLastActions/MakeDeleteMonstersAction'
 
-/** -deleteMonster: the monsters picked as MakeSelectMonsters does are deleted, until -stop */
+/** What -deleteMonster deletes: the classes of monster each mode picks, any monster for "all" */
+export const DELETE_MODES: { [mode: string]: string[] | undefined } = {
+    all: undefined,
+    noMove: ['MonsterNoMove'],
+    move: ['MonsterSimplePatrol', 'MonsterMultiplePatrols'],
+    simplePatrol: ['MonsterSimplePatrol'],
+    multiplePatrols: ['MonsterMultiplePatrols'],
+}
+
+/**
+ * -deleteMonster: the monsters picked as MakeSelectMonsters does are deleted, until -stop; with a mode other than
+ * "all", only the ones of the classes it names are picked
+ */
 export class MakeDeleteMonsters extends MakeSelectMonsters {
-    constructor(maker: unit) {
-        super(maker, 'deleteMonsters')
+    constructor(maker: unit, mode = 'all') {
+        super(maker, 'deleteMonsters', DELETE_MODES[mode])
     }
 
     protected onMonstersSelected(monsters: Monster[]) {

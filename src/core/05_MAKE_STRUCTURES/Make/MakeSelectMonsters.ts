@@ -22,7 +22,7 @@ const DRAG_MIN_DISTANCE = 16
  *
  * A monster is picked where its model is seen, a hitbox offset putting it off its unit (MonsterArray.getMonstersInRect).
  * What is done with the monsters picked is the business of the subclass (onMonstersSelected), as well as when the
- * picking listens: isSelecting. A subclass for one kind of monster names its class (pickedClassName): the others are
+ * picking listens: isSelecting. A subclass for some kinds of monster names their classes (pickedClassNames): the others are
  * not picked, as getMonsterNear filters them.
  */
 export abstract class MakeSelectMonsters extends Make {
@@ -35,12 +35,12 @@ export abstract class MakeSelectMonsters extends Make {
     private tLeftDown: trigger | null = null
     private tLeftUp: trigger | null = null
     /** The class of the monsters picked (Caster, MonsterTeleport...), and what they are called: any monster without */
-    private pickedClassName: string | undefined
+    private pickedClassNames: string[] | undefined
     private pickedNoun: string
 
-    constructor(maker: unit, kind: string, pickedClassName?: string, pickedNoun = 'monster') {
+    constructor(maker: unit, kind: string, pickedClassNames?: string[], pickedNoun = 'monster') {
         super(maker, kind)
-        this.pickedClassName = pickedClassName
+        this.pickedClassNames = pickedClassNames
         this.pickedNoun = pickedNoun
 
         this.tLeftDown = createEvent({
@@ -132,7 +132,7 @@ export abstract class MakeSelectMonsters extends Make {
 
     /** The monster near x, y picked alone: false when there is none */
     protected selectNear = (x: number, y: number) => {
-        const monster = this.escaper.getMakingLevel().monsters.getMonsterNear(x, y, this.pickedClassName)
+        const monster = this.escaper.getMakingLevel().monsters.getMonsterNear(x, y, this.pickedClassNames)
         if (!monster) {
             Text.erP(
                 this.makerOwner,
@@ -145,11 +145,11 @@ export abstract class MakeSelectMonsters extends Make {
     }
 
     private selectInRect = (x1: number, y1: number, x2: number, y2: number) => {
-        const className = this.pickedClassName
+        const classNames = this.pickedClassNames
         const monsters = this.escaper
             .getMakingLevel()
             .monsters.getMonstersInRect(x1, y1, x2, y2)
-            .filter(monster => !className || monster.constructor.name === className)
+            .filter(monster => !classNames || classNames.includes(monster.constructor.name))
         if (monsters.length === 0) {
             Text.erP(this.makerOwner, 'no ' + this.pickedNoun + ' found in this rectangle')
             return

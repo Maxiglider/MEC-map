@@ -49,7 +49,8 @@ export class MonsterArray extends BaseArray<Monster> {
         delete this.data[monsterId]
     }
 
-    getMonsterNear = (x: number, y: number, filterMonsterClassName?: string): Monster | null => {
+    /** filterMonsterClassName: the class of the monster looked for, or one of several classes */
+    getMonsterNear = (x: number, y: number, filterMonsterClassName?: string | string[]): Monster | null => {
         for (const [_, monster] of pairs(this.data)) {
             // where its model is seen, so that clicking it picks it: a hitbox offset moves it off its unit
             const center = monster?.getHitboxCenter()
@@ -57,7 +58,12 @@ export class MonsterArray extends BaseArray<Monster> {
                 const xMob = center.x
                 const yMob = center.y
 
-                if (!filterMonsterClassName || monster.constructor.name === filterMonsterClassName) {
+                if (
+                    !filterMonsterClassName ||
+                    (typeof filterMonsterClassName === 'string'
+                        ? monster.constructor.name === filterMonsterClassName
+                        : filterMonsterClassName.includes(monster.constructor.name))
+                ) {
                     if (RAbsBJ(x - xMob) < MONSTER_NEAR_DIFF_MAX && RAbsBJ(y - yMob) < MONSTER_NEAR_DIFF_MAX) {
                         return monster
                     }

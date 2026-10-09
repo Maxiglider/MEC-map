@@ -364,9 +364,10 @@ export abstract class EscaperMake {
         if (this.hero) this.make = new MakeCopyLevelPatrol(this.hero, targetLevel)
     }
 
-    makeDeleteMonsters() {
+    /** mode: a key of DELETE_MODES */
+    makeDeleteMonsters(mode = 'all') {
         this.destroyMake()
-        if (this.hero) this.make = new MakeDeleteMonsters(this.hero)
+        if (this.hero) this.make = new MakeDeleteMonsters(this.hero, mode)
     }
 
     makeSetUnitTeleportPeriod(period: number) {

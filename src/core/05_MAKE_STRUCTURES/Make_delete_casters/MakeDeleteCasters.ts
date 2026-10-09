@@ -6,7 +6,7 @@ import { MakeDeleteMonstersAction } from '../MakeLastActions/MakeDeleteMonstersA
 /** -deleteCaster: the casters picked as MakeSelectMonsters does are deleted, until -stop */
 export class MakeDeleteCasters extends MakeSelectMonsters {
     constructor(maker: unit) {
-        super(maker, 'deleteCasters', 'Caster', 'caster')
+        super(maker, 'deleteCasters', ['Caster'], 'caster')
     }
 
     protected onMonstersSelected(casters: Monster[]) {

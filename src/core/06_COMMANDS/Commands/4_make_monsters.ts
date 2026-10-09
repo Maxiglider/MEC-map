@@ -1531,19 +1531,39 @@ export const initExecuteCommandMake_monsters = () => {
         cb: (_, escaper) => deprecatedForMonsterPicking(escaper, 'deleteMonster (delm)'),
     })
 
-    //-deleteMonster(delm)   --> delete the monsters clicked by the player
+    //-deleteMonster(delm) [<deleteMode>]   --> delete the monsters picked by the player
     registerCommand({
         name: 'deleteMonster',
         alias: ['delm'],
         group,
-        argDescription: '',
+        argDescription: '[<deleteMode>]',
         description:
-            'Delete the monsters picked - left click for one, left drag or two right clicks for a rectangle - until -stop',
-        cb: ({ noParam }, escaper) => {
-            if (noParam) {
-                escaper.makeDeleteMonsters()
-                Text.mkP(escaper.getPlayer(), 'monster deleting on')
+            'Delete the monsters picked - left click for one, left drag or two right clicks for a rectangle - until -stop. ' +
+            'deleteMode: all(a) by default, noMove(nm), move(m), simplePatrol(sp), multiplePatrols(mp): only the monsters of that kind are picked',
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam > 1) {
+                return USAGE
             }
+
+            const modes: { [alias: string]: string } = {
+                all: 'all',
+                a: 'all',
+                noMove: 'noMove',
+                nm: 'noMove',
+                move: 'move',
+                m: 'move',
+                simplePatrol: 'simplePatrol',
+                sp: 'simplePatrol',
+                multiplePatrols: 'multiplePatrols',
+                mp: 'multiplePatrols',
+            }
+            const mode = nbParam === 1 ? modes[param1] : 'all'
+            if (!mode) {
+                return USAGE
+            }
+
+            escaper.makeDeleteMonsters(mode)
+            Text.mkP(escaper.getPlayer(), mode === 'all' ? 'monster deleting on' : 'monster deleting on (' + mode + ')')
             return true
         },
     })

@@ -13,7 +13,7 @@ export class MakeSetUnitTeleportPeriod extends MakeSelectMonsters {
     private period: number
 
     constructor(maker: unit, period: number) {
-        super(maker, 'setUnitTeleportPeriod', 'MonsterTeleport', 'teleporting monster')
+        super(maker, 'setUnitTeleportPeriod', ['MonsterTeleport'], 'teleporting monster')
 
         if (period < MONSTER_TELEPORT_PERIOD_MIN || period > MONSTER_TELEPORT_PERIOD_MAX) {
             throw this.constructor.name + ' : wrong period "' + period + '"'
