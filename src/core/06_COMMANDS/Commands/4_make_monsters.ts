@@ -808,14 +808,15 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-moveMonster(mvm)   --> click a monster, then where it goes
+    //-moveMonster(mvm)   --> pick monsters, then where they go
     registerCommand({
         name: 'moveMonster',
         alias: ['mvm'],
         group,
         argDescription: '',
         description:
-            'Click a monster, then where it goes, until -stop. Meanwhile: shift + mouse turns it, End mirrors it, ctrl + click pastes a copy, -cancel lets it go. ' +
+            'Pick monsters - left click for one, left drag or two right clicks for a rectangle - then right click where their centre goes, until -stop. ' +
+            'Meanwhile: shift + mouse turns them, End mirrors them, ctrl + click pastes copies, -cancel lets them go. ' +
             'A click of the mouse wheel on a monster moves it without this command',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
@@ -823,27 +824,10 @@ export const initExecuteCommandMake_monsters = () => {
             }
 
             escaper.makeMoveMonster()
-            Text.mkP(escaper.getPlayer(), 'monster moving on: click a monster')
-            return true
-        },
-    })
-
-    //-massMoveMonsters(mmvm)   --> pick a group of monsters, then where its centre goes
-    registerCommand({
-        name: 'massMoveMonsters',
-        alias: ['mmvm'],
-        group,
-        argDescription: '',
-        description:
-            'Pick monsters with two right clicks for the corners of a rectangle, or by dragging the left button, then click where the centre of the group goes, until -stop. ' +
-            'Meanwhile: shift + mouse turns the group, End mirrors it, ctrl + click pastes copies, -cancel lets it go',
-        cb: ({ noParam }, escaper) => {
-            if (!noParam) {
-                return USAGE
-            }
-
-            escaper.makeMassMoveMonsters()
-            Text.mkP(escaper.getPlayer(), 'monsters mass moving on: two right clicks or a left drag to pick monsters')
+            Text.mkP(
+                escaper.getPlayer(),
+                'monster moving on: left click a monster, or left drag or two right clicks for a rectangle'
+            )
             return true
         },
     })

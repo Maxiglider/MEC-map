@@ -3,7 +3,7 @@ import { Level } from '../../04_STRUCTURES/Level/Level'
 import { Monster } from '../../04_STRUCTURES/Monster/Monster'
 import { MakeAction } from './MakeAction'
 
-/** Monsters made together (copies pasted by -massMoveMonsters), cancelled and redone together */
+/** Monsters made together (copies pasted by -moveMonster), cancelled and redone together */
 export class MakeMonstersAction extends MakeAction {
     private monsters: Monster[]
 

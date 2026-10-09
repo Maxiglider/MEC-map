@@ -20,7 +20,7 @@ export const getMonsterWidgetPlace = (monster: Monster) => {
 }
 
 /**
- * A ghost of a monster (-moveMonster, -massMoveMonsters), seen only by the maker and through. It is made and moved on
+ * A ghost of a monster (-moveMonster), seen only by the maker and through. It is made and moved on
  * every machine alike - only its transparency is told apart, which nothing of the game reads:
  * - for a monster standing as a unit, a unit of the same type and skin, facing the same way;
  * - for one standing as a destructable, a destructable of the same type, variation, scale and height. A destructable
@@ -85,7 +85,11 @@ export class MonsterGhost {
             this.y,
             this.facing
         )
-        BlzSetUnitSkin(ghost, BlzGetUnitSkin(u))
+        // a switch of skin takes its shadow from the unit, as from a monster without one: through a skin of another
+        // model first, the one of the monster then. Before its scale, which a switch of skin gives back to its model's.
+        const skin = BlzGetUnitSkin(u)
+        BlzSetUnitSkin(ghost, skin === FourCC('hpea') ? FourCC('hfoo') : FourCC('hpea'))
+        BlzSetUnitSkin(ghost, skin)
         SetUnitColor(ghost, GetPlayerColor(GetOwningPlayer(u)))
         UnitAddAbility(ghost, ABILITY_LOCUST)
         SetUnitPathing(ghost, false)

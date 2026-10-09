@@ -117,13 +117,15 @@ export abstract class MakeSelectMonsters extends Make {
         }
     }
 
-    private selectNear = (x: number, y: number) => {
+    /** The monster near x, y picked alone: false when there is none */
+    protected selectNear = (x: number, y: number) => {
         const monster = this.escaper.getMakingLevel().monsters.getMonsterNear(x, y)
         if (!monster) {
             Text.erP(this.makerOwner, 'no monster found near click location (max range: ' + MONSTER_NEAR_DIFF_MAX + ')')
-            return
+            return false
         }
         this.onMonstersSelected([monster])
+        return true
     }
 
     private selectInRect = (x1: number, y1: number, x2: number, y2: number) => {

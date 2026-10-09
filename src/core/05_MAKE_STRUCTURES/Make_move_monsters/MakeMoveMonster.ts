@@ -3,292 +3,296 @@ import { getUdgLevels } from '../../../../globals'
 import { createEvent } from '../../../Utils/mapUtils'
 import { Text } from '../../01_libraries/Text'
 import { Monster } from '../../04_STRUCTURES/Monster/Monster'
-import { MONSTER_NEAR_DIFF_MAX } from '../../04_STRUCTURES/Monster/MonsterArray'
-import { turnFacing } from '../../04_STRUCTURES/Monster/TurnAround'
+import { turned, turnFacing, turnPointAround } from '../../04_STRUCTURES/Monster/TurnAround'
 import { isCtrlHeld, isShiftHeld } from '../../Keyboard_shortcuts/ModifierKeys'
-import { Make } from '../Make/Make'
-import { MakeMonsterAction } from '../MakeLastActions/MakeMonsterAction'
-import { MakeMoveMonsterAction } from '../MakeLastActions/MakeMoveMonsterAction'
+import { MakeSelectMonsters } from '../Make/MakeSelectMonsters'
+import { MakeMonstersAction } from '../MakeLastActions/MakeMonstersAction'
+import { MakeMoveMonstersAction, MovedMonster } from '../MakeLastActions/MakeMoveMonstersAction'
 import { getMonsterWidgetPlace, GhostPatrolLines, MonsterGhost } from './MonsterGhost'
 
-/** The angles the monster held is turned by stay multiples of it, in degrees */
-export const TURN_STEP = 5
-/** Closer to the ghost, the cursor gives no clear way for it to face */
-export const AIM_MIN_DISTANCE = 32
+/** The angles the monsters held are turned by stay multiples of it, in degrees */
+const TURN_STEP = 5
+/** Closer to the ghosts, the cursor gives no clear way for them to face */
+const AIM_MIN_DISTANCE = 32
+
+/** A monster held, frozen where it stood, and its ghost */
+type HeldMonster = {
+    monster: Monster
+    /** Where its unit or destructable stood when it froze, and the way it faced */
+    x: number
+    y: number
+    facing: number
+    /** The hitbox offset of its type: its model is seen that far off its unit, whatever way it faces */
+    offsetX: number
+    offsetY: number
+    ghost: MonsterGhost
+    patrolLines: GhostPatrolLines
+}
 
 /**
- * -moveMonster: a first click picks a monster of the making level, which freezes where it stands; a second one is
- * where it goes. Every place it stands or goes to is shifted by as much as from where it froze to that click - an
- * immobile monster is put right there. Then the next monster. -cancel between the two clicks lets the monster go on.
+ * -moveMonster (mvm): monsters of the making level are picked as MakeSelectMonsters does - a left click for one,
+ * the left button dragged or two right clicks for the corners of a rectangle - and freeze where they stand. Each gets
+ * a ghost (see MonsterGhost) and a yellow copy of its patrol, which follow the mouse of the maker together: the cursor
+ * is the centre of the group, the middle of the rectangle around where their models were seen. A right click is where
+ * that centre goes: every place each monster stands or goes to is shifted by as much. Then the next pick. -cancel
+ * while they are held lets them go on.
  *
- * Between the two clicks, with shift held, the ghost stops following the mouse and faces the cursor instead: the
- * monster turns around where it froze, its patrol with it, by steps of TURN_STEP; a click then places it where the
- * ghost stands. End makes it a half-turn as in a mirror, its patrol mirrored (see MoveMonsterInputs). With ctrl held,
- * the second click pastes a copy of the monster there instead, turned as it is shown, and the monster stays held to
- * paste more.
+ * With shift held, the ghosts stop following the mouse and the monsters turn, their patrols with them, by steps of
+ * TURN_STEP; End mirrors them (see MoveMonsterInputs); with ctrl held, the right click pastes copies there instead,
+ * turned as they are shown, and the monsters stay held to paste more. One monster held is handled as it always was:
+ * - shift makes it face the cursor, and End makes it a half-turn as in a mirror, its patrol mirrored across the line
+ *   through where it froze that is square to the way it faced;
+ * - with -roundToGrid, its model goes on the grid.
+ * A group turns as the cursor turns around its centre, from the way the cursor was when shift started turning it; End
+ * mirrors it across the line going north through its centre; with -roundToGrid, its move is rounded, so that monsters
+ * on the grid stay on it.
+ *
+ * Each monster turns around where its unit froze shifted as its model is from the centre: its places are those of its
+ * unit, and the offset of its model stays the same whatever way it faces - turned around its model, it would end up
+ * off its ghost. Without a hitbox offset, it is the centre itself.
  *
  * A click of the mouse wheel on a monster picks it without -moveMonster (`oneShot`): once it has gone, or has been let
  * go, the making stops by itself. The middle button places it as the right one does.
  *
- * Between the two clicks, a ghost of the monster follows the mouse of the maker (see MonsterGhost), moved on every
- * machine by the mouse of the maker as the game carries it to everybody.
- *
- * A monster that patrols has a copy of its patrol following the mouse with its ghost, in yellow: where its legs will
- * be once moved.
+ * A monster carried around another one (a circle mob) is not taken: the one it turns around moves it.
  */
-export class MakeMoveMonster extends Make {
-    private monster: Monster | null = null
+export class MakeMoveMonster extends MakeSelectMonsters {
+    private held: HeldMonster[] = []
     /** Started by a click of the mouse wheel: the making stops once a monster has gone or has been let go */
     private oneShot: boolean
-    /** Where its model was seen when it froze: what the clicks move, a hitbox offset putting it off its unit */
-    private frozenX = 0
-    private frozenY = 0
-    /** That hitbox offset, by which the ghost stands off the cursor so that its model is under it */
-    private offsetX = 0
-    private offsetY = 0
-    /**
-     * Where its unit stood when it froze: what it turns around. Its places are those of its unit, and the offset of its
-     * model stays the same whatever way it faces: turned around its model, it would end up off its ghost.
-     */
-    private pivotX = () => this.frozenX - this.offsetX
-    private pivotY = () => this.frozenY - this.offsetY
-    /** How far shift and the mouse have turned it, in degrees, and the way it faced when it froze */
-    private angle = 0
-    /** Whether End has mirrored it: mirrored first, then turned by angle */
-    private mirrored = false
-    /**
-     * Whether the way it faces was chosen, with shift or End: a monster facing a way drawn at random then keeps the one
-     * shown by its ghost
-     */
-    private facingChosen = false
-    private frozenFacing = 0
-    /** Where the ghost stands: where the mouse was last seen over the terrain while shift was not held */
+    /** The middle of the rectangle around where the models of the monsters held were seen: what follows the mouse */
+    private centerX = 0
+    private centerY = 0
+    /** Where the centre of the ghosts stands: where the mouse was last seen over the terrain while shift was not held */
     private mouseX = 0
     private mouseY = 0
-    private ghost: MonsterGhost | null = null
+    /** How far shift and the mouse have turned them, in degrees */
+    private angle = 0
+    /** Whether End has mirrored them: mirrored first, then turned by angle */
+    private mirrored = false
+    /**
+     * Whether the way they face was chosen, with shift or End: a monster facing a way drawn at random then keeps the
+     * one shown by its ghost
+     */
+    private facingChosen = false
+    /** A group with shift held: the way from the centre to the cursor at which it is turned by angle */
+    private aimReference: number | null = null
     private tMouseMove: trigger | null = null
-    /** The yellow copy of its patrol, shifted with the mouse */
-    private patrolLines: GhostPatrolLines | null = null
 
     constructor(maker: unit, oneShot = false) {
         super(maker, 'monsterMove')
         this.oneShot = oneShot
     }
 
-    /** A right click */
+    protected isSelecting() {
+        return this.held.length === 0
+    }
+
+    /** A right click: a corner while picking, where the centre of the monsters goes while holding some */
     doActions = () => {
-        if (super.doBaseActions()) {
-            this.clickAt(this.orderX, this.orderY, false)
-        }
-    }
-
-    /** A click of the mouse wheel, where the machine of the maker saw the cursor */
-    middleClickAt = (x: number, y: number) => {
-        this.clickAt(x, y, true)
-    }
-
-    private clickAt = (x: number, y: number, roundToGrid: boolean) => {
-        // A monster held goes where its ghost stands, not under the cursor: they part while shift turns it, and do not
-        // meet again until the mouse moves once shift is let go
-        if (this.monster) {
-            x = this.mouseX
-            y = this.mouseY
-            roundToGrid = true
+        if (!super.doBaseActions()) {
+            return
         }
 
-        const grid = this.escaper.roundToGrid
-        this.orderX = roundToGrid && grid ? Math.round(x / grid) * grid : x
-        this.orderY = roundToGrid && grid ? Math.round(y / grid) * grid : y
-
-        if (!this.monster) {
-            this.select()
+        if (this.isSelecting()) {
+            this.selectionRightClick()
             return
         }
 
         isCtrlHeld(this.makerOwner) ? this.paste() : this.place()
     }
 
-    private place = () => {
-        const monster = this.monster
-        if (!monster) {
+    /** A click of the mouse wheel, where the machine of the maker saw the cursor: picks the monster there, or places */
+    middleClickAt = (x: number, y: number) => {
+        if (this.isSelecting()) {
+            this.selectNear(x, y) || this.stopIfOneShot()
             return
         }
 
-        const level = this.escaper.getMakingLevel()
-        const dx = this.orderX - this.frozenX
-        const dy = this.orderY - this.frozenY
-        const angle = this.angle
-        const mirrored = this.mirrored
-        const facingChosen = this.facingChosen
-        const frozenFacing = this.frozenFacing
-        const cx = this.pivotX()
-        const cy = this.pivotY()
-
-        this.release()
-
-        if (monster.isDeleted() || !monster.getWidget()) {
-            Text.erP(this.makerOwner, 'that monster is no longer on the map')
-            this.stopIfOneShot()
-            return
-        }
-
-        monster.unfreeze()
-        // the way its ghost faced, which the turn below starts from
-        const fixedFacing = facingChosen && monster.fixRandomFacing(frozenFacing) ? frozenFacing : null
-        monster.moveBy(dx, dy, angle, cx, cy, mirrored)
-        this.escaper.newAction(new MakeMoveMonsterAction(level, monster, dx, dy, angle, cx, cy, mirrored, fixedFacing))
-
-        // no message: the monster is seen where it went
-        this.oneShot && this.escaper.destroyMake()
-    }
-
-    /** A copy of the monster held where the ghost stands, turned as it is shown; the monster stays held */
-    private paste = () => {
-        const monster = this.monster
-        if (!monster) {
-            return
-        }
-
-        if (monster.isDeleted()) {
-            this.release()
-            Text.erP(this.makerOwner, 'that monster is no longer on the map')
-            this.stopIfOneShot()
-            return
-        }
-
-        const level = this.escaper.getMakingLevel()
-        const json = monster.toJson()
-        const copy = json ? getUdgLevels().newFromJsonMonster(json, level, false, true) : null
-        // given back by MemoryHandler itself: typed `any`, json.__destroy() is compiled without its self
-        json && MemoryHandler.destroyObject(json)
-
-        if (!copy) {
-            Text.erP(this.makerOwner, 'this monster could not be copied')
-            return
-        }
-
-        this.facingChosen && copy.fixRandomFacing(this.frozenFacing)
-        copy.moveBy(
-            this.orderX - this.frozenX,
-            this.orderY - this.frozenY,
-            this.angle,
-            this.pivotX(),
-            this.pivotY(),
-            this.mirrored
-        )
-        level.isActivated() && copy.createUnit()
-        // no message: the copy is seen where it was pasted
-        this.escaper.newAction(new MakeMonsterAction(level, copy))
-    }
-
-    private select = () => {
-        const monster = this.escaper.getMakingLevel().monsters.getMonsterNear(this.orderX, this.orderY)
-        const place = monster && getMonsterWidgetPlace(monster)
-
-        if (!monster || !place) {
-            Text.erP(this.makerOwner, 'no monster found near click location (max range: ' + MONSTER_NEAR_DIFF_MAX + ')')
-            this.stopIfOneShot()
-            return
-        }
-
-        if (!monster.isMovable()) {
-            Text.erP(this.makerOwner, 'this monster turns around another one: move that one instead')
-            this.stopIfOneShot()
-            return
-        }
-
-        this.escaper.destroyCancelledActions()
-        this.monster = monster
-        const monsterType = monster.getMonsterType()
-        this.offsetX = monsterType?.getHitboxOffsetX() ?? 0
-        this.offsetY = monsterType?.getHitboxOffsetY() ?? 0
-        this.frozenX = place.x + this.offsetX
-        this.frozenY = place.y + this.offsetY
-        this.frozenFacing = place.facing
-        this.angle = 0
-        this.mirrored = false
-        this.facingChosen = false
-        this.mouseX = this.orderX
-        this.mouseY = this.orderY
-        monster.freeze()
-        this.createGhost()
-        Text.mkP(
-            this.makerOwner,
-            'click where the monster goes (with ctrl: a copy), hold shift and move the mouse to turn it, End for a mirror half-turn, -cancel to let it go'
-        )
-    }
-
-    /** Shift held, the cursor at x, y: the monster held turns to face it, by whole steps */
-    private aimAt = (x: number, y: number) => {
-        const dx = x - this.mouseX
-        const dy = y - this.mouseY
-        if (dx * dx + dy * dy < AIM_MIN_DISTANCE * AIM_MIN_DISTANCE) {
-            return
-        }
-
-        // the angle that makes it face the cursor, once mirrored if it is: turnFacing(frozenFacing, angle, mirrored)
-        const towardCursor = (Math.atan2(dy, dx) * 180) / Math.PI
-        const base = this.mirrored ? 180 - this.frozenFacing : this.frozenFacing
-        const angle = turnFacing(Math.round((towardCursor - base) / TURN_STEP) * TURN_STEP, 0)
-        this.facingChosen = true
-
-        if (angle !== this.angle) {
-            this.angle = angle
-            this.showTransform()
-        }
-    }
-
-    /**
-     * End pressed by the maker: the monster held makes a half-turn as in a mirror. It faces the other way, and its
-     * patrol is mirrored across the line through where it froze that is square to the way it faced - a route going
-     * ahead of it then goes behind it, the same shape seen in a mirror rather than turned.
-     */
-    mirror = () => {
-        if (!this.monster) {
-            return
-        }
-
-        // Mirroring across the line square to the way f it faces, what is shown - mirrored if it was, then turned by
-        // angle - becomes mirrored the other way, then turned by 2f - angle: it then faces f + 180. Rounded to a step,
-        // as every angle of it is.
-        const facing = turnFacing(this.frozenFacing, this.angle, this.mirrored)
-        this.mirrored = !this.mirrored
-        this.facingChosen = true
-        const angle = 2 * facing - this.angle
-        this.angle = turnFacing(Math.round(angle / TURN_STEP) * TURN_STEP, 0)
-        this.showTransform()
-    }
-
-    /** The ghost and the patrol lines turned and mirrored as the monster will be */
-    private showTransform = () => {
-        this.placeGhost()
-        this.placePatrolLines(this.mouseX, this.mouseY)
+        isCtrlHeld(this.makerOwner) ? this.paste() : this.place()
     }
 
     private stopIfOneShot = () => {
         this.oneShot && this.escaper.destroyMake()
     }
 
-    private createGhost = () => {
-        if (!this.monster) {
+    protected onMonstersSelected(monsters: Monster[]) {
+        const movable: Monster[] = []
+        const places: { x: number; y: number; facing: number }[] = []
+        for (const monster of monsters) {
+            const place = monster.isMovable() ? getMonsterWidgetPlace(monster) : undefined
+            if (place) {
+                movable.push(monster)
+                places.push(place)
+            }
+        }
+        const nbLeft = monsters.length - movable.length
+
+        if (movable.length === 0) {
+            Text.erP(
+                this.makerOwner,
+                monsters.length === 1
+                    ? 'this monster turns around another one: move that one instead'
+                    : 'none of these monsters can be moved: those turning around another one move with it'
+            )
+            this.stopIfOneShot()
             return
         }
 
-        this.ghost = new MonsterGhost(
-            this.monster,
-            this.orderX - this.offsetX,
-            this.orderY - this.offsetY,
-            this.frozenFacing,
-            this.makerOwner
-        )
-        this.patrolLines = new GhostPatrolLines(this.monster, this.makerOwner)
-        this.placePatrolLines(this.orderX, this.orderY)
+        this.escaper.destroyCancelledActions()
+
+        let minX = 0
+        let maxX = 0
+        let minY = 0
+        let maxY = 0
+
+        for (let i = 0; i < movable.length; i++) {
+            const monster = movable[i]
+            const { x, y, facing } = places[i]
+            const monsterType = monster.getMonsterType()
+            const offsetX = monsterType?.getHitboxOffsetX() ?? 0
+            const offsetY = monsterType?.getHitboxOffsetY() ?? 0
+
+            if (i === 0 || x + offsetX < minX) minX = x + offsetX
+            if (i === 0 || x + offsetX > maxX) maxX = x + offsetX
+            if (i === 0 || y + offsetY < minY) minY = y + offsetY
+            if (i === 0 || y + offsetY > maxY) maxY = y + offsetY
+
+            monster.freeze()
+            this.held.push({
+                monster,
+                x,
+                y,
+                facing,
+                offsetX,
+                offsetY,
+                ghost: new MonsterGhost(monster, x, y, facing, this.makerOwner),
+                patrolLines: new GhostPatrolLines(monster, this.makerOwner),
+            })
+        }
+
+        this.centerX = (minX + maxX) / 2
+        this.centerY = (minY + maxY) / 2
+        this.mouseX = this.centerX
+        this.mouseY = this.centerY
+        this.angle = 0
+        this.mirrored = false
+        this.facingChosen = false
+        this.aimReference = null
+        this.placeGhosts()
 
         // the mouse of the maker travels to every machine while this event is listened to, and only then
         this.tMouseMove = createEvent({
             events: [t => TriggerRegisterPlayerEvent(t, this.makerOwner, EVENT_PLAYER_MOUSE_MOVE)],
             actions: [() => this.followMouse()],
         })
+
+        Text.mkP(
+            this.makerOwner,
+            movable.length === 1
+                ? 'click where the monster goes (with ctrl: a copy), hold shift and move the mouse to turn it, End for a mirror half-turn, -cancel to let it go'
+                : I2S(movable.length) +
+                      ' monsters held' +
+                      (nbLeft > 0 ? ' (' + I2S(nbLeft) + ' turning around another one left out)' : '') +
+                      ': click where their centre goes (with ctrl: copies), hold shift and move the mouse to turn them, End for a mirror, -cancel to let them go'
+        )
+    }
+
+    private isSingle = () => this.held.length === 1
+
+    /** What the centre is shifted by: a monster alone has its model put on the grid, a group its move rounded to it */
+    private moveX = () =>
+        this.isSingle() ? this.roundToGrid(this.mouseX) - this.centerX : this.roundToGrid(this.mouseX - this.centerX)
+    private moveY = () =>
+        this.isSingle() ? this.roundToGrid(this.mouseY) - this.centerY : this.roundToGrid(this.mouseY - this.centerY)
+
+    private roundToGrid = (d: number) => {
+        const grid = this.escaper.roundToGrid
+        return grid ? Math.round(d / grid) * grid : d
+    }
+
+    /** What a monster held turns around: where its unit froze, shifted as its model is from the centre */
+    private pivotX = (h: HeldMonster) => this.centerX - h.offsetX
+    private pivotY = (h: HeldMonster) => this.centerY - h.offsetY
+
+    private place = () => {
+        const level = this.escaper.getMakingLevel()
+        const dx = this.moveX()
+        const dy = this.moveY()
+        const angle = this.angle
+        const mirrored = this.mirrored
+        const facingChosen = this.facingChosen
+        const held = this.held
+        const pivots = held.map(h => [this.pivotX(h), this.pivotY(h)])
+
+        this.release()
+
+        const moved: MovedMonster[] = []
+        for (let i = 0; i < held.length; i++) {
+            const h = held[i]
+            const monster = h.monster
+            if (monster.isDeleted() || !monster.getWidget()) {
+                continue
+            }
+            monster.unfreeze()
+            // the way its ghost faced, which the turn below starts from
+            const fixedFacing = facingChosen && monster.fixRandomFacing(h.facing) ? h.facing : null
+            const [cx, cy] = pivots[i]
+            if (monster.moveBy(dx, dy, angle, cx, cy, mirrored)) {
+                moved.push({ monster, cx, cy, fixedFacing })
+            }
+        }
+
+        if (moved.length === 0) {
+            Text.erP(
+                this.makerOwner,
+                held.length === 1 ? 'that monster is no longer on the map' : 'these monsters are no longer on the map'
+            )
+            this.stopIfOneShot()
+            return
+        }
+
+        // no message: the monsters are seen where they went
+        this.escaper.newAction(new MakeMoveMonstersAction(level, moved, dx, dy, angle, mirrored))
+        this.stopIfOneShot()
+    }
+
+    /** Copies of the monsters held where the ghosts stand, turned as they are shown; the monsters stay held */
+    private paste = () => {
+        const level = this.escaper.getMakingLevel()
+        const dx = this.moveX()
+        const dy = this.moveY()
+        const copies: Monster[] = []
+
+        for (const h of this.held) {
+            if (h.monster.isDeleted()) {
+                continue
+            }
+
+            const json = h.monster.toJson()
+            const copy = json ? getUdgLevels().newFromJsonMonster(json, level, false, true) : null
+            // given back by MemoryHandler itself: typed `any`, json.__destroy() is compiled without its self
+            json && MemoryHandler.destroyObject(json)
+            if (!copy) {
+                continue
+            }
+
+            this.facingChosen && copy.fixRandomFacing(h.facing)
+            copy.moveBy(dx, dy, this.angle, this.pivotX(h), this.pivotY(h), this.mirrored)
+            level.isActivated() && copy.createUnit()
+            copies.push(copy)
+        }
+
+        if (copies.length === 0) {
+            Text.erP(
+                this.makerOwner,
+                this.isSingle() ? 'this monster could not be copied' : 'these monsters could not be copied'
+            )
+            return
+        }
+
+        // no message: the copies are seen where they were pasted
+        this.escaper.newAction(new MakeMonstersAction(level, copies))
     }
 
     private followMouse = () => {
@@ -296,7 +300,7 @@ export class MakeMoveMonster extends Make {
         const y = BlzGetTriggerPlayerMouseY()
 
         // the cursor is not over the terrain (UI, minimap...)
-        if (!this.ghost || (x === 0 && y === 0)) {
+        if (this.held.length === 0 || (x === 0 && y === 0)) {
             return
         }
 
@@ -305,62 +309,120 @@ export class MakeMoveMonster extends Make {
             return
         }
 
+        this.aimReference = null
         this.mouseX = x
         this.mouseY = y
-        this.placeGhost()
-        this.placePatrolLines(x, y)
+        this.placeGhosts()
     }
 
-    /** Its unit under where the mouse was last seen, so that its model is under it, turned as the monster will be */
-    private placeGhost = () => {
-        this.ghost?.place(
-            this.mouseX - this.offsetX,
-            this.mouseY - this.offsetY,
-            turnFacing(this.frozenFacing, this.angle, this.mirrored)
-        )
+    /**
+     * Shift held, the cursor at x, y, by whole steps: a monster alone turns to face it; a group turns as the cursor turns
+     * around its centre, the way to the cursor when shift starts turning it standing for the angle it had
+     */
+    private aimAt = (x: number, y: number) => {
+        const dx = x - this.mouseX
+        const dy = y - this.mouseY
+        if (dx * dx + dy * dy < AIM_MIN_DISTANCE * AIM_MIN_DISTANCE) {
+            return
+        }
+
+        const towardCursor = (Math.atan2(dy, dx) * 180) / Math.PI
+        let base: number
+        if (this.isSingle()) {
+            // the angle that makes it face the cursor, once mirrored if it is: turnFacing(facing, angle, mirrored)
+            const facing = this.held[0].facing
+            base = this.mirrored ? 180 - facing : facing
+        } else {
+            if (this.aimReference === null) {
+                this.aimReference = towardCursor - this.angle
+                return
+            }
+            base = this.aimReference
+        }
+
+        const angle = turnFacing(Math.round((towardCursor - base) / TURN_STEP) * TURN_STEP, 0)
+        this.facingChosen = true
+
+        if (angle !== this.angle) {
+            this.angle = angle
+            this.placeGhosts()
+        }
     }
 
-    /** Mirrored, turned and shifted as the monster would be, the ghost standing at x, y */
-    private placePatrolLines = (x: number, y: number) => {
-        this.patrolLines?.place(
-            this.pivotX(),
-            this.pivotY(),
-            this.angle,
-            this.mirrored,
-            x - this.frozenX,
-            y - this.frozenY
-        )
+    /**
+     * End pressed by the maker: the monsters held are mirrored as they are shown. A monster alone makes a half-turn: it
+     * faces the other way, its patrol mirrored across the line through where it froze that is square to the way it
+     * faced - a route going ahead of it then goes behind it. A group is mirrored across the line going north through its
+     * centre.
+     *
+     * Mirroring across the line square to the way f, what is shown - mirrored if it was, then turned by angle - becomes
+     * mirrored the other way, then turned by 2f - angle. A group mirrors across the one square to f = 0. Rounded to a
+     * step, as every angle of them is.
+     */
+    mirror = () => {
+        if (this.held.length === 0) {
+            return
+        }
+
+        const facing = this.isSingle() ? turnFacing(this.held[0].facing, this.angle, this.mirrored) : 0
+        this.mirrored = !this.mirrored
+        this.facingChosen = true
+        this.aimReference = null
+        this.angle = turnFacing(Math.round((2 * facing - this.angle) / TURN_STEP) * TURN_STEP, 0)
+        this.placeGhosts()
     }
 
-    /** The ghost and the mouse let go of; the monster is the caller's business */
+    /** Every ghost, and its patrol lines, mirrored, turned around its pivot then shifted as its monster would be */
+    private placeGhosts = () => {
+        const shiftX = this.mouseX - this.centerX
+        const shiftY = this.mouseY - this.centerY
+
+        for (const h of this.held) {
+            const cx = this.pivotX(h)
+            const cy = this.pivotY(h)
+            turnPointAround(h.x, h.y, cx, cy, this.angle, this.mirrored)
+            h.ghost.place(turned.x + shiftX, turned.y + shiftY, turnFacing(h.facing, this.angle, this.mirrored))
+            h.patrolLines.place(cx, cy, this.angle, this.mirrored, shiftX, shiftY)
+        }
+    }
+
+    /** The ghosts and the mouse let go of; the monsters are the caller's business */
     private release = () => {
         this.tMouseMove && DestroyTrigger(this.tMouseMove)
         this.tMouseMove = null
-        this.ghost?.destroy()
-        this.ghost = null
-        this.patrolLines?.destroy()
-        this.patrolLines = null
-        this.monster = null
+        for (const h of this.held) {
+            h.ghost.destroy()
+            h.patrolLines.destroy()
+        }
+        this.held = []
         this.angle = 0
         this.mirrored = false
         this.facingChosen = false
+        this.aimReference = null
+    }
+
+    private unfreezeAll = () => {
+        for (const h of this.held) {
+            h.monster.unfreeze()
+        }
     }
 
     cancelLastAction = () => {
-        if (!this.monster) {
-            return false
+        if (this.held.length === 0) {
+            return this.cancelCorner()
         }
-        this.monster.unfreeze()
+        const nbHeld = this.held.length
+        this.unfreezeAll()
         this.release()
-        Text.mkP(this.makerOwner, 'monster unselected')
+        Text.mkP(this.makerOwner, nbHeld === 1 ? 'monster unselected' : 'monsters unselected')
         this.stopIfOneShot()
         return true
     }
 
-    /** Stopped between the two clicks: the monster goes on from where it froze */
+    /** Stopped while holding monsters: they go on from where they froze */
     destroy() {
         super.destroy()
-        this.monster?.unfreeze()
+        this.unfreezeAll()
         this.release()
     }
 }
