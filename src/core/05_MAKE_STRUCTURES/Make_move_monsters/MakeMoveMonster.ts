@@ -9,7 +9,7 @@ import { isCtrlHeld, isShiftHeld } from '../../Keyboard_shortcuts/ModifierKeys'
 import { Make } from '../Make/Make'
 import { MakeMonsterAction } from '../MakeLastActions/MakeMonsterAction'
 import { MakeMoveMonsterAction } from '../MakeLastActions/MakeMoveMonsterAction'
-import { createMonsterGhost, GhostPatrolLines } from './MonsterGhost'
+import { getMonsterWidgetPlace, GhostPatrolLines, MonsterGhost } from './MonsterGhost'
 
 /** The angles the monster held is turned by stay multiples of it, in degrees */
 export const TURN_STEP = 5
@@ -43,7 +43,7 @@ export class MakeMoveMonster extends Make {
     /** Where its model was seen when it froze: what the clicks move, a hitbox offset putting it off its unit */
     private frozenX = 0
     private frozenY = 0
-    /** That hitbox offset, by which the ghost unit stands off the cursor so that its model is under it */
+    /** That hitbox offset, by which the ghost stands off the cursor so that its model is under it */
     private offsetX = 0
     private offsetY = 0
     /**
@@ -65,7 +65,7 @@ export class MakeMoveMonster extends Make {
     /** Where the ghost stands: where the mouse was last seen over the terrain while shift was not held */
     private mouseX = 0
     private mouseY = 0
-    private ghost: unit | null = null
+    private ghost: MonsterGhost | null = null
     private tMouseMove: trigger | null = null
     /** The yellow copy of its patrol, shifted with the mouse */
     private patrolLines: GhostPatrolLines | null = null
@@ -183,8 +183,9 @@ export class MakeMoveMonster extends Make {
 
     private select = () => {
         const monster = this.escaper.getMakingLevel().monsters.getMonsterNear(this.orderX, this.orderY)
+        const place = monster && getMonsterWidgetPlace(monster)
 
-        if (!monster || !monster.u) {
+        if (!monster || !place) {
             Text.erP(this.makerOwner, 'no monster found near click location (max range: ' + MONSTER_NEAR_DIFF_MAX + ')')
             this.stopIfOneShot()
             return
@@ -201,16 +202,16 @@ export class MakeMoveMonster extends Make {
         const monsterType = monster.getMonsterType()
         this.offsetX = monsterType?.getHitboxOffsetX() ?? 0
         this.offsetY = monsterType?.getHitboxOffsetY() ?? 0
-        this.frozenX = GetUnitX(monster.u) + this.offsetX
-        this.frozenY = GetUnitY(monster.u) + this.offsetY
-        this.frozenFacing = GetUnitFacing(monster.u)
+        this.frozenX = place.x + this.offsetX
+        this.frozenY = place.y + this.offsetY
+        this.frozenFacing = place.facing
         this.angle = 0
         this.mirrored = false
         this.facingChosen = false
         this.mouseX = this.orderX
         this.mouseY = this.orderY
         monster.freeze()
-        this.createGhost(monster.u)
+        this.createGhost()
         Text.mkP(
             this.makerOwner,
             'click where the monster goes (with ctrl: a copy), hold shift and move the mouse to turn it, End for a mirror half-turn, -cancel to let it go'
@@ -260,7 +261,7 @@ export class MakeMoveMonster extends Make {
 
     /** The ghost and the patrol lines turned and mirrored as the monster will be */
     private showTransform = () => {
-        this.ghost && BlzSetUnitFacingEx(this.ghost, turnFacing(this.frozenFacing, this.angle, this.mirrored))
+        this.placeGhost()
         this.placePatrolLines(this.mouseX, this.mouseY)
     }
 
@@ -268,16 +269,16 @@ export class MakeMoveMonster extends Make {
         this.oneShot && this.escaper.destroyMake()
     }
 
-    private createGhost = (u: unit) => {
+    private createGhost = () => {
         if (!this.monster) {
             return
         }
 
-        this.ghost = createMonsterGhost(
+        this.ghost = new MonsterGhost(
             this.monster,
-            u,
             this.orderX - this.offsetX,
             this.orderY - this.offsetY,
+            this.frozenFacing,
             this.makerOwner
         )
         this.patrolLines = new GhostPatrolLines(this.monster, this.makerOwner)
@@ -306,9 +307,17 @@ export class MakeMoveMonster extends Make {
 
         this.mouseX = x
         this.mouseY = y
-        SetUnitX(this.ghost, x - this.offsetX)
-        SetUnitY(this.ghost, y - this.offsetY)
+        this.placeGhost()
         this.placePatrolLines(x, y)
+    }
+
+    /** Its unit under where the mouse was last seen, so that its model is under it, turned as the monster will be */
+    private placeGhost = () => {
+        this.ghost?.place(
+            this.mouseX - this.offsetX,
+            this.mouseY - this.offsetY,
+            turnFacing(this.frozenFacing, this.angle, this.mirrored)
+        )
     }
 
     /** Mirrored, turned and shifted as the monster would be, the ghost standing at x, y */
@@ -327,7 +336,7 @@ export class MakeMoveMonster extends Make {
     private release = () => {
         this.tMouseMove && DestroyTrigger(this.tMouseMove)
         this.tMouseMove = null
-        this.ghost && RemoveUnit(this.ghost)
+        this.ghost?.destroy()
         this.ghost = null
         this.patrolLines?.destroy()
         this.patrolLines = null

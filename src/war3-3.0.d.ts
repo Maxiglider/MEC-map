@@ -70,3 +70,14 @@ declare function BlzGetUnitAnimationDurationByIndex(whichUnit: unit, index: numb
 // Terrain
 
 declare function BlzIsTerrainPathableEx(x: number, y: number, t: pathingtype): boolean
+
+// Destructables
+
+/** The alpha told apart between machines is only seen: nothing of the game reads it */
+declare function SetDestructableVertexColor(
+    whichDestructable: destructable,
+    red: number,
+    green: number,
+    blue: number,
+    alpha: number
+): void

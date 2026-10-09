@@ -9,16 +9,16 @@ import { MakeSelectMonsters } from '../Make/MakeSelectMonsters'
 import { MakeMassMoveMonstersAction } from '../MakeLastActions/MakeMassMoveMonstersAction'
 import { MakeMonstersAction } from '../MakeLastActions/MakeMonstersAction'
 import { AIM_MIN_DISTANCE, TURN_STEP } from './MakeMoveMonster'
-import { createMonsterGhost, GhostPatrolLines } from './MonsterGhost'
+import { getMonsterWidgetPlace, GhostPatrolLines, MonsterGhost } from './MonsterGhost'
 
-/** A monster held, frozen where its unit stood, and its ghost */
+/** A monster held, frozen where its unit or destructable stood, and its ghost */
 type HeldMonster = {
     monster: Monster
     /** Where its unit stood when it froze, and the way it faced */
     x: number
     y: number
     facing: number
-    ghost: unit
+    ghost: MonsterGhost
     patrolLines: GhostPatrolLines
 }
 
@@ -34,7 +34,7 @@ type HeldMonster = {
  * with ctrl held, the right click pastes copies of the monsters there instead, and the group stays held to paste more.
  *
  * The move is rounded so that monsters on the grid of -roundToGrid stay on it. A monster carried around another one (a
- * circle mob), or that stands as a destructable, is not taken: the one it turns around moves it.
+ * circle mob) is not taken: the one it turns around moves it.
  */
 export class MakeMassMoveMonsters extends MakeSelectMonsters {
     private held: HeldMonster[] = []
@@ -76,7 +76,15 @@ export class MakeMassMoveMonsters extends MakeSelectMonsters {
     }
 
     protected onMonstersSelected(monsters: Monster[]) {
-        const movable = monsters.filter(monster => monster.u && monster.isMovable())
+        const movable: Monster[] = []
+        const places: { x: number; y: number; facing: number }[] = []
+        for (const monster of monsters) {
+            const place = monster.isMovable() ? getMonsterWidgetPlace(monster) : undefined
+            if (place) {
+                movable.push(monster)
+                places.push(place)
+            }
+        }
         const nbLeft = monsters.length - movable.length
 
         if (movable.length === 0) {
@@ -94,10 +102,8 @@ export class MakeMassMoveMonsters extends MakeSelectMonsters {
         let minY = 0
         let maxY = 0
 
-        for (let i = 0; i < movable.length; i++) {
-            const u = movable[i].u!
-            const x = GetUnitX(u)
-            const y = GetUnitY(u)
+        for (let i = 0; i < places.length; i++) {
+            const { x, y } = places[i]
             if (i === 0 || x < minX) minX = x
             if (i === 0 || x > maxX) maxX = x
             if (i === 0 || y < minY) minY = y
@@ -113,18 +119,16 @@ export class MakeMassMoveMonsters extends MakeSelectMonsters {
         this.facingChosen = false
         this.aimReference = null
 
-        for (const monster of movable) {
-            const u = monster.u!
-            const x = GetUnitX(u)
-            const y = GetUnitY(u)
-            const facing = GetUnitFacing(u)
+        for (let i = 0; i < movable.length; i++) {
+            const monster = movable[i]
+            const { x, y, facing } = places[i]
             monster.freeze()
             this.held.push({
                 monster,
                 x,
                 y,
                 facing,
-                ghost: createMonsterGhost(monster, u, x, y, this.makerOwner),
+                ghost: new MonsterGhost(monster, x, y, facing, this.makerOwner),
                 patrolLines: new GhostPatrolLines(monster, this.makerOwner),
             })
         }
@@ -297,9 +301,7 @@ export class MakeMassMoveMonsters extends MakeSelectMonsters {
 
         for (const h of this.held) {
             turnPointAround(h.x, h.y, this.centerX, this.centerY, this.angle, this.mirrored)
-            SetUnitX(h.ghost, turned.x + shiftX)
-            SetUnitY(h.ghost, turned.y + shiftY)
-            BlzSetUnitFacingEx(h.ghost, turnFacing(h.facing, this.angle, this.mirrored))
+            h.ghost.place(turned.x + shiftX, turned.y + shiftY, turnFacing(h.facing, this.angle, this.mirrored))
             h.patrolLines.place(this.centerX, this.centerY, this.angle, this.mirrored, shiftX, shiftY)
         }
     }
@@ -309,7 +311,7 @@ export class MakeMassMoveMonsters extends MakeSelectMonsters {
         this.tMouseMove && DestroyTrigger(this.tMouseMove)
         this.tMouseMove = null
         for (const h of this.held) {
-            RemoveUnit(h.ghost)
+            h.ghost.destroy()
             h.patrolLines.destroy()
         }
         this.held = []

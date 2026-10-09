@@ -1,5 +1,7 @@
+import { GetLocZ } from '../../../Utils/LocationUtils'
 import { DrawLine, setLineAlpha } from '../../01_libraries/Draw_lines'
 import { Monster } from '../../04_STRUCTURES/Monster/Monster'
+import { getMonsterWidgetFacing } from '../../04_STRUCTURES/Monster/MonsterWidget'
 import { turned, turnPointAround } from '../../04_STRUCTURES/Monster/TurnAround'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 
@@ -11,35 +13,133 @@ const ABILITY_FORME_CORBEAU = FourCC('Amrf')
 const PATROL_LINE_COLOR = 'yellow'
 const PATROL_LINE_WIDTH = 2
 
+/** Where a monster stands on the map, its unit or its destructable: undefined when it has neither */
+export const getMonsterWidgetPlace = (monster: Monster) => {
+    const widget = monster.getWidget()
+    return widget ? { x: GetWidgetX(widget), y: GetWidgetY(widget), facing: getMonsterWidgetFacing(widget) } : undefined
+}
+
 /**
- * A ghost of the unit u of a monster at x, y (-moveMonster, -massMoveMonsters): a unit of the same type and skin, facing
- * the same way, seen only by the maker. It is a unit, and units are the same on every machine: it is made and moved on
- * all of them - only its transparency is told apart, which nothing of the game reads.
+ * A ghost of a monster (-moveMonster, -massMoveMonsters), seen only by the maker and through. It is made and moved on
+ * every machine alike - only its transparency is told apart, which nothing of the game reads:
+ * - for a monster standing as a unit, a unit of the same type and skin, facing the same way;
+ * - for one standing as a destructable, a destructable of the same type, variation, scale and height. A destructable
+ *   can neither move nor turn: it is made again each time the ghost goes elsewhere or turns.
  */
-export const createMonsterGhost = (monster: Monster, u: unit, x: number, y: number, makerOwner: player) => {
-    const ghost = Natives.UCreateUnit(Natives.UPlayer(PLAYER_NEUTRAL_PASSIVE), GetUnitTypeId(u), x, y, GetUnitFacing(u))
-    BlzSetUnitSkin(ghost, BlzGetUnitSkin(u))
-    SetUnitColor(ghost, GetPlayerColor(GetOwningPlayer(u)))
-    UnitAddAbility(ghost, ABILITY_LOCUST)
-    SetUnitPathing(ghost, false)
-    SetUnitInvulnerable(ghost, true)
-    PauseUnit(ghost, true)
+export class MonsterGhost {
+    private monster: Monster
+    private makerOwner: player
+    private u: unit | null = null
+    private d: destructable | null = null
+    private x: number
+    private y: number
+    private facing: number
 
-    const scale = monster.getMonsterType()?.getScale() ?? -1
-    if (scale !== -1) {
-        SetUnitScale(ghost, scale, scale, scale)
+    constructor(monster: Monster, x: number, y: number, facing: number, makerOwner: player) {
+        this.monster = monster
+        this.makerOwner = makerOwner
+        this.x = x
+        this.y = y
+        this.facing = facing
+
+        if (monster.u) {
+            this.u = this.createUnit(monster.u)
+        } else if (monster.d) {
+            this.d = this.createDestructable()
+        }
     }
 
-    const flyHeight = GetUnitFlyHeight(u)
-    if (flyHeight > 0) {
-        UnitAddAbility(ghost, ABILITY_FORME_CORBEAU)
-        SetUnitFlyHeight(ghost, flyHeight, 0)
+    place = (x: number, y: number, facing: number) => {
+        const moved = x !== this.x || y !== this.y
+        const turned = facing !== this.facing
+        this.x = x
+        this.y = y
+        this.facing = facing
+
+        if (this.u) {
+            if (moved) {
+                SetUnitX(this.u, x)
+                SetUnitY(this.u, y)
+            }
+            turned && BlzSetUnitFacingEx(this.u, facing)
+        } else if (this.d && (moved || turned)) {
+            RemoveDestructable(this.d)
+            this.d = this.createDestructable()
+        }
     }
 
-    // the one thing told apart between the machines: only the maker sees it, and through it
-    SetUnitVertexColor(ghost, 255, 255, 255, GetLocalPlayer() === makerOwner ? GHOST_ALPHA : 0)
+    destroy = () => {
+        this.u && RemoveUnit(this.u)
+        this.u = null
+        this.d && RemoveDestructable(this.d)
+        this.d = null
+    }
 
-    return ghost
+    private alpha = () => (GetLocalPlayer() === this.makerOwner ? GHOST_ALPHA : 0)
+
+    private createUnit = (u: unit) => {
+        const ghost = Natives.UCreateUnit(
+            Natives.UPlayer(PLAYER_NEUTRAL_PASSIVE),
+            GetUnitTypeId(u),
+            this.x,
+            this.y,
+            this.facing
+        )
+        BlzSetUnitSkin(ghost, BlzGetUnitSkin(u))
+        SetUnitColor(ghost, GetPlayerColor(GetOwningPlayer(u)))
+        UnitAddAbility(ghost, ABILITY_LOCUST)
+        SetUnitPathing(ghost, false)
+        SetUnitInvulnerable(ghost, true)
+        PauseUnit(ghost, true)
+
+        const scale = this.monster.getMonsterType()?.getScale() ?? -1
+        if (scale !== -1) {
+            SetUnitScale(ghost, scale, scale, scale)
+        }
+
+        const flyHeight = GetUnitFlyHeight(u)
+        if (flyHeight > 0) {
+            UnitAddAbility(ghost, ABILITY_FORME_CORBEAU)
+            SetUnitFlyHeight(ghost, flyHeight, 0)
+        }
+
+        // the one thing told apart between the machines: only the maker sees it, and through it
+        SetUnitVertexColor(ghost, 255, 255, 255, this.alpha())
+        return ghost
+    }
+
+    /** As Monster.createDestructable makes the one of the monster */
+    private createDestructable = () => {
+        const mt = this.monster.getMonsterType()
+        if (!mt) {
+            return null
+        }
+
+        const scale = mt.getScale() === -1 ? 1 : mt.getScale()
+        const height = mt.getHeight() === -1 ? 0 : mt.getHeight()
+        const variation = this.monster.getDestructableVariation()
+        const facing = this.facing === -1 ? 0 : this.facing
+        const d =
+            height === 0
+                ? CreateDestructable(mt.getUnitTypeId(), this.x, this.y, facing, scale, variation)
+                : CreateDestructableZ(
+                      mt.getUnitTypeId(),
+                      this.x,
+                      this.y,
+                      GetLocZ(this.x, this.y) + height,
+                      facing,
+                      scale,
+                      variation
+                  )
+
+        if (!d) {
+            return null
+        }
+        SetDestructableInvulnerable(d, true)
+        // the one thing told apart between the machines: only the maker sees it, and through it
+        SetDestructableVertexColor(d, 255, 255, 255, this.alpha())
+        return d
+    }
 }
 
 /**
