@@ -29,7 +29,9 @@ export const ActivateTeleport = (hero: unit, onceOnlyB: boolean) => {
             const x = GetOrderPointX()
             const y = GetOrderPointY()
             StopUnit(hero)
-            escaper.moveHero(x, y)
+            // where it last slid is kept: a hero teleported onto a death terrain in the race mode revives there, as if
+            // it had not been teleported
+            escaper.moveHero(x, y, true, true)
 
             // on the ground of the arrival, as a portal mob puts it (PortalMob): through the escaper, as a hero sliding
             // as an effect has a height of its own, and the slide reset there so that its next step measures no fall

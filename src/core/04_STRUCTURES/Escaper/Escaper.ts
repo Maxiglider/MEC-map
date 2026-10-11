@@ -1081,7 +1081,8 @@ export class Escaper extends EscaperMake {
     /** Terrain height at the hero position, plus how high above it the hero flies */
     getHeroZ = () => GetLocZ(this.getHeroX(), this.getHeroY()) + this.getHeroFlyHeight()
 
-    moveHero(x: number, y: number, updateLast = true) {
+    /** keepLastSlideGround: a cheat teleport (-t), after which the race mode still revives it where it last slid */
+    moveHero(x: number, y: number, updateLast = true, keepLastSlideGround = false) {
         if (!this.hero) {
             return
         }
@@ -1089,7 +1090,9 @@ export class Escaper extends EscaperMake {
         if (updateLast) {
             this.setLastPos()
             // taken somewhere else than by its slide: where it last slid is no more where it is
-            this.lastSlideGround = undefined
+            if (!keepLastSlideGround) {
+                this.lastSlideGround = undefined
+            }
         }
 
         if (this.isHeroEffectMovementBlocked()) {
