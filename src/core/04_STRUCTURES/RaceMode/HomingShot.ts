@@ -75,8 +75,9 @@ export class HomingShot {
         if (target && !this.isTargetValid(target)) {
             this.forgetTarget()
         } else if (target) {
-            const dx = target.getSyncedHeroX() - fromX
-            const dy = target.getSyncedHeroY() - fromY
+            // ahead by the time the last packet about it travelled: the place every machine carries it on is that late
+            const dx = target.getSyncedHeroAheadX() - fromX
+            const dy = target.getSyncedHeroAheadY() - fromY
             const distance = SquareRoot(dx * dx + dy * dy)
 
             // right on it, it keeps the way it had

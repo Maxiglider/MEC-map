@@ -2,6 +2,7 @@ import { ServiceManager } from 'Services'
 import { animUtils } from 'Utils/AnimUtils'
 import { parseEffectAnimation, playEffectAnimation } from 'Utils/EffectAnimation'
 import { EffectUtils } from 'Utils/EffectUtils'
+import { getGameClockTime } from 'Utils/GameClock'
 import { GetLocZ, GetUnitZEx } from 'Utils/LocationUtils'
 import { IPoint, createPoint } from 'Utils/Point'
 import { progressionUtils } from 'Utils/ProgressionUtils'
@@ -155,6 +156,9 @@ const FAKE_SHADOW_IMAGE_TYPE = 3
  */
 const ASYNC_SILENCE_TIMEOUT = 0.5
 
+/** A packet that took longer is a hiccup of the network: aiming further ahead than that would aim anywhere */
+const MAX_PACKET_DELAY = 1
+
 /**
  * The longest the effect of a hero waits where its machine saw a contact that kills it, should that
  * contact never come back: on the clock of that machine, as only that machine stops it.
@@ -233,6 +237,11 @@ export class Escaper extends EscaperMake {
         /** The static slide its own machine takes it along, -1 for none, as the last packet said */
         staticSlideId: -1,
         ticksWithoutPacket: 0,
+        /**
+         * How long the last packet took to come back. Carried on from the moment it came, the hero is about that much
+         * behind where its own machine has it (see getSyncedHeroAheadX).
+         */
+        packetDelay: 0,
     }
 
     /** Carries the unit of a hero sliding as an effect on between two packets, and waits stopped otherwise */
@@ -1297,6 +1306,7 @@ export class Escaper extends EscaperMake {
         hasLastSlideGround: this.lastSlideGround ? 1 : 0,
         lastSlideGroundX: this.lastSlideGround?.x ?? 0,
         lastSlideGroundY: this.lastSlideGround?.y ?? 0,
+        sentAt: getGameClockTime(),
     })
 
     /** Where every machine agrees the hero is, from a packet every machine applies on the same turn */
@@ -1316,6 +1326,8 @@ export class Escaper extends EscaperMake {
         synced.slideInertia = movement.slideInertia
         synced.staticSlideId = movement.staticSlideId
         synced.ticksWithoutPacket = 0
+        // on the turn the packet comes back, the same on every machine
+        synced.packetDelay = RMinBJ(RMaxBJ(getGameClockTime() - movement.sentAt, 0), MAX_PACKET_DELAY)
     }
 
     /**
@@ -1327,6 +1339,23 @@ export class Escaper extends EscaperMake {
     getSyncedHeroX = () => (this.isHeroEffectActive ? this.syncedHeroPos.x : this.hero ? GetUnitX(this.hero) : 0)
 
     getSyncedHeroY = () => (this.isHeroEffectActive ? this.syncedHeroPos.y : this.hero ? GetUnitY(this.hero) : 0)
+
+    /**
+     * Where the hero is for every machine, carried on by the time the last packet took to come back: about where its
+     * own machine has it, as long as it went straight on meanwhile. What a thing aiming at the hero, the same way on
+     * every machine, aims at (an improved shell of the race mode). The hero as a unit is where it is already.
+     */
+    getSyncedHeroAheadX = () =>
+        this.isHeroEffectActive
+            ? this.syncedHeroPos.x +
+              this.syncedHeroPos.slideSpeed * this.syncedHeroPos.packetDelay * CosBJ(this.syncedHeroPos.facing)
+            : this.getSyncedHeroX()
+
+    getSyncedHeroAheadY = () =>
+        this.isHeroEffectActive
+            ? this.syncedHeroPos.y +
+              this.syncedHeroPos.slideSpeed * this.syncedHeroPos.packetDelay * SinBJ(this.syncedHeroPos.facing)
+            : this.getSyncedHeroY()
 
     getSyncedHeroFacing = () =>
         this.isHeroEffectActive ? this.syncedHeroPos.facing : this.hero ? GetUnitFacing(this.hero) : 0
@@ -3195,6 +3224,7 @@ export class Escaper extends EscaperMake {
             this.syncedHeroPos.slideInertia = this.slideInertia
             this.syncedHeroPos.staticSlideId = this.staticSliding?.id ?? -1
             this.syncedHeroPos.ticksWithoutPacket = 0
+            this.syncedHeroPos.packetDelay = 0
 
             this.isHeroEffectActive = true
 

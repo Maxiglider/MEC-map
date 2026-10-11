@@ -1,4 +1,5 @@
 import { Constants } from 'core/01_libraries/Constants'
+import { getGameClockTime } from 'Utils/GameClock'
 import { createEvent, createTimer } from 'Utils/mapUtils'
 import { progressionUtils } from 'Utils/ProgressionUtils'
 import { Timer } from 'w3ts'
@@ -79,7 +80,6 @@ const MEETING_PERIOD = 0.01
 const MIN_MEETING_RADIUS = 16
 /** How long the body of a banana or a shell that killed stays before it goes */
 const BODY_DURATION = 2
-const CLOCK_DURATION = 1000000
 
 type SkillState = {
     isReady: boolean
@@ -106,11 +106,6 @@ type SkillObject = {
 }
 
 const objectsByLevelId: { [levelId: number]: SkillObject[] | undefined } = {}
-
-/** A game timer, the same on every machine at a given turn, unlike os.clock */
-let clock: timer | undefined
-
-const getClockTime = () => (clock ? TimerGetElapsed(clock) : 0)
 
 const getState = (escaperId: number) => {
     let state = states[escaperId]
@@ -669,7 +664,7 @@ const onSkillKey = (p: player, skill: RaceSkill) => {
                 escaper.getHeroFacing(),
                 escaper.getSlideSpeed(),
                 escaper.getSlideSpeedBase(),
-                getClockTime()
+                getGameClockTime()
             )
         )
     }
@@ -702,7 +697,7 @@ const onSkillPacket = (data: string) => {
         fields[4],
         fields[5],
         fields[6],
-        RMaxBJ(getClockTime() - fields[7], 0)
+        RMaxBJ(getGameClockTime() - fields[7], 0)
     )
 }
 
@@ -727,9 +722,6 @@ const moveAuras = () => {
 }
 
 export const initRaceSkills = () => {
-    clock = CreateTimer()
-    TimerStart(clock, CLOCK_DURATION, false, () => {})
-
     for (const skill of SKILLS) {
         createEvent({
             events: [

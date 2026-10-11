@@ -87,10 +87,15 @@ export type HeroMovementState = {
     hasLastSlideGround: number
     lastSlideGroundX: number
     lastSlideGroundY: number
+    /**
+     * When its machine sent it, on the game clock (see GameClock): read again where it comes back, on every machine on
+     * the same turn, it tells how long it travelled, which is how far behind the hero every machine carries it on.
+     */
+    sentAt: number
 }
 
 /** How many numbers a movement takes in a packet, after the escaper id and the sequence: what a packet adds follows */
-const MOVEMENT_PACKET_FIELDS = 22
+const MOVEMENT_PACKET_FIELDS = 23
 
 const state = { isInitialized: false, sequence: 0 }
 
@@ -102,7 +107,7 @@ const encode = (escaperId: number, sequence: number, movement: HeroMovementState
             `${FIELD_SEPARATOR}%.4f${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.4f${FIELD_SEPARATOR}%.4f` +
             `${FIELD_SEPARATOR}%d${FIELD_SEPARATOR}%d${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.4f` +
             `${FIELD_SEPARATOR}%d${FIELD_SEPARATOR}%.3f` +
-            `${FIELD_SEPARATOR}%d${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.2f`,
+            `${FIELD_SEPARATOR}%d${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.3f`,
         escaperId,
         sequence,
         movement.x,
@@ -124,7 +129,8 @@ const encode = (escaperId: number, sequence: number, movement: HeroMovementState
         movement.speedControlRatio,
         movement.hasLastSlideGround,
         movement.lastSlideGroundX,
-        movement.lastSlideGroundY
+        movement.lastSlideGroundY,
+        movement.sentAt
     )
 
 const decodeNumbers = (data: string) => {
@@ -169,6 +175,7 @@ const decode = (data: string) => {
             hasLastSlideGround: fields[19],
             lastSlideGroundX: fields[20],
             lastSlideGroundY: fields[21],
+            sentAt: fields[22],
         },
     }
 }

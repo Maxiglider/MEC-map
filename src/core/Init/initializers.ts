@@ -1,5 +1,6 @@
 import { init_Cpm } from 'core/08_GAME/Apm_clics_par_minute/Cpm'
 import { init_globals } from '../../../globals'
+import { initGameClock } from '../../Utils/GameClock'
 import { init_terrain_limit_variables } from '../01_libraries/Init_terrain_limit_variables'
 import { initViewAllHideAll } from '../03_view_all_hide_all/View_all_hide_all'
 import { initFirstPerson } from '../04_STRUCTURES/Escaper/Escaper_firstPerson'
@@ -50,6 +51,7 @@ export const initializers = () => {
     init_terrain_limit_variables()
     initArrays()
     initContactChunks() // before any monster unit exists: each of them registers itself as it appears
+    initGameClock() // the time packets are stamped with, before anything sends one
     initAsyncHeroSync() // the channel a contact is told through, ready before any hero can touch one
     initMortarSplash() // what a mortar shell does to a hero sliding as an effect, told through that channel
     initRaceSkills() // the banana and shell keys of the race mode, and the packet an async hero throws them through
