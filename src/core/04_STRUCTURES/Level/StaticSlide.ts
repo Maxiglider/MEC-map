@@ -346,7 +346,8 @@ export class StaticSlide {
     /**
      * Drops a hero without giving it anything back, speed nor terrain: for a hero whose machine
      * was the only one to take it along, when its effect gives way to its unit. The others never
-     * heard of that ride, and a membership nobody else has cannot outlive the effect.
+     * heard of that ride, and a membership nobody else has cannot outlive the effect. Also for a
+     * dead hero the race mode revives before the lane, on every machine at once.
      */
     forgetHero = (escaper: Escaper) => {
         delete this.aligningPlayers[escaper.getEscaperId()]

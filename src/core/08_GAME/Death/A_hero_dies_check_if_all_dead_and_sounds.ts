@@ -81,6 +81,11 @@ const raceAutorevive = (hero: unit, n: number) => {
             // terrain it died on, if it did
             const lastSafeGround = escaper.getLastSafeGround()
             if (lastSafeGround) {
+                // Out of the static slide its body was carried along first, without the speed a lane gives back as it
+                // lets a hero go: that place is before its entry, which takes the hero again once it slides. Left in
+                // it, the coop revive keeping it there, the hero came back outside the lane while still in it, and
+                // the lane killed it as one leaving it sideways, or took it on at the speed of the ground beneath.
+                escaper.getStaticSliding()?.forgetHero(escaper)
                 escaper.moveHero(lastSafeGround.x, lastSafeGround.y)
             } else {
                 const terrainTypeUnderHero = getUdgTerrainTypes().getTerrainType(escaper.getHeroX(), escaper.getHeroY())
