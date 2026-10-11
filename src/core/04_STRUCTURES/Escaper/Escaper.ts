@@ -77,7 +77,7 @@ import { METEOR_NORMAL, udg_meteors } from '../Meteor/Meteor'
 import { isImmolationSystemEnabled } from '../Monster/Immolation_system'
 import { computeKillRectCorners } from '../Monster/KillRectGeometry'
 import { isRaceAutoreviveActive } from '../RaceMode/RaceMode'
-import { isDeathTerrain, type TerrainType } from '../TerrainType/TerrainType'
+import { isDeathTerrain, isTeleportTerrain, type TerrainType } from '../TerrainType/TerrainType'
 import { TerrainTypeSlide } from '../TerrainType/TerrainTypeSlide'
 import { TerrainTypeWalk } from '../TerrainType/TerrainTypeWalk'
 import { EscaperEffectArray } from './EscaperEffectArray'
@@ -303,6 +303,27 @@ export class Escaper extends EscaperMake {
     }
 
     getLastSlideGround = () => this.lastSlideGround
+
+    /**
+     * The last place it was seen on the ground of a walk terrain, alive: where a teleport terrain takes it back. Only
+     * noted by the terrain check every machine runs (never by the one of a hero sliding as an effect, which its own
+     * machine runs alone), so every machine has the same one.
+     */
+    private lastWalkGround: { x: number; y: number } | undefined
+
+    /** The terrain check every machine runs saw it at x, y on that terrain */
+    noteWalkGround = (x: number, y: number, terrainType: TerrainType | null | undefined) => {
+        if (terrainType instanceof TerrainTypeWalk && this.isHeroOnGround() && this.isAlive()) {
+            if (this.lastWalkGround) {
+                this.lastWalkGround.x = x
+                this.lastWalkGround.y = y
+            } else {
+                this.lastWalkGround = { x, y }
+            }
+        }
+    }
+
+    getLastWalkGround = () => this.lastWalkGround
 
     /** How the camera of the player looks down (-camera): its angle of attack, kept through every reset of it */
     private cameraView: CameraView = 'normal'
@@ -1581,6 +1602,8 @@ export class Escaper extends EscaperMake {
         for (const [_, terrainType] of pairs(getUdgTerrainTypes().getAll())) {
             if (isDeathTerrain(terrainType)) {
                 terrainType.abortKillEscaper(this)
+            } else if (isTeleportTerrain(terrainType)) {
+                terrainType.abortTeleportEscaper(this)
             }
         }
 

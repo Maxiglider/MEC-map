@@ -4,6 +4,7 @@ import { Ascii2String } from '../../01_libraries/Ascii'
 import type { TerrainTypeBurn } from './TerrainTypeBurn'
 import type { TerrainTypeDeath } from './TerrainTypeDeath'
 import type { TerrainTypeSlide } from './TerrainTypeSlide'
+import type { TerrainTypeTeleport } from './TerrainTypeTeleport'
 import type { TerrainTypeWalk } from './TerrainTypeWalk'
 
 export const DISPLAY_SPACE = '   '
@@ -13,8 +14,9 @@ export const isSlideTerrain = (tt: TerrainType): tt is TerrainTypeSlide => tt.ki
 /** A burn terrain is a death terrain too: it kills the same way, so this is true for both */
 export const isDeathTerrain = (tt: TerrainType): tt is TerrainTypeDeath => tt.kind === 'death' || tt.kind === 'burn'
 export const isBurnTerrain = (tt: TerrainType): tt is TerrainTypeBurn => tt.kind === 'burn'
+export const isTeleportTerrain = (tt: TerrainType): tt is TerrainTypeTeleport => tt.kind === 'teleport'
 
-export type TerrainTypeKind = 'walk' | 'slide' | 'death' | 'burn'
+export type TerrainTypeKind = 'walk' | 'slide' | 'death' | 'burn' | 'teleport'
 
 export abstract class TerrainType {
     label: string

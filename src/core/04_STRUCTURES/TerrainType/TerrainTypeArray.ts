@@ -20,11 +20,12 @@ import { TerrainType, TerrainTypeKind, isBurnTerrain, isDeathTerrain } from './T
 import { TerrainTypeBurn } from './TerrainTypeBurn'
 import { TerrainTypeDeath } from './TerrainTypeDeath'
 import { TerrainTypeSlide } from './TerrainTypeSlide'
+import { TerrainTypeTeleport } from './TerrainTypeTeleport'
 import { TerrainTypeWalk } from './TerrainTypeWalk'
 
 //le nombre de terrains du jeu est de 177
 /** The order -displayTerrains lists the kinds of terrains in, each alphabetically */
-const KIND_DISPLAY_ORDER: { [kind in TerrainTypeKind]: number } = { slide: 0, burn: 1, death: 2, walk: 3 }
+const KIND_DISPLAY_ORDER: { [kind in TerrainTypeKind]: number } = { slide: 0, burn: 1, death: 2, teleport: 3, walk: 4 }
 
 export class TerrainTypeArray extends BaseArray<TerrainType> {
     constructor() {
@@ -192,6 +193,23 @@ export class TerrainTypeArray extends BaseArray<TerrainType> {
         return tt
     }
 
+    newTeleport = (
+        label: string,
+        terrainTypeId: number,
+        teleportEffectStr: string,
+        timeToTeleport: number,
+        freezeTime: number
+    ) => {
+        if (this.isLabelAlreadyUsed(label)) throw `TerrainType label already used: "${label}"`
+        if (this.isTerrainTypeIdAlreadyUsed(terrainTypeId)) throw 'Terrain type already used'
+        if (terrainTypeId === 0) throw 'Wrong terrain type'
+
+        const tt = new TerrainTypeTeleport(label, terrainTypeId, teleportEffectStr, timeToTeleport, freezeTime)
+        this._new(tt)
+        ServiceManager.getService('React').forceUpdate()
+        return tt
+    }
+
     /**
      * The burn terrain types, sorted by label: the fire of each is started in this order, and that order decides
      * which one takes a slide tile two of them reach at once - so it must not be the order pairs walks them in.
@@ -226,7 +244,7 @@ export class TerrainTypeArray extends BaseArray<TerrainType> {
         const { searchTerms, pageNum } = handlePaginationArgs(cmd)
         const searchTerm = searchTerms.join(' ')
 
-        // the ones whose label or alias holds what was typed: slides first, then burn, death and walk terrains, each
+        // the ones whose label or alias holds what was typed: slides first, then burn, death, teleport and walk terrains, each
         // alphabetically
         const matching: TerrainType[] = []
         for (const [_, terrainType] of pairs(this.data)) {
@@ -386,6 +404,17 @@ export class TerrainTypeArray extends BaseArray<TerrainType> {
                         terrainTypeJson.killingEffet,
                         terrainTypeJson.timeToKill,
                         terrainTypeJson.toleranceDist
+                    )
+
+                    break
+
+                case 'teleport':
+                    tt = this.newTeleport(
+                        terrainTypeJson.label,
+                        terrainTypeId,
+                        terrainTypeJson.teleportEffect ?? '',
+                        terrainTypeJson.timeToTeleport ?? 0,
+                        terrainTypeJson.freezeTime ?? 0
                     )
 
                     break

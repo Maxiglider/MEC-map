@@ -20,6 +20,7 @@ import {
 } from '../../04_STRUCTURES/TerrainType/TerrainTypeBurn'
 import { DEATH_TERRAIN_MAX_TOLERANCE, TerrainTypeDeath } from '../../04_STRUCTURES/TerrainType/TerrainTypeDeath'
 import { TerrainTypeSlide } from '../../04_STRUCTURES/TerrainType/TerrainTypeSlide'
+import { TerrainTypeTeleport } from '../../04_STRUCTURES/TerrainType/TerrainTypeTeleport'
 import { TerrainTypeWalk } from '../../04_STRUCTURES/TerrainType/TerrainTypeWalk'
 import { TerrainTypeFromString } from '../../07_TRIGGERS/Modify_terrain_Functions/Terrain_type_from_string'
 import { HERO_ROTATION_SPEED, SLIDE_INERTIA_FACTOR } from '../../07_TRIGGERS/Slide_and_CheckTerrain_triggers/SlidingMax'
@@ -248,6 +249,138 @@ export const initExecuteCommandMake_terrain = () => {
 
             Text.mkP(escaper.getPlayer(), 'New terrain type "' + param1 + '" added')
 
+            return true
+        },
+    })
+
+    //-newTeleportTerrain(newt) <label> <terrainType> [<teleportEffect> [<timeToTeleport> [<freezeTime>]]]   --> add a new kind of teleport terrain
+    registerCommand({
+        name: 'newTeleportTerrain',
+        alias: ['newt'],
+        group,
+        argDescription: '<label> <terrainType> [<teleportEffect> [<timeToTeleport> [<freezeTime>]]]',
+        description:
+            'Add a new kind of teleport terrain: a hero touching it is taken back to the last place it was on a walk terrain, then cannot move for the freeze time',
+        cb: ({ nbParam, param1, param2, param3, param4, param5 }, escaper) => {
+            if (nbParam < 2 || nbParam > 5) {
+                return true
+            }
+
+            const teleportEffect = nbParam >= 3 ? param3 : ''
+            let timeToTeleport = 0
+            let freezeTime = 0
+
+            if (nbParam >= 4) {
+                if ((param4 !== '0' && S2R(param4) === 0) || S2R(param4) < 0) {
+                    Text.erP(escaper.getPlayer(), 'the time to teleport must be a positive real')
+                    return true
+                }
+                timeToTeleport = S2R(param4)
+            }
+
+            if (nbParam === 5) {
+                if ((param5 !== '0' && S2R(param5) === 0) || S2R(param5) < 0) {
+                    Text.erP(escaper.getPlayer(), 'the freeze time must be a positive real')
+                    return true
+                }
+                freezeTime = S2R(param5)
+            }
+
+            getUdgTerrainTypes().newTeleport(
+                param1,
+                TerrainTypeFromString.TerrainTypeString2TerrainTypeId(param2),
+                teleportEffect,
+                timeToTeleport,
+                freezeTime
+            )
+
+            Text.mkP(escaper.getPlayer(), 'New terrain type "' + param1 + '" added')
+
+            return true
+        },
+    })
+
+    //-setTerrainTeleportEffect(setttpe) <teleportTerrainLabel> <teleportEffect>   --> special effect on a hero from the moment it touches the teleport terrain to the end of its freeze
+    registerCommand({
+        name: 'setTerrainTeleportEffect',
+        alias: ['setttpe'],
+        group,
+        argDescription: '<teleportTerrainLabel> <teleportEffect>',
+        description:
+            'Special effect on a hero from the moment it touches the teleport terrain to the end of its freeze',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam !== 2) {
+                return true
+            }
+            const terrainType = getUdgTerrainTypes().getByLabel(param1)
+            if (!terrainType) {
+                Text.erP(escaper.getPlayer(), 'unknown terrain')
+                return true
+            }
+            if (!(terrainType instanceof TerrainTypeTeleport)) {
+                Text.erP(escaper.getPlayer(), 'the terrain must be of teleport type')
+                return true
+            }
+            terrainType.setTeleportEffectStr(param2)
+            Text.mkP(escaper.getPlayer(), 'terrain teleport effect changed')
+            return true
+        },
+    })
+
+    //-setTerrainTeleportDelay(setttpd) <teleportTerrainLabel> <timeToTeleport>   --> time a hero waits on the teleport terrain before being teleported
+    registerCommand({
+        name: 'setTerrainTeleportDelay',
+        alias: ['setttpd'],
+        group,
+        argDescription: '<teleportTerrainLabel> <timeToTeleport>',
+        description: 'Time a hero waits on the teleport terrain before being teleported',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam !== 2) {
+                return true
+            }
+            const terrainType = getUdgTerrainTypes().getByLabel(param1)
+            if (!terrainType) {
+                Text.erP(escaper.getPlayer(), 'unknown terrain')
+                return true
+            }
+            if (!(terrainType instanceof TerrainTypeTeleport)) {
+                Text.erP(escaper.getPlayer(), 'the terrain must be of teleport type')
+                return true
+            }
+            if ((param2 !== '0' && S2R(param2) === 0) || !terrainType.setTimeToTeleport(S2R(param2))) {
+                Text.erP(escaper.getPlayer(), 'wrong delay value')
+                return true
+            }
+            Text.mkP(escaper.getPlayer(), 'terrain teleport delay changed')
+            return true
+        },
+    })
+
+    //-setTerrainTeleportFreeze(setttpf) <teleportTerrainLabel> <freezeTime>   --> time a hero cannot move right after being teleported
+    registerCommand({
+        name: 'setTerrainTeleportFreeze',
+        alias: ['setttpf'],
+        group,
+        argDescription: '<teleportTerrainLabel> <freezeTime>',
+        description: 'Time a hero cannot move right after being teleported',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam !== 2) {
+                return true
+            }
+            const terrainType = getUdgTerrainTypes().getByLabel(param1)
+            if (!terrainType) {
+                Text.erP(escaper.getPlayer(), 'unknown terrain')
+                return true
+            }
+            if (!(terrainType instanceof TerrainTypeTeleport)) {
+                Text.erP(escaper.getPlayer(), 'the terrain must be of teleport type')
+                return true
+            }
+            if ((param2 !== '0' && S2R(param2) === 0) || !terrainType.setFreezeTime(S2R(param2))) {
+                Text.erP(escaper.getPlayer(), 'wrong freeze time value')
+                return true
+            }
+            Text.mkP(escaper.getPlayer(), 'terrain teleport freeze time changed')
             return true
         },
     })

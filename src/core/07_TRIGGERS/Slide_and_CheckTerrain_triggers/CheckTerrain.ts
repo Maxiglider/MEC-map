@@ -7,6 +7,7 @@ import { MeteorFunctions } from 'core/04_STRUCTURES/Meteor/Meteor_functions'
 import { TerrainType, isDeathTerrain } from 'core/04_STRUCTURES/TerrainType/TerrainType'
 import { TerrainTypeDeath } from 'core/04_STRUCTURES/TerrainType/TerrainTypeDeath'
 import { TerrainTypeSlide } from 'core/04_STRUCTURES/TerrainType/TerrainTypeSlide'
+import { TerrainTypeTeleport } from 'core/04_STRUCTURES/TerrainType/TerrainTypeTeleport'
 import { TerrainTypeWalk } from 'core/04_STRUCTURES/TerrainType/TerrainTypeWalk'
 import { ASYNC_HERO_EVENT } from 'core/08_GAME/Contact/AsyncHeroSync'
 import { hooks } from 'core/API/GeneralHooks'
@@ -144,6 +145,32 @@ const initCheckTerrainTrigger = () => {
                 escaper.setWalkSpeed(currentTerrainType.getWalkSpeed())
             }
         }
+    }
+
+    /**
+     * Stops the hero to take it back to the last place it was seen on the ground of a walk terrain, from the terrain
+     * check every machine runs: a hero sliding as an effect reaching a teleport terrain is handed back first, as on
+     * walkable ground. Without such a place yet, to the start of its level.
+     */
+    const TeleportTerrainCheck = (
+        lastTerrainType: TerrainType | undefined,
+        currentTerrainType: TerrainTypeTeleport,
+        escaper: Escaper,
+        hero: unit,
+        wasReversed: boolean
+    ) => {
+        // the slide ends here: a hero sliding as an effect becomes a unit again, which only then can be moved
+        escaper.enableSlide(false)
+
+        if (lastTerrainType?.getKind() === 'slide') {
+            MeteorFunctions.HeroComingOutFromSlide_CheckItem(hero)
+
+            if ((escaper.getSlideMirror() || wasReversed) && !(escaper.getSlideMirror() && wasReversed)) {
+                escaper.reverse()
+            }
+        }
+
+        currentTerrainType.teleportEscaper(escaper)
     }
 
     /** What the last measure of a death terrain found, kept here to spare a table at every pass */
@@ -302,6 +329,7 @@ const initCheckTerrainTrigger = () => {
         }
 
         escaper.noteTerrainUnderHero(x, y, currentTerrainType)
+        escaper.noteWalkGround(x, y, currentTerrainType)
 
         if (escaper.isHeroOnGround()) {
             if (
@@ -351,6 +379,8 @@ const initCheckTerrainTrigger = () => {
                 } else {
                     WalkTerrainCheck(lastTerrainType, currentTerrainType, escaper, hero, playerId, wasReversed)
                 }
+            } else if (currentTerrainType instanceof TerrainTypeTeleport) {
+                TeleportTerrainCheck(lastTerrainType, currentTerrainType, escaper, hero, wasReversed)
             } else {
                 WalkTerrainCheck(lastTerrainType, currentTerrainType, escaper, hero, playerId, wasReversed)
             }
