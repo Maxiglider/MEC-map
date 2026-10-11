@@ -77,11 +77,11 @@ const raceAutorevive = (hero: unit, n: number) => {
                 return
             }
 
-            // back where it was last on the ground of a slide terrain; for want of one, out of the death terrain it
-            // died on, if it did
-            const lastSlideGround = escaper.getLastSlideGround()
-            if (lastSlideGround) {
-                escaper.moveHero(lastSlideGround.x, lastSlideGround.y)
+            // back where it was last on the ground of a slide or walk terrain; for want of one, out of the death
+            // terrain it died on, if it did
+            const lastSafeGround = escaper.getLastSafeGround()
+            if (lastSafeGround) {
+                escaper.moveHero(lastSafeGround.x, lastSafeGround.y)
             } else {
                 const terrainTypeUnderHero = getUdgTerrainTypes().getTerrainType(escaper.getHeroX(), escaper.getHeroY())
 

@@ -81,12 +81,12 @@ export type HeroMovementState = {
     staticSlideId: number
     staticSlidePreviousSpeed: number
     /**
-     * The last place the hero was on the ground of a slide terrain, which only its own machine reads: where the race
-     * mode revives it by itself. hasLastSlideGround 0 for none yet.
+     * The last place the hero was on the ground of a slide or walk terrain, which only its own machine reads: where the race
+     * mode revives it by itself. hasLastSafeGround 0 for none yet.
      */
-    hasLastSlideGround: number
-    lastSlideGroundX: number
-    lastSlideGroundY: number
+    hasLastSafeGround: number
+    lastSafeGroundX: number
+    lastSafeGroundY: number
     /**
      * When its machine sent it, on the game clock (see GameClock): read again where it comes back, on every machine on
      * the same turn, it tells how long it travelled, which is how far behind the hero every machine carries it on.
@@ -127,9 +127,9 @@ const encode = (escaperId: number, sequence: number, movement: HeroMovementState
         movement.slideInertia,
         movement.speedControlState,
         movement.speedControlRatio,
-        movement.hasLastSlideGround,
-        movement.lastSlideGroundX,
-        movement.lastSlideGroundY,
+        movement.hasLastSafeGround,
+        movement.lastSafeGroundX,
+        movement.lastSafeGroundY,
         movement.sentAt
     )
 
@@ -172,9 +172,9 @@ const decode = (data: string) => {
             slideInertia: fields[16],
             speedControlState: fields[17],
             speedControlRatio: fields[18],
-            hasLastSlideGround: fields[19],
-            lastSlideGroundX: fields[20],
-            lastSlideGroundY: fields[21],
+            hasLastSafeGround: fields[19],
+            lastSafeGroundX: fields[20],
+            lastSafeGroundY: fields[21],
             sentAt: fields[22],
         },
     }
