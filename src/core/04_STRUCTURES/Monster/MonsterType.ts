@@ -74,6 +74,9 @@ export const KILL_RECT_MINIMUM_SIZE = 32
 /** As many variations as a destructable type may be told to have (-setMonsterVariations) */
 export const MAX_DESTRUCTABLE_VARIATIONS = 32
 
+export const IMPROVED_SHELL_DEFAULT_SPEED = 800
+export const IMPROVED_SHELL_DEFAULT_LIFE_TIME = 5
+
 /** Whether a unit type exists: made and removed at once. CreateUnit itself, not the asserting Natives.UCreateUnit. */
 const isUnitType = (typeId: number) => {
     const u = CreateUnit(Constants.NEUTRAL_PLAYER, typeId, 0, 0, 0)
@@ -125,6 +128,16 @@ export class MonsterType {
      * and its kill rect if it has one.
      */
     private obstacle = false
+
+    /**
+     * A race shell hitting a monster of this type turns into a monster of that type, homing in on the hero just ahead
+     * of its thrower (see RaceSkills). Forgotten when that type is removed (MonsterTypeArray.remove).
+     */
+    private improvedShellMonsterType: MonsterType | undefined = undefined
+    private improvedShellSpeed = IMPROVED_SHELL_DEFAULT_SPEED
+    private improvedShellLifeTime = IMPROVED_SHELL_DEFAULT_LIFE_TIME
+    /** Over the head of the hero it homes in on, as long as it lives. '' for none */
+    private improvedShellTargetEffect = ''
 
     /**
      * How far every unit of this type sees, sharing what it sees with everyone (the players are allied with shared
@@ -381,6 +394,34 @@ export class MonsterType {
     }
 
     isObstacle = () => this.obstacle
+
+    getImprovedShellMonsterType = () => this.improvedShellMonsterType
+    /** undefined: a shell hitting it only dies there */
+    setImprovedShellMonsterType = (monsterType: MonsterType | undefined) =>
+        (this.improvedShellMonsterType = monsterType)
+
+    getImprovedShellSpeed = () => this.improvedShellSpeed
+    setImprovedShellSpeed = (speed: number): boolean => {
+        if (speed <= 0) {
+            return false
+        }
+        this.improvedShellSpeed = speed
+        return true
+    }
+
+    getImprovedShellLifeTime = () => this.improvedShellLifeTime
+    setImprovedShellLifeTime = (lifeTime: number): boolean => {
+        if (lifeTime <= 0) {
+            return false
+        }
+        this.improvedShellLifeTime = lifeTime
+        return true
+    }
+
+    getImprovedShellTargetEffect = () => this.improvedShellTargetEffect
+    setImprovedShellTargetEffect = (effectStr: string) => {
+        this.improvedShellTargetEffect = ReplaceBackslahsesInLinks(effectStr)
+    }
 
     /** False removes the shadow of its units (-setMonsterShadow) */
     private shadow = true
@@ -654,6 +695,21 @@ export class MonsterType {
         if (this.obstacle) {
             display = display + space + 'obstacle'
         }
+        if (this.improvedShellMonsterType) {
+            display =
+                display +
+                space +
+                'improvedShell_' +
+                this.improvedShellMonsterType.label +
+                '_speed' +
+                I2S(R2I(this.improvedShellSpeed)) +
+                '_life' +
+                R2S(this.improvedShellLifeTime) +
+                's'
+            if (this.improvedShellTargetEffect !== '') {
+                display = display + '_' + this.improvedShellTargetEffect
+            }
+        }
         if (!this.shadow) {
             display = display + space + 'noShadow'
         }
@@ -728,6 +784,20 @@ export class MonsterType {
 
         if (this.obstacle) {
             output['obstacle'] = true
+        }
+
+        // by label: the type it points to is saved apart
+        if (this.improvedShellMonsterType) {
+            output['improvedShellMonster'] = this.improvedShellMonsterType.label
+        }
+        if (this.improvedShellSpeed !== IMPROVED_SHELL_DEFAULT_SPEED) {
+            output['improvedShellSpeed'] = this.improvedShellSpeed
+        }
+        if (this.improvedShellLifeTime !== IMPROVED_SHELL_DEFAULT_LIFE_TIME) {
+            output['improvedShellLifeTime'] = this.improvedShellLifeTime
+        }
+        if (this.improvedShellTargetEffect !== '') {
+            output['improvedShellTargetEffect'] = this.improvedShellTargetEffect
         }
 
         if (!this.shadow) {

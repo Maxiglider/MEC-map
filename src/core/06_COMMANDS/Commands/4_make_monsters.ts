@@ -27,6 +27,8 @@ import { isImmolationSystemEnabled } from '../../04_STRUCTURES/Monster/Immolatio
 import { MONSTER_TELEPORT_PERIOD_MAX, MONSTER_TELEPORT_PERIOD_MIN } from '../../04_STRUCTURES/Monster/MonsterTeleport'
 import {
     describeMonsterAnimation,
+    IMPROVED_SHELL_DEFAULT_LIFE_TIME,
+    IMPROVED_SHELL_DEFAULT_SPEED,
     MAX_ANIMATION_PERIOD,
     MAX_ANIMATION_SPEED_RATIO,
     MAX_DESTRUCTABLE_VARIATIONS,
@@ -1023,6 +1025,119 @@ export const initExecuteCommandMake_monsters = () => {
                 return true
             }
             Text.mkP(escaper.getPlayer(), 'monster type now ' + (obstacle ? 'an obstacle' : 'killing'))
+            return true
+        },
+    })
+
+    //-setMonsterImprovedShellTrigger(setmist) <monsterLabel> <boolean> [<improvedShellMonsterLabel>]
+    registerCommand({
+        name: 'setMonsterImprovedShellTrigger',
+        alias: ['setmist'],
+        group,
+        argDescription: '<monsterLabel> <boolean> [<improvedShellMonsterLabel>]',
+        description:
+            'A race shell hitting a monster of this type turns into a monster of the improved shell type, homing in on the hero just ahead of its thrower in the level. The thrower first, the shell only disappears. True needs the improved shell monster type',
+        cb: ({ nbParam, param1, param2, param3 }, escaper) => {
+            if (nbParam < 2 || nbParam > 3 || !IsBoolString(param2)) {
+                return USAGE
+            }
+            const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (!monsterType) {
+                Text.erP(escaper.getPlayer(), 'unknown monster type "' + param1 + '"')
+                return true
+            }
+            if (!S2B(param2)) {
+                monsterType.setImprovedShellMonsterType(undefined)
+                Text.mkP(escaper.getPlayer(), 'a shell hitting this monster type now only disappears')
+                return true
+            }
+            if (nbParam !== 3) {
+                Text.erP(escaper.getPlayer(), 'the improved shell monster type is needed')
+                return true
+            }
+            const improvedShellMonsterType = getUdgMonsterTypes().getByLabel(param3)
+            if (!improvedShellMonsterType) {
+                Text.erP(escaper.getPlayer(), 'unknown monster type "' + param3 + '"')
+                return true
+            }
+            monsterType.setImprovedShellMonsterType(improvedShellMonsterType)
+            Text.mkP(
+                escaper.getPlayer(),
+                'a shell hitting this monster type now turns into "' + improvedShellMonsterType.label + '"'
+            )
+            return true
+        },
+    })
+
+    //-setMonsterImprovedShellSpeed(setmiss) <monsterLabel> <speed>
+    registerCommand({
+        name: 'setMonsterImprovedShellSpeed',
+        alias: ['setmiss'],
+        group,
+        argDescription: '<monsterLabel> <speed>',
+        description: `Speed of the improved shell a shell hitting a monster of this type turns into. Default: ${IMPROVED_SHELL_DEFAULT_SPEED}`,
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam !== 2) {
+                return USAGE
+            }
+            const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (!monsterType) {
+                Text.erP(escaper.getPlayer(), 'unknown monster type "' + param1 + '"')
+                return true
+            }
+            if (!monsterType.setImprovedShellSpeed(S2R(param2))) {
+                Text.erP(escaper.getPlayer(), 'the speed must be a real above 0')
+                return true
+            }
+            Text.mkP(escaper.getPlayer(), 'improved shell speed changed')
+            return true
+        },
+    })
+
+    //-setMonsterImprovedShellLifeTime(setmislt) <monsterLabel> <lifeTime>
+    registerCommand({
+        name: 'setMonsterImprovedShellLifeTime',
+        alias: ['setmislt'],
+        group,
+        argDescription: '<monsterLabel> <lifeTime>',
+        description: `How long the improved shell a shell hitting a monster of this type turns into flies, in seconds. Default: ${IMPROVED_SHELL_DEFAULT_LIFE_TIME}`,
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam !== 2) {
+                return USAGE
+            }
+            const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (!monsterType) {
+                Text.erP(escaper.getPlayer(), 'unknown monster type "' + param1 + '"')
+                return true
+            }
+            if (!monsterType.setImprovedShellLifeTime(S2R(param2))) {
+                Text.erP(escaper.getPlayer(), 'the life time must be a real above 0')
+                return true
+            }
+            Text.mkP(escaper.getPlayer(), 'improved shell life time changed')
+            return true
+        },
+    })
+
+    //-setMonsterImprovedShellTargetEffect(setmiste) <monsterLabel> <effect>|none
+    registerCommand({
+        name: 'setMonsterImprovedShellTargetEffect',
+        alias: ['setmiste'],
+        group,
+        argDescription: '<monsterLabel> <effect>|none',
+        description:
+            'Effect shown over the head of the hero the improved shell homes in on, as long as the improved shell lives. Default: none',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam !== 2) {
+                return USAGE
+            }
+            const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (!monsterType) {
+                Text.erP(escaper.getPlayer(), 'unknown monster type "' + param1 + '"')
+                return true
+            }
+            monsterType.setImprovedShellTargetEffect(param2 === 'none' ? '' : param2)
+            Text.mkP(escaper.getPlayer(), 'improved shell target effect changed')
             return true
         },
     })

@@ -48,6 +48,9 @@ export class MonsterTypeArray extends BaseArray<MonsterType> {
     }
 
     newFromJson = (monsterTypesJson: { [x: string]: any }[]) => {
+        // the type an improved shell turns into may come later in the list: found once they are all loaded
+        const improvedShellLabels: { monsterType: MonsterType; label: string }[] = []
+
         for (let mt of monsterTypesJson) {
             // unitTypeId in the maps saved before a monster type could be a destructable
             const typeIdStr: string = mt.widgetTypeId ?? mt.unitTypeId
@@ -113,6 +116,18 @@ export class MonsterTypeArray extends BaseArray<MonsterType> {
             if (mt.obstacle) {
                 monsterType.setObstacle(true)
             }
+            if (mt.improvedShellMonster) {
+                improvedShellLabels.push({ monsterType, label: mt.improvedShellMonster })
+            }
+            if (mt.improvedShellSpeed) {
+                monsterType.setImprovedShellSpeed(mt.improvedShellSpeed)
+            }
+            if (mt.improvedShellLifeTime) {
+                monsterType.setImprovedShellLifeTime(mt.improvedShellLifeTime)
+            }
+            if (mt.improvedShellTargetEffect) {
+                monsterType.setImprovedShellTargetEffect(mt.improvedShellTargetEffect)
+            }
             if (mt.shadow === false) {
                 monsterType.setShadow(false)
             }
@@ -126,13 +141,32 @@ export class MonsterTypeArray extends BaseArray<MonsterType> {
                 monsterType.setLifeBonus(mt.lifeBonusEnabled, mt.lifeBonusNbLivesEarned, mt.lifeBonusMinimumSurviveTime)
             }
         }
+
+        for (const { monsterType, label } of improvedShellLabels) {
+            const improvedShellMonsterType = this.getByLabel(label)
+
+            if (improvedShellMonsterType) {
+                monsterType.setImprovedShellMonsterType(improvedShellMonsterType)
+            } else {
+                Text.erA(`monster type "${monsterType.label}": improved shell monster type "${label}" unknown`)
+            }
+        }
     }
 
     remove = (label: string): boolean => {
         for (const [i, _monsterType] of pairs(this.data)) {
             if (this.data[i].label == label || this.data[i].theAlias == label) {
-                this.data[i].destroy()
+                const removed = this.data[i]
+                removed.destroy()
                 delete this.data[i]
+
+                // a shell hitting a monster of a type turning into this one only dies there now
+                for (const [_, monsterType] of pairs(this.data)) {
+                    if (monsterType.getImprovedShellMonsterType() === removed) {
+                        monsterType.setImprovedShellMonsterType(undefined)
+                    }
+                }
+
                 return true
             }
         }

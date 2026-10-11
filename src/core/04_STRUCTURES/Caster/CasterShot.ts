@@ -33,6 +33,8 @@ export class CasterShot {
     private trig: Timer
     /** Told once, whether the shot reached the end of its range or was destroyed before */
     onDestroy?: () => void
+    /** Told after each step, once the unit stands at its new place */
+    onStep?: () => void
     /**
      * Whether it bounces off the obstacles (-setMonsterObstacle) rather than going through them, as a race shell does:
      * its way turned as a ball's off a wall, its speed kept
@@ -76,6 +78,11 @@ export class CasterShot {
             }
             if (shot.y >= globals.MAP_MIN_Y && shot.y <= globals.MAP_MAX_Y) {
                 SetUnitY(shot.unite, shot.y)
+            }
+            shot.onStep?.()
+            // the step may have ended it (a race shell turning into an improved one)
+            if (shot.isDestroyed() || !shot.trig) {
+                return
             }
             shot.nbTeleportationsRestantes = shot.nbTeleportationsRestantes - 1
             if (shot.nbTeleportationsRestantes == 0) {

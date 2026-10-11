@@ -1,13 +1,24 @@
 import { Constants } from 'core/01_libraries/Constants'
 import { createEvent, createTimer } from 'Utils/mapUtils'
+import { progressionUtils } from 'Utils/ProgressionUtils'
 import { Timer } from 'w3ts'
-import { getUdgEscapers, getUdgLevels, registerSpawnedMonster, unregisterSpawnedMonster } from '../../../../globals'
+import {
+    getUdgEscapers,
+    getUdgLevels,
+    registerSpawnedMonster,
+    udg_spawned_monsters,
+    unregisterSpawnedMonster,
+} from '../../../../globals'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { CasterShot } from '../Caster/CasterShot'
 import type { Escaper } from '../Escaper/Escaper'
-import { forgetSpawnedUnitInChunks, registerSpawnedUnitInChunks } from '../Monster/ContactChunks'
+import type { ChunkEntry } from '../Monster/ContactChunks'
+import { forEachMonsterAround, forgetSpawnedUnitInChunks, registerSpawnedUnitInChunks } from '../Monster/ContactChunks'
+import { hitboxCenter } from '../Monster/HitboxOffset'
 import { NewImmobileMonster } from '../Monster/Monster_functions'
 import type { MonsterType } from '../Monster/MonsterType'
+import { isMonsterWidgetStanding } from '../Monster/MonsterWidget'
+import { HomingShot } from './HomingShot'
 import {
     getRaceSkillBananaLifeTime,
     getRaceSkillBananaMonster,
@@ -35,6 +46,9 @@ import { playRaceSound } from './RaceSounds'
  * everywhere - with the ground the hero covered meanwhile, read on a game clock every machine agrees on.
  *
  * Two of them meeting, a shell hitting a banana or another shell, both die there.
+ *
+ * A shell hitting a monster of a type with an improved shell (-setMonsterImprovedShellTrigger) turns into it: a monster
+ * homing in on the hero just ahead of its thrower in the level. The thrower first, the shell only goes.
  *
  * Almost no immunity: a hero can die of its own banana, and of its own shell once SHELL_THROWER_IMMUNITY is over. Both die where they have killed, unless a shell pierces, and their body goes BODY_DURATION later.
  */
@@ -337,6 +351,145 @@ const throwBanana = (
 }
 
 /**
+ * The hero just ahead of the thrower in the current level: among the heroes alive on its level whose progression is
+ * higher than its own, the one whose progression is the lowest. Undefined for the first. Walked by escaper id, never
+ * with pairs, so that a tie gives the same hero on every machine - the lowest id. The progressions are worked out
+ * afresh from the positions every machine agrees on.
+ */
+const getHeroJustAhead = (thrower: Escaper): Escaper | undefined => {
+    const levelId = getUdgLevels().getCurrentLevel(thrower).getId()
+
+    progressionUtils.calcDisplayedPlayerProgression(thrower)
+    const throwerProgression = progressionUtils.getPlayerProgression(thrower)
+
+    let justAhead: Escaper | undefined
+    let justAheadProgression = 0
+
+    for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
+        const escaper = getUdgEscapers().get(i)
+
+        if (
+            !escaper ||
+            escaper === thrower ||
+            !escaper.getHero() ||
+            !escaper.isAlive() ||
+            getUdgLevels().getCurrentLevel(escaper).getId() !== levelId
+        ) {
+            continue
+        }
+
+        progressionUtils.calcDisplayedPlayerProgression(escaper)
+        const progression = progressionUtils.getPlayerProgression(escaper)
+
+        if (progression > throwerProgression && (!justAhead || progression < justAheadProgression)) {
+            justAhead = escaper
+            justAheadProgression = progression
+        }
+    }
+
+    return justAhead
+}
+
+/** The monster a shell meets at this step, held here so that one function can be given to the chunks */
+const shellMeeting = {
+    shellUnit: undefined as unit | undefined,
+    x: 0,
+    y: 0,
+    radius: 0,
+    triggerType: undefined as MonsterType | undefined,
+}
+
+/** The first monster of a type with an improved shell the shell touches, from their hitboxes */
+const findImprovedShellTrigger = (entry: ChunkEntry) => {
+    if (shellMeeting.triggerType || entry.widget === shellMeeting.shellUnit || entry.monster?.isDisabled()) {
+        return
+    }
+
+    const monsterType = entry.monster?.getMonsterType() ?? udg_spawned_monsters[GetHandleId(entry.widget)]
+
+    if (!monsterType || !monsterType.getImprovedShellMonsterType()) {
+        return
+    }
+
+    if (!isMonsterWidgetStanding(entry.widget)) {
+        return
+    }
+
+    const center = hitboxCenter(entry.widget, entry.offsetX, entry.offsetY)
+    const dx = shellMeeting.x - center.x
+    const dy = shellMeeting.y - center.y
+    const reach = shellMeeting.radius + RMaxBJ(entry.reach, MIN_MEETING_RADIUS)
+
+    if (dx * dx + dy * dy <= reach * reach) {
+        shellMeeting.triggerType = monsterType
+    }
+}
+
+/**
+ * The improved shell a shell turns into, where it is and going the way it went, homing in on the hero just ahead of
+ * the thrower. Like a shell, it dies where it kills a hero - any hero, its target or not, its thrower included - or
+ * meets a banana or a shell.
+ */
+const launchImprovedShell = (
+    thrower: Escaper,
+    triggerType: MonsterType,
+    improvedType: MonsterType,
+    target: Escaper,
+    x: number,
+    y: number,
+    angle: number
+) => {
+    const levelId = getUdgLevels().getCurrentLevel(thrower).getId()
+
+    const improvedShell = new HomingShot(
+        improvedType,
+        x,
+        y,
+        angle,
+        triggerType.getImprovedShellSpeed(),
+        triggerType.getImprovedShellLifeTime(),
+        target,
+        escaper =>
+            !!escaper.getHero() && !!escaper.isAlive() && getUdgLevels().getCurrentLevel(escaper).getId() === levelId,
+        triggerType.getImprovedShellTargetEffect()
+    )
+    const improvedShellUnit = improvedShell.unite
+
+    improvedShell.onDestroy = () => {
+        // its handle id will be given to another unit
+        clearOnKillHandler(improvedShellUnit)
+    }
+
+    let bodyTimer: Timer | undefined
+
+    const destroy = () => {
+        bodyTimer?.destroy()
+        bodyTimer = undefined
+        improvedShell.destroy()
+    }
+
+    let isDead = false
+
+    const hit = () => {
+        if (isDead || improvedShell.isDestroyed()) {
+            return
+        }
+
+        isDead = true
+        clearOnKillHandler(improvedShellUnit)
+        improvedShell.die()
+        bodyTimer = createTimer(BODY_DURATION, false, destroy)
+    }
+
+    setOnKillHandler(improvedShellUnit, hit)
+
+    addObject(
+        levelId,
+        makeSkillObject(improvedType, improvedShellUnit, destroy, () => !isDead && !improvedShell.isDestroyed(), hit)
+    )
+}
+
+/**
  * Where the hero looks, faster than it slides - and never slower than skillShellMinimumSpeed times its slide's normal
  * speed, even almost stopped or on a mirror slide. Thrown further by the ground the hero covered since it pressed the
  * key, which an async hero did.
@@ -409,6 +562,44 @@ const throwShell = (
 
     if (!getRaceSkillShellCanPierce()) {
         setOnKillHandler(shellUnit, hit)
+    }
+
+    const shellRadius = RMaxBJ(monsterType.getImmolationRadius(), MIN_MEETING_RADIUS)
+
+    // a monster of a type with an improved shell, touched: the shell goes, and an improved shell takes its place if
+    // there is a hero ahead of the thrower to home in on
+    shell.onStep = () => {
+        if (isDead) {
+            return
+        }
+
+        const x = shell.x + monsterType.getHitboxOffsetX()
+        const y = shell.y + monsterType.getHitboxOffsetY()
+
+        shellMeeting.shellUnit = shellUnit
+        shellMeeting.x = x
+        shellMeeting.y = y
+        shellMeeting.radius = shellRadius
+        shellMeeting.triggerType = undefined
+        forEachMonsterAround(x, y, x, y, shellRadius, findImprovedShellTrigger)
+        // set by findImprovedShellTrigger, which TypeScript cannot see
+        const triggerType = shellMeeting.triggerType as MonsterType | undefined
+        shellMeeting.shellUnit = undefined
+        shellMeeting.triggerType = undefined
+
+        if (!triggerType) {
+            return
+        }
+
+        const improvedType = triggerType.getImprovedShellMonsterType()
+        const target = improvedType ? getHeroJustAhead(escaper) : undefined
+        const angle = Atan2(shell.diffY, shell.diffX) * bj_RADTODEG
+
+        destroy()
+
+        if (improvedType && target) {
+            launchImprovedShell(escaper, triggerType, improvedType, target, shell.x, shell.y, angle)
+        }
     }
 
     addObject(
