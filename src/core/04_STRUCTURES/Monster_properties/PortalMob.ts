@@ -3,6 +3,7 @@ import { GetLocZ } from 'Utils/LocationUtils'
 import { MemoryHandler } from 'Utils/MemoryHandler'
 import { createTimer } from 'Utils/mapUtils'
 import { StopUnit } from 'core/01_libraries/Basic_functions'
+import { AutoContinueAfterSliding } from 'core/07_TRIGGERS/Slide_and_CheckTerrain_triggers/Auto_continue_after_sliding'
 import { Timer } from 'w3ts'
 import { globals } from '../../../../globals'
 import { Escaper } from '../Escaper/Escaper'
@@ -137,6 +138,9 @@ export class PortalMob {
         const arrivalY = arrival.y
 
         StopUnit(hero)
+        // the last click is forgotten too: arriving on a walk terrain from a slide replays it, and the hero then set
+        // off to it right after the teleport, freeze duration or not
+        AutoContinueAfterSliding.ClearLastClickSave(escaper.getId())
         escaper.moveHero(arrivalX, arrivalY)
 
         // The hero arrives at the height of the mob he comes out of, and falls from there like anyone else. It goes
