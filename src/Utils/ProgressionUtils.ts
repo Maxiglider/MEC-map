@@ -5,6 +5,15 @@ import { arrayPush } from 'core/01_libraries/Basic_functions'
 import { Constants } from 'core/01_libraries/Constants'
 import { udg_colorCode } from 'core/01_libraries/Init_colorCodes'
 import { Escaper } from 'core/04_STRUCTURES/Escaper/Escaper'
+import {
+    getPlayerCurrentLevelMaxProgression,
+    getPlayerCurrentLevelProgression,
+    resetPlayerCurrentLevelProgression,
+} from 'core/04_STRUCTURES/Level/Progression/PlayerLevelProgression'
+import {
+    calculateProgressionLevelMap,
+    recalculateProgressionOfActiveLevels,
+} from 'core/04_STRUCTURES/Level/Progression/ProgressionLevelMap'
 import { MonsterMultiplePatrols } from 'core/04_STRUCTURES/Monster/MonsterMultiplePatrols'
 import { MonsterNoMove } from 'core/04_STRUCTURES/Monster/MonsterNoMove'
 import { PROD } from 'env'
@@ -481,6 +490,10 @@ const initProgressionUtils = () => {
         tunnels.__destroy(true)
 
         ServiceManager.getService('Multiboard').setProgressionEnabled(true)
+
+        // the new progression, kept alongside: what made this one be computed again (the game data loaded, the
+        // pathing blockers changed, -reinitProgressionMap) applies to it too
+        recalculateProgressionOfActiveLevels()
     }
 
     // Might be in reversed order since we don't know the slide direction at this point
@@ -596,6 +609,10 @@ const initProgressionUtils = () => {
         getLegacyPlayerProgression,
         getLegacyPlayerProgressionLvl,
         resetPlayerProgressionState,
+        calculateProgressionLevelMap,
+        getPlayerCurrentLevelProgression,
+        getPlayerCurrentLevelMaxProgression,
+        resetPlayerCurrentLevelProgression,
     }
 }
 

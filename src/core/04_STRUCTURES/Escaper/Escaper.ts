@@ -1375,6 +1375,10 @@ export class Escaper extends EscaperMake {
     isSyncedStaticSliding = () =>
         this.isHeroEffectActive ? this.syncedHeroPos.staticSlideId >= 0 : this.isStaticSliding()
 
+    /** The id of the static slide taking the hero along as every machine agrees, -1 for none */
+    getSyncedStaticSlideId = () =>
+        this.isHeroEffectActive ? this.syncedHeroPos.staticSlideId : (this.staticSliding?.id ?? -1)
+
     /**
      * The unit of a hero sliding as an effect follows it from the packets, so that the triggers of a
      * map, and the rects and ranges of the engine, find the hero where every machine agrees it is:

@@ -221,6 +221,18 @@ export class MonsterTeleport extends Monster {
         return true
     }
 
+    forEachPossiblePosition(cb: (this: void, x: number, y: number) => void) {
+        for (let i = 0; i < this.x.length; i++) {
+            const x = this.x[i]
+            const y = this.y[i]
+
+            // WAIT and HIDE are orders rather than places: the monster does not go there
+            if (x !== WAIT && x !== HIDE && y !== WAIT && y !== HIDE) {
+                cb(x, y)
+            }
+        }
+    }
+
     getContactAreaLabel(): string {
         return this.circleMobParent ? super.getContactAreaLabel() : 'teleport'
     }

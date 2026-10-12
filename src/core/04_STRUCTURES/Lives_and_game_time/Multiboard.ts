@@ -95,8 +95,17 @@ export const initMultiboard = () => {
         amountOfEscapers = getUdgEscapers().countMain()
     }
 
+    // the legacy progression, then the new one (see ProgressionLevelMap), then the level
+    const getLegacyProgressionCol = () => (pointsEnabled ? 6 : 5)
+    const getProgressionCol = () => getLegacyProgressionCol() + 1
+    const getLevelCol = () => getProgressionCol() + 1
+
+    /** The progression in the current level, in percent */
+    const formatProgression = (escaper: Escaper) =>
+        I2S(R2I(progressionUtils.getPlayerCurrentLevelProgression(escaper) * 100)) + '%'
+
     const initMultiboard = () => {
-        const cols = 4 + (pointsEnabled ? 1 : 0) + (progressionEnabled ? 1 : 0) + (levelEnabled ? 1 : 0)
+        const cols = 4 + (pointsEnabled ? 1 : 0) + (progressionEnabled ? 2 : 0) + (levelEnabled ? 1 : 0)
         const rows = 3 + getUdgEscapers().countMain()
 
         const nameWidth = getLongestNameWidth()
@@ -115,6 +124,8 @@ export const initMultiboard = () => {
                         // Players
                         MultiboardSetItemWidthBJ(mb, col, row, nameWidth)
                     }
+                } else if (progressionEnabled && col === getLegacyProgressionCol()) {
+                    MultiboardSetItemWidthBJ(mb, col, row, 5)
                 } else {
                     MultiboardSetItemWidthBJ(mb, col, row, 4)
                 }
@@ -126,8 +137,9 @@ export const initMultiboard = () => {
         MultiboardSetItemValueBJ(mb, 3, 3, 'Saves')
         MultiboardSetItemValueBJ(mb, 4, 3, 'Deaths')
         pointsEnabled && MultiboardSetItemValueBJ(mb, 5, 3, 'Points')
-        progressionEnabled && MultiboardSetItemValueBJ(mb, pointsEnabled ? 6 : 5, 3, 'Prog')
-        levelEnabled && MultiboardSetItemValueBJ(mb, pointsEnabled ? 7 : 6, 3, 'Level')
+        progressionEnabled && MultiboardSetItemValueBJ(mb, getLegacyProgressionCol(), 3, 'Leg prog')
+        progressionEnabled && MultiboardSetItemValueBJ(mb, getProgressionCol(), 3, 'Prog')
+        levelEnabled && MultiboardSetItemValueBJ(mb, getLevelCol(), 3, 'Level')
     }
 
     const initLeaderboard = () => {
@@ -249,7 +261,7 @@ export const initMultiboard = () => {
                 mb &&
                     MultiboardSetItemValueBJ(
                         mb,
-                        pointsEnabled ? 6 : 5,
+                        getLegacyProgressionCol(),
                         4 + rowIndex,
                         colorCode + progressionUtils.getLegacyPlayerProgression(escaper) + '%'
                     )
@@ -257,7 +269,15 @@ export const initMultiboard = () => {
                 mb &&
                     MultiboardSetItemValueBJ(
                         mb,
-                        pointsEnabled ? 7 : 6,
+                        getProgressionCol(),
+                        4 + rowIndex,
+                        colorCode + formatProgression(escaper)
+                    )
+
+                mb &&
+                    MultiboardSetItemValueBJ(
+                        mb,
+                        getLevelCol(),
                         4 + rowIndex,
                         colorCode + getUdgLevels().getCurrentLevel(escaper).getId()
                     )
@@ -328,15 +348,23 @@ export const initMultiboard = () => {
                     progressionEnabled &&
                         MultiboardSetItemValueBJ(
                             mb,
-                            pointsEnabled ? 6 : 5,
+                            getLegacyProgressionCol(),
                             4 + rowIndex,
                             colorCode + progressionUtils.getLegacyPlayerProgression(escaper) + '%'
+                        )
+
+                    progressionEnabled &&
+                        MultiboardSetItemValueBJ(
+                            mb,
+                            getProgressionCol(),
+                            4 + rowIndex,
+                            colorCode + formatProgression(escaper)
                         )
 
                     mb &&
                         MultiboardSetItemValueBJ(
                             mb,
-                            pointsEnabled ? 7 : 6,
+                            getLevelCol(),
                             4 + rowIndex,
                             colorCode + getUdgLevels().getCurrentLevel(escaper).getId()
                         )

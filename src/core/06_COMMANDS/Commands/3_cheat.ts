@@ -7,9 +7,14 @@ import { SlideAfterDarkUtils } from '../../../Utils/SlideAfterDarkUtils'
 import { IsBoolString, S2B } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
 import { IsInteger, IsPositiveInteger } from '../../01_libraries/Functions_on_numbers'
+import { ColorString2Id, udg_colorCode } from '../../01_libraries/Init_colorCodes'
 import { Text } from '../../01_libraries/Text'
 import { getUdgViewAll } from '../../03_view_all_hide_all/View_all_hide_all'
 import { GetMirrorEscaper } from '../../04_STRUCTURES/Escaper/Escaper_functions'
+import {
+    getProgressionDebugTextTagCount,
+    setProgressionDebugEnabled,
+} from '../../04_STRUCTURES/Level/Progression/ProgressionDebug'
 import { METEOR_CHEAT } from '../../04_STRUCTURES/Meteor/Meteor'
 import { MeteorFunctions } from '../../04_STRUCTURES/Meteor/Meteor_functions'
 import { Gravity } from '../../07_TRIGGERS/Slide_and_CheckTerrain_triggers/Gravity'
@@ -29,6 +34,7 @@ import {
     revivePositionCb,
     scaleCb,
     skinCb,
+    USAGE,
 } from '../Helpers/Command_functions'
 import { ActivateTeleport } from '../Helpers/Teleport'
 
@@ -1340,6 +1346,47 @@ export const initExecuteCommandCheat = () => {
                 }
                 return true
             }
+
+            return true
+        },
+    })
+
+    // -debugProgression(debp) <boolean>|<color>|c<colorNumber>
+    registerCommand({
+        name: 'debugProgression',
+        alias: ['debp'],
+        group,
+        argDescription: '<boolean>|<color>|c<colorNumber>',
+        description:
+            'Writes on each practicable tile of your current level the progression there, from 0% at its start to 100% at its end. ' +
+            'Only you see it. Off by default. true writes it in dark grey, a color (red, blue...) or c<colorNumber> (c1 to c24, the colors of the players) in that color.',
+        cb: ({ param1, nbParam }, escaper) => {
+            if (nbParam !== 1) {
+                return USAGE
+            }
+
+            const arg = param1.toLowerCase()
+            let colorId = ColorString2Id(arg)
+
+            if (
+                colorId < 0 &&
+                SubString(arg, 0, 1) === 'c' &&
+                IsPositiveInteger(SubString(arg, 1, StringLength(arg)) ?? '')
+            ) {
+                const colorNumber = S2I(SubString(arg, 1, StringLength(arg)) ?? '')
+                colorId = colorNumber >= 1 && colorNumber <= udg_colorCode.length ? colorNumber - 1 : -1
+            }
+
+            if (colorId < 0 && !IsBoolString(arg)) {
+                return USAGE
+            }
+
+            const enabled = colorId >= 0 || S2B(arg)
+            setProgressionDebugEnabled(escaper, enabled, colorId >= 0 ? udg_colorCode[colorId] : undefined)
+            Text.mkP(
+                escaper.getPlayer(),
+                `Debug progression ${enabled ? 'enabled' : 'disabled'} (${getProgressionDebugTextTagCount()} text tags)`
+            )
 
             return true
         },

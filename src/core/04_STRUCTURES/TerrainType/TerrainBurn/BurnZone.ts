@@ -29,7 +29,7 @@ export const forEachNeighbour = (tileIndex: number, cb: (neighbourIndex: number)
     }
 }
 
-const isTileInMap = (tileIndex: number) => {
+export const isTileInMap = (tileIndex: number) => {
     const x = tileToWorldCenter(tileIndexTx(tileIndex))
     const y = tileToWorldCenter(tileIndexTy(tileIndex))
 
@@ -88,7 +88,9 @@ const isWalk = (kind: TerrainTypeKind | undefined) => kind === 'walk'
 const isWalkOrSlide = (kind: TerrainTypeKind | undefined) => kind === 'walk' || kind === 'slide'
 
 /** The tiles whose centre is in the rect. A rect narrower than a tile still holds the tile under its centre */
-const tilesOfRect = (rect: Start): number[] => {
+export const tilesOfRect = (
+    rect: Pick<Start, 'minX' | 'minY' | 'maxX' | 'maxY' | 'getCenterX' | 'getCenterY'>
+): number[] => {
     const minTx = Math.ceil(rect.minX / Constants.LARGEUR_CASE)
     const maxTx = Math.floor(rect.maxX / Constants.LARGEUR_CASE)
     const minTy = Math.ceil(rect.minY / Constants.LARGEUR_CASE)

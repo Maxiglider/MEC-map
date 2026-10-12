@@ -302,6 +302,20 @@ export abstract class Monster {
      */
     forEachPatrolSegment(_cb: (this: void, x1: number, y1: number, x2: number, y2: number) => void) {}
 
+    /**
+     * Every place its unit can stand at, its patrol legs walked a step at a time: where a hero can meet it. Told in
+     * the order of its legs, the same on every machine.
+     */
+    forEachPossiblePosition(cb: (this: void, x: number, y: number) => void, step = 32) {
+        this.forEachPatrolSegment((x1, y1, x2, y2) => {
+            const nbSteps = Math.max(1, Math.ceil(SquareRoot((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)) / step))
+
+            for (let i = 0; i <= nbSteps; i++) {
+                cb(x1 + ((x2 - x1) * i) / nbSteps, y1 + ((y2 - y1) * i) / nbSteps)
+            }
+        })
+    }
+
     removeUnit() {
         if (this.d) {
             unregisterMonsterFromChunks(this)

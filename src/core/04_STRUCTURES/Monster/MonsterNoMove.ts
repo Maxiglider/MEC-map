@@ -318,6 +318,10 @@ export class MonsterNoMove extends Monster {
         return true
     }
 
+    forEachPossiblePosition(cb: (this: void, x: number, y: number) => void) {
+        cb(this.x, this.y)
+    }
+
     protected movePointsBy(dx: number, dy: number) {
         // its terrain made under it goes back to what it was before it leaves
         this.stopCreateTerrain()

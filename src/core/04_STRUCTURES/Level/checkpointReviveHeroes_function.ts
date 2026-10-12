@@ -51,6 +51,7 @@ export const checkPointReviveHeroes = (
             }
 
             progressionUtils.resetPlayerProgressionState(escaper, true)
+            progressionUtils.resetPlayerCurrentLevelProgression(escaper)
         }
     }
 

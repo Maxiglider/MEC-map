@@ -8,7 +8,7 @@ import type { Escaper } from '../Escaper/Escaper'
 import { Hero2Escaper, IsHero } from '../Escaper/Escaper_functions'
 import { Level } from './Level'
 
-type SlideAreaBox = { x1: number; y1: number; x2: number; y2: number }
+export type SlideAreaBox = { x1: number; y1: number; x2: number; y2: number }
 
 /**
  * A region of the engine is made of cells this size, and a rect added to one brings every cell it
@@ -314,23 +314,29 @@ export class StaticSlide {
         return false
     }
 
-    /** The area that grabs a sliding hero, which is what the engine watches with a region */
-    areCoordsInEntry = (x: number, y: number) => {
+    /** The boxes of the area that grabs a sliding hero */
+    getEntryBoxes = (): SlideAreaBox[] => {
         if (!this.entryBoxes) {
             this.entryBoxes = this.buildAreaBoxes(this.x1, this.y1, this.x2, this.y2)
         }
 
-        return this.areCoordsInBoxes(this.entryBoxes, x, y)
+        return this.entryBoxes
     }
 
-    /** The area that lets a hero go again, at the end of the ride */
-    areCoordsInExit = (x: number, y: number) => {
+    /** The boxes of the area that lets a hero go again */
+    getExitBoxes = (): SlideAreaBox[] => {
         if (!this.exitBoxes) {
             this.exitBoxes = this.buildAreaBoxes(this.x3, this.y3, this.x4, this.y4)
         }
 
-        return this.areCoordsInBoxes(this.exitBoxes, x, y)
+        return this.exitBoxes
     }
+
+    /** The area that grabs a sliding hero, which is what the engine watches with a region */
+    areCoordsInEntry = (x: number, y: number) => this.areCoordsInBoxes(this.getEntryBoxes(), x, y)
+
+    /** The area that lets a hero go again, at the end of the ride */
+    areCoordsInExit = (x: number, y: number) => this.areCoordsInBoxes(this.getExitBoxes(), x, y)
 
     /** Lets a hero go, wherever the news came from: the region of the engine, or the machine of its player */
     releaseHero = (escaper: Escaper) => {

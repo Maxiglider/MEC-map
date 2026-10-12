@@ -129,6 +129,28 @@ export class TerrainSave {
         }
     }
 
+    /** The terrain applying the save paints, tile by tile, at tile centres */
+    forEachCapturedTerrain = (cb: (x: number, y: number, terrainType: TerrainType) => void) => {
+        this.forEachTile((x, y, index) => {
+            const terrainType = this.capturedTerrain[index]
+            terrainType !== undefined && cb(x, y, terrainType)
+        })
+    }
+
+    /** The terrain unapplying the save paints back, tile by tile: none while it is not applied */
+    forEachPreviousTerrain = (cb: (x: number, y: number, terrainType: TerrainType) => void) => {
+        const previousTerrain = this.previousTerrain
+
+        if (!this.applied || !previousTerrain) {
+            return
+        }
+
+        this.forEachTile((x, y, index) => {
+            const terrainType = previousTerrain[index]
+            terrainType !== undefined && cb(x, y, terrainType)
+        })
+    }
+
     captureTerrain = () => {
         const bounds = this.getBounds()
 

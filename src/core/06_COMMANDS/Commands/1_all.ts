@@ -2230,11 +2230,17 @@ export const initCommandAll = () => {
         cb: ({ nbParam, param1 }, escaper) => {
             const targetEscaper = nbParam === 1 ? getUdgEscapers().get(resolvePlayerId(param1)) || escaper : escaper
 
+            const formatPercent = (ratio: number) => string.format('%.1f%%', ratio * 100)
+
             Text.P(
                 escaper.getPlayer(),
-                `Current progression: ${progressionUtils.getLegacyPlayerProgression(
+                `Current progression: ${formatPercent(
+                    progressionUtils.getPlayerCurrentLevelProgression(targetEscaper)
+                )}\nHighest progression: ${formatPercent(
+                    progressionUtils.getPlayerCurrentLevelMaxProgression(targetEscaper)
+                )}\nLegacy current progression: ${progressionUtils.getLegacyPlayerProgression(
                     targetEscaper
-                )}%\nHighest progression: ${progressionUtils.getLegacyPlayerProgressionLvl(
+                )}%\nLegacy highest progression: ${progressionUtils.getLegacyPlayerProgressionLvl(
                     targetEscaper
                 )}%\nCurrent level: ${getUdgLevels().getCurrentLevel(targetEscaper).getId()}`
             )
