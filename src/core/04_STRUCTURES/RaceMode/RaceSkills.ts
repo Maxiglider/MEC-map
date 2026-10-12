@@ -355,7 +355,7 @@ const getHeroJustAhead = (thrower: Escaper): Escaper | undefined => {
     const levelId = getUdgLevels().getCurrentLevel(thrower).getId()
 
     progressionUtils.calcDisplayedPlayerProgression(thrower)
-    const throwerProgression = progressionUtils.getPlayerProgression(thrower)
+    const throwerProgression = progressionUtils.getLegacyPlayerProgression(thrower)
 
     let justAhead: Escaper | undefined
     let justAheadProgression = 0
@@ -374,7 +374,7 @@ const getHeroJustAhead = (thrower: Escaper): Escaper | undefined => {
         }
 
         progressionUtils.calcDisplayedPlayerProgression(escaper)
-        const progression = progressionUtils.getPlayerProgression(escaper)
+        const progression = progressionUtils.getLegacyPlayerProgression(escaper)
 
         if (progression > throwerProgression && (!justAhead || progression < justAheadProgression)) {
             justAhead = escaper

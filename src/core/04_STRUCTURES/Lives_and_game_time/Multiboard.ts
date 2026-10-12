@@ -251,7 +251,7 @@ export const initMultiboard = () => {
                         mb,
                         pointsEnabled ? 6 : 5,
                         4 + rowIndex,
-                        colorCode + progressionUtils.getPlayerProgression(escaper) + '%'
+                        colorCode + progressionUtils.getLegacyPlayerProgression(escaper) + '%'
                     )
 
                 mb &&
@@ -330,7 +330,7 @@ export const initMultiboard = () => {
                             mb,
                             pointsEnabled ? 6 : 5,
                             4 + rowIndex,
-                            colorCode + progressionUtils.getPlayerProgression(escaper) + '%'
+                            colorCode + progressionUtils.getLegacyPlayerProgression(escaper) + '%'
                         )
 
                     mb &&
@@ -567,7 +567,7 @@ export const initMultiboard = () => {
 
             const target = MemoryHandler.getEmptyObject<ITarget>()
             target.escaper = escaper
-            target.progression = progressionUtils.getPlayerProgression(escaper)
+            target.progression = progressionUtils.getLegacyPlayerProgression(escaper)
             arrayPush(sortedTargets, target)
         }
 

@@ -2232,9 +2232,9 @@ export const initCommandAll = () => {
 
             Text.P(
                 escaper.getPlayer(),
-                `Current progression: ${progressionUtils.getPlayerProgression(
+                `Current progression: ${progressionUtils.getLegacyPlayerProgression(
                     targetEscaper
-                )}%\nHighest progression: ${progressionUtils.getPlayerProgressionLvl(
+                )}%\nHighest progression: ${progressionUtils.getLegacyPlayerProgressionLvl(
                     targetEscaper
                 )}%\nCurrent level: ${getUdgLevels().getCurrentLevel(targetEscaper).getId()}`
             )

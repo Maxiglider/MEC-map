@@ -549,7 +549,7 @@ const initProgressionUtils = () => {
         }
 
         // Level
-        const nextProgression2 = getPlayerProgression(escaper)
+        const nextProgression2 = getLegacyPlayerProgression(escaper)
 
         if (!progressionStateLvl[escaper.getId()]) {
             progressionStateLvl[escaper.getId()] = MemoryHandler.getEmptyObject()
@@ -562,7 +562,7 @@ const initProgressionUtils = () => {
     }
 
     // Doesn't take teleports into consideration (cheat: -t). We don't want this either because its far more likely for a portal at the end of the level which is a valid teleport and you don't want to reverse progression there
-    const getPlayerProgression = (escaper: Escaper) => {
+    const getLegacyPlayerProgression = (escaper: Escaper) => {
         if (!progressionState[escaper.getId()]) {
             return 0
         }
@@ -578,7 +578,7 @@ const initProgressionUtils = () => {
         }
     }
 
-    const getPlayerProgressionLvl = (escaper: Escaper) => {
+    const getLegacyPlayerProgressionLvl = (escaper: Escaper) => {
         if (!progressionStateLvl[escaper.getId()]) {
             return 0
         }
@@ -593,8 +593,8 @@ const initProgressionUtils = () => {
     return {
         init,
         calcDisplayedPlayerProgression,
-        getPlayerProgression,
-        getPlayerProgressionLvl,
+        getLegacyPlayerProgression,
+        getLegacyPlayerProgressionLvl,
         resetPlayerProgressionState,
     }
 }
