@@ -3,7 +3,7 @@ import { Constants } from 'core/01_libraries/Constants'
 import { Timer } from 'w3ts'
 import { getUdgEscapers, getUdgLevels } from '../../../../../globals'
 import type { Escaper } from '../../Escaper/Escaper'
-import { tileIndexTx, tileIndexTy, tileToWorldCenter } from '../../Visibility/TileCoordinates'
+import { tileIndexOf, tileIndexTx, tileIndexTy, tileToWorldCenter } from '../../Visibility/TileCoordinates'
 import { getProgressionLevelMap, onProgressionLevelMapChanged } from './ProgressionLevelMap'
 
 /**
@@ -26,11 +26,29 @@ export const DEFAULT_PROGRESSION_DEBUG_COLOR = '|cff505050'
 const DEBUG_FONT_SIZE = 7
 /** About half the width of "100.0%" at that size, for the text to be centred on its tile */
 const DEBUG_TEXT_HALF_WIDTH = 24
+/** Closer than this many tiles to the end zone, the scores of 100% are written too: where the level ends shows */
+const NEAR_END_TILES = 5
+/**
+ * Around the camera target, the half width and half height of the area whose text tags are set again the first time
+ * they are in it: the game seems to leave blank some of the permanent text tags made away from the camera.
+ */
+const CAMERA_REFRESH_HALF_WIDTH = 2048
+const CAMERA_REFRESH_HALF_HEIGHT = 1536
+
+type LevelTextTags = {
+    /** Made in the order of the level's scored tiles, with their text and place */
+    textTags: texttag[]
+    texts: string[]
+    xs: number[]
+    ys: number[]
+    /** Local: by index, the text tags this machine has set again near its camera since the level was shown */
+    refreshed: { [index: number]: boolean | undefined }
+}
 
 /** By player id: the color code the scores are written in for that player, none while they do not ask */
 const debugPlayers: { [playerId: number]: string | undefined } = {}
-/** By level id, made in the order of the level's scored tiles */
-const textTagsByLevel: { [levelId: number]: texttag[] | undefined } = {}
+/** By level id */
+const textTagsByLevel: { [levelId: number]: LevelTextTags | undefined } = {}
 let nbTextTags = 0
 /** Local: the level whose text tags this machine shows, -1 for none, and the color they have */
 let shownLevelId = -1
@@ -51,7 +69,7 @@ const isAnyPlayerDebugging = () => {
 const hexByte = (colorCode: string, start: number) => tonumber(SubString(colorCode, start, start + 2) ?? '', 16) ?? 0
 
 const setLevelTextTagsColor = (levelId: number, colorCode: string) => {
-    const textTags = textTagsByLevel[levelId]
+    const textTags = textTagsByLevel[levelId]?.textTags
 
     if (textTags) {
         const red = hexByte(colorCode, 4)
@@ -65,11 +83,36 @@ const setLevelTextTagsColor = (levelId: number, colorCode: string) => {
 }
 
 const setLevelTextTagsVisible = (levelId: number, visible: boolean) => {
-    const textTags = textTagsByLevel[levelId]
+    const textTags = textTagsByLevel[levelId]?.textTags
 
     if (textTags) {
         for (const textTag of textTags) {
             SetTextTagVisibility(textTag, visible)
+        }
+    }
+}
+
+/** Local: the text tags of the shown level near the camera of this machine, set again the first time they are */
+const refreshTextTagsNearCamera = () => {
+    const level = shownLevelId !== -1 ? textTagsByLevel[shownLevelId] : undefined
+
+    if (!level) {
+        return
+    }
+
+    const cameraX = GetCameraTargetPositionX()
+    const cameraY = GetCameraTargetPositionY()
+
+    for (let i = 0; i < level.textTags.length; i++) {
+        if (
+            !level.refreshed[i] &&
+            RAbsBJ(level.xs[i] - cameraX) <= CAMERA_REFRESH_HALF_WIDTH &&
+            RAbsBJ(level.ys[i] - cameraY) <= CAMERA_REFRESH_HALF_HEIGHT
+        ) {
+            level.refreshed[i] = true
+            SetTextTagTextBJ(level.textTags[i], level.texts[i], DEBUG_FONT_SIZE)
+            SetTextTagPos(level.textTags[i], level.xs[i], level.ys[i], 16)
+            SetTextTagVisibility(level.textTags[i], true)
         }
     }
 }
@@ -81,23 +124,26 @@ const refreshLocalVisibility = () => {
     const escaper = color !== '' ? getUdgEscapers().get(localPlayerId) : undefined
     const levelId = escaper ? getUdgLevels().getCurrentLevel(escaper).getId() : -1
 
-    if (levelId === shownLevelId && color === shownColor) {
-        return
+    if (levelId !== shownLevelId || color !== shownColor) {
+        shownLevelId !== -1 && levelId !== shownLevelId && setLevelTextTagsVisible(shownLevelId, false)
+
+        const level = levelId !== -1 ? textTagsByLevel[levelId] : undefined
+
+        if (level) {
+            setLevelTextTagsColor(levelId, color)
+            setLevelTextTagsVisible(levelId, true)
+            level.refreshed = {}
+        }
+
+        shownLevelId = levelId
+        shownColor = color
     }
 
-    shownLevelId !== -1 && levelId !== shownLevelId && setLevelTextTagsVisible(shownLevelId, false)
-
-    if (levelId !== -1) {
-        setLevelTextTagsColor(levelId, color)
-        setLevelTextTagsVisible(levelId, true)
-    }
-
-    shownLevelId = levelId
-    shownColor = color
+    refreshTextTagsNearCamera()
 }
 
 const destroyLevelTextTags = (levelId: number) => {
-    const textTags = textTagsByLevel[levelId]
+    const textTags = textTagsByLevel[levelId]?.textTags
 
     if (!textTags) {
         return
@@ -125,14 +171,29 @@ const rebuildLevelTextTags = (levelId: number) => {
         return
     }
 
-    const textTags: texttag[] = []
-    textTagsByLevel[levelId] = textTags
+    const level: LevelTextTags = { textTags: [], texts: [], xs: [], ys: [], refreshed: {} }
+    textTagsByLevel[levelId] = level
+
+    // the end zone and the tiles closer to it than NEAR_END_TILES, every way
+    const isNearEnd: { [tileIndex: number]: boolean | undefined } = {}
+
+    for (const endTile of map.endTiles) {
+        const tx = tileIndexTx(endTile)
+        const ty = tileIndexTy(endTile)
+
+        for (let dx = 1 - NEAR_END_TILES; dx < NEAR_END_TILES; dx++) {
+            for (let dy = 1 - NEAR_END_TILES; dy < NEAR_END_TILES; dy++) {
+                isNearEnd[tileIndexOf(tx + dx, ty + dy)] = true
+            }
+        }
+    }
 
     for (const tileIndex of map.tiles) {
         const score = map.scores[tileIndex]
 
-        // the start and end zones, and what stagnates at them, go without: nothing to read there
-        if (score === undefined || score === 0 || score === 1) {
+        // the start zone and what stagnates at it go without, and so does what stagnates at the end away from it:
+        // nothing to read there
+        if (score === undefined || score === 0 || (score === 1 && !isNearEnd[tileIndex])) {
             continue
         }
 
@@ -147,14 +208,15 @@ const rebuildLevelTextTags = (levelId: number) => {
         SetTextTagPermanent(textTag, true)
         SetTextTagVisibility(textTag, false)
         // the color is each player's: given by the machine showing them
-        SetTextTagTextBJ(textTag, string.format('%.1f%%', score * 100), DEBUG_FONT_SIZE)
-        SetTextTagPos(
-            textTag,
-            tileToWorldCenter(tileIndexTx(tileIndex)) - DEBUG_TEXT_HALF_WIDTH,
-            tileToWorldCenter(tileIndexTy(tileIndex)),
-            16
-        )
-        textTags.push(textTag)
+        const text = string.format('%.1f%%', score * 100)
+        const x = tileToWorldCenter(tileIndexTx(tileIndex)) - DEBUG_TEXT_HALF_WIDTH
+        const y = tileToWorldCenter(tileIndexTy(tileIndex))
+        SetTextTagTextBJ(textTag, text, DEBUG_FONT_SIZE)
+        SetTextTagPos(textTag, x, y, 16)
+        level.textTags.push(textTag)
+        level.texts.push(text)
+        level.xs.push(x)
+        level.ys.push(y)
     }
 
     // shown again by the next refresh if the player of this machine is there

@@ -6,6 +6,7 @@ import { tileIndexOf, tileIndexTx, tileIndexTy, worldToTile } from '../../Visibi
 import type { Level } from '../Level'
 import type { SlideAreaBox, StaticSlide } from '../StaticSlide'
 import { computeProgressionJumps } from './ProgressionJumps'
+import { createNaturalJumps } from './ProgressionNaturalJumps'
 import { createProgressionTerrain, isPracticableKind } from './ProgressionTerrain'
 
 /**
@@ -25,6 +26,8 @@ export type ProgressionLevelMap = {
     /** The length of the shortest way, in tiles. 0 when none reaches the end */
     shortestLength: number
     endReached: boolean
+    /** The tiles of the end zone: of its rects, or the start of the next level */
+    endTiles: number[]
     /** By static slide id: what a hero it carries goes from and to, along the line from the middle of its entry */
     staticSlides: {
         [staticSlideId: number]:
@@ -237,7 +240,11 @@ type StaticSlideTiles = { staticSlide: StaticSlide; entryTiles: number[]; exitTi
  *   blockers walling both tiles it cuts between stop it.
  * - A static slide takes it from any tile of its entry to any tile of its exit, for the length between their middles.
  *   Both areas count as practicable, but for their tiles of a death terrain (death, burn, teleport).
- * - A jump pad throws it over the tiles it could not be on otherwise (see computeProgressionJumps).
+ * - A jump pad throws it over the tiles it could not be on otherwise (see computeProgressionJumps), and so does the
+ *   ground it slides off (see createNaturalJumps).
+ * - The end zone is where the level ends: nothing is reached through it, the next level often starting there.
+ * - A tile off the shortest way keeps the score of the closest tile of the way, or the share of the way it is from the
+ *   end when that is higher: a way of its own to the end, or a jump to it, scores up as it gets closer.
  * - A portal mob is only taken when nothing else reaches where it leads: its arrival then gets the score of its
  *   departure, every tile under any place its arrival mob can be at.
  */
@@ -334,12 +341,33 @@ const computeProgressionLevelMap = (level: Level): ProgressionLevelMap | undefin
         addEdge(edges, jump.from, jump.to, jump.cost)
     }
 
+    // the jumps the ground gives, read from a tile the first time a hero is counted on it
+    const naturalJumps = createNaturalJumps(terrain)
+    const hasNaturalJumps: { [tileIndex: number]: boolean | undefined } = {}
+
     // the portal mobs taken, added as they are: the second pass follows them too
     const portalEdges: Edges = {}
 
-    const forEachEdge = (tile: number, cb: (to: number, cost: number) => void) => {
+    const forEachEdge = (tile: number, edgeCb: (to: number, cost: number) => void) => {
         const tx = tileIndexTx(tile)
         const ty = tileIndexTy(tile)
+
+        // a hero in the end zone is done with the level: from there it only goes to the rest of the zone, the next
+        // level often starting right there
+        const cb = isEndTile[tile]
+            ? (to: number, cost: number) => {
+                  isEndTile[to] && edgeCb(to, cost)
+              }
+            : edgeCb
+
+        if (!hasNaturalJumps[tile]) {
+            hasNaturalJumps[tile] = true
+
+            for (const jump of naturalJumps.jumpsFrom(tile)) {
+                addEdge(edges, jump.from, jump.to, jump.cost)
+                jumps.push(jump)
+            }
+        }
 
         for (let i = 0; i < 8; i++) {
             const to = tileIndexOf(tx + NEIGHBOUR_DX[i], ty + NEIGHBOUR_DY[i])
@@ -466,6 +494,7 @@ const computeProgressionLevelMap = (level: Level): ProgressionLevelMap | undefin
     }
 
     if (reachedTiles.length === 0) {
+        naturalJumps.destroy()
         return undefined
     }
 
@@ -543,6 +572,63 @@ const computeProgressionLevelMap = (level: Level): ProgressionLevelMap | undefin
             }
         })
     }
+
+    // third pass, the end reached: a tile gets at least the share of the shortest way it is from the end, which is
+    // its score on the way and never more elsewhere (from the start to it and on to the end is never shorter than
+    // the way). The tiles of another way to the end, or a jump to it, go up as they get closer to it
+    if (endReached && shortestLength > 0) {
+        const reverseEdges: Edges = {}
+
+        for (const tile of reachedTiles) {
+            forEachEdge(tile, (to, cost) => {
+                isReached[to] && addEdge(reverseEdges, to, tile, cost)
+            })
+        }
+
+        const toEnd: { [tileIndex: number]: number | undefined } = {}
+
+        for (const tileIndex of endTiles) {
+            if (isReached[tileIndex]) {
+                toEnd[tileIndex] = 0
+                heap.push(0, tileIndex)
+            }
+        }
+
+        while (heap.size() > 0) {
+            heap.pop(popped)
+            const distance = popped.distance
+            const tile = popped.tile
+
+            if (distance > (toEnd[tile] as number)) {
+                continue
+            }
+
+            const list = reverseEdges[tile]
+
+            if (list) {
+                for (let k = 0; k < list.length; k += 2) {
+                    const from = list[k]
+                    const known = toEnd[from]
+
+                    if (known === undefined || distance + list[k + 1] < known) {
+                        toEnd[from] = distance + list[k + 1]
+                        heap.push(distance + list[k + 1], from)
+                    }
+                }
+            }
+        }
+
+        for (const tileIndex of scoredTiles) {
+            const distance = toEnd[tileIndex]
+            const score = scores[tileIndex] as number
+
+            if (distance !== undefined && 1 - distance / shortestLength > score) {
+                scores[tileIndex] = 1 - distance / shortestLength
+            }
+        }
+    }
+
+    naturalJumps.destroy()
 
     for (const tileIndex of startTiles) {
         if (scores[tileIndex] !== undefined) scores[tileIndex] = 0
@@ -637,6 +723,7 @@ const computeProgressionLevelMap = (level: Level): ProgressionLevelMap | undefin
         tiles: scoredTiles,
         shortestLength: endReached ? shortestLength : 0,
         endReached,
+        endTiles,
         staticSlides: staticSlideProgressions,
     }
 
