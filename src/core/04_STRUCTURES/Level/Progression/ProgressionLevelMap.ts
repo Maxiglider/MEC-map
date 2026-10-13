@@ -123,6 +123,22 @@ const addEdge = (edges: Edges, from: number, to: number, cost: number) => {
     list.push(to, cost)
 }
 
+/**
+ * Every tile a rect reaches into, however little: a hero crossing a thin end rect, with no tile centre inside, has
+ * ended the level all along it
+ */
+const tilesTouchedByRect = (rect: { minX: number; minY: number; maxX: number; maxY: number }) => {
+    const tiles: number[] = []
+
+    for (let ty = worldToTile(rect.minY); ty <= worldToTile(rect.maxY); ty++) {
+        for (let tx = worldToTile(rect.minX); tx <= worldToTile(rect.maxX); tx++) {
+            tiles.push(tileIndexOf(tx, ty))
+        }
+    }
+
+    return tiles
+}
+
 const tilesOfBoxes = (boxes: SlideAreaBox[]) => {
     const tiles: number[] = []
     const has: { [tileIndex: number]: boolean | undefined } = {}
@@ -234,8 +250,8 @@ type StaticSlideTiles = { staticSlide: StaticSlide; entryTiles: number[]; exitTi
  * Computes the progression of a level from its start zone to its end zone, and keeps it for the level, replacing the
  * one it had. Undefined, and none kept, for a level without a start or without anything to reach.
  *
- * - The start zone is the tiles whose centre is in the start rect, the end zone the ones in the end rect and in the
- *   rect teleporting to the end. Without an end, the start of the next level is the end.
+ * - The start zone is the tiles whose centre is in the start rect, the end zone every tile the end rect and the rect
+ *   teleporting to the end reach into. Without an end, the start of the next level is the end.
  * - A hero goes from a practicable tile to the 8 around it, through the corner for a diagonal step: only pathing
  *   blockers walling both tiles it cuts between stop it.
  * - A static slide takes it from any tile of its entry to any tile of its exit, for the length between their middles.
@@ -267,14 +283,14 @@ const computeProgressionLevelMap = (level: Level): ProgressionLevelMap | undefin
     const terrain = createProgressionTerrain(level)
 
     const startTiles = tilesOfRect(start)
-    const endTiles: number[] = []
-    const isEndTile: { [tileIndex: number]: boolean | undefined } = {}
+    const endCandidates: number[] = []
+    const isEndCandidate: { [tileIndex: number]: boolean | undefined } = {}
 
     const addEndTiles = (tiles: number[]) => {
         for (const tileIndex of tiles) {
-            if (!isEndTile[tileIndex]) {
-                isEndTile[tileIndex] = true
-                endTiles.push(tileIndex)
+            if (!isEndCandidate[tileIndex]) {
+                isEndCandidate[tileIndex] = true
+                endCandidates.push(tileIndex)
             }
         }
     }
@@ -282,14 +298,33 @@ const computeProgressionLevelMap = (level: Level): ProgressionLevelMap | undefin
     const end = level.getEnd()
     const tpForEnd = level.getTpForEnd()
 
-    end && addEndTiles(tilesOfRect(end))
-    tpForEnd && addEndTiles(tilesOfRect(tpForEnd))
+    end && addEndTiles(tilesTouchedByRect(end))
+    tpForEnd && addEndTiles(tilesTouchedByRect(tpForEnd))
 
     if (!end && !tpForEnd) {
         const nextStart = getUdgLevels()
             .get(level.getId() + 1)
             ?.getStart()
         nextStart && addEndTiles(tilesOfRect(nextStart))
+    }
+
+    // a tile of the end zone no hero can be on (a death terrain the end rect reaches into) is not part of it, unless
+    // none of the zone is practicable: the end is then where the map puts it
+    const endTiles: number[] = []
+    const isEndTile: { [tileIndex: number]: boolean | undefined } = {}
+
+    for (const tileIndex of endCandidates) {
+        if (terrain.isPracticable(tileIndex)) {
+            isEndTile[tileIndex] = true
+            endTiles.push(tileIndex)
+        }
+    }
+
+    if (endTiles.length === 0) {
+        for (const tileIndex of endCandidates) {
+            isEndTile[tileIndex] = true
+            endTiles.push(tileIndex)
+        }
     }
 
     for (const tileIndex of startTiles) terrain.force(tileIndex)

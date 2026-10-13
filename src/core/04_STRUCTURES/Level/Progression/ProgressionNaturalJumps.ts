@@ -10,6 +10,12 @@ import { ProgressionTerrain, isPathingBlockedAt } from './ProgressionTerrain'
 /** The directions a hero is counted as sliding off a tile in */
 const NB_NATURAL_JUMP_DIRECTIONS = 32
 
+/**
+ * How far behind the centre of a tile a hero sliding off it in a direction comes from: from the tile before, on the
+ * ground, which has to be practicable. A slope climbed from a death terrain throws no one
+ */
+const RUN_UP = Constants.LARGEUR_CASE
+
 /** How far a hero slides on the ground from the centre of a tile, looking for the edge it jumps off */
 const MAX_GROUND_RUN = Constants.LARGEUR_CASE
 
@@ -27,8 +33,9 @@ const MIN_DROP_AROUND = 8
  * tick reading the height of the ground under the hero (GetLocationZ, the surface of the walkable destructables
  * included) and leaving it when the slope steepens downwards faster than the gravity pulls.
  *
- * From the centre of a slide tile, in every direction, at the slowest, the base and the fastest speed the slide speed
- * control allows: the hero runs on the ground up to a tile looking for the edge, flies, and lands. Only the jumps
+ * Through the centre of a slide tile, in every direction, at the slowest, the base and the fastest speed the slide
+ * speed control allows: the hero slides on the ground from the centre of the tile before, which it has to be able to
+ * be on, up to a tile past the centre looking for the edge, flies, and lands. Only the jumps
  * flying over a tile the hero could not be on otherwise and landing on a practicable one are kept, the closest
  * landing of each tile.
  *
@@ -74,8 +81,8 @@ export const createNaturalJumps = (terrain: ProgressionTerrain) => {
     }
 
     /**
-     * The jump of a hero leaving (x0, y0) in that direction at that speed, undefined when it stays on the ground, dies
-     * on it, is stopped, or flies over nothing a slide does not go through
+     * The jump of a hero going through (x0, y0) in that direction at that speed, undefined when it cannot come from
+     * behind, stays on the ground, dies on it, is stopped, or flies over nothing a slide does not go through
      */
     const simulate = (
         padTile: number,
@@ -89,11 +96,18 @@ export const createNaturalJumps = (terrain: ProgressionTerrain) => {
         const dx = step * cos
         const dy = step * sin
 
-        // the hero comes from behind, on the slope it is on
-        let lastZ = zAt(x0 - dx, y0 - dy)
-        let oldDiffZ = lastZ - zAt(x0 - 2 * dx, y0 - 2 * dy)
-        let x = x0 - dx
-        let y = y0 - dy
+        // the hero comes from the tile before, on the slope it is on there
+        const startX = x0 - RUN_UP * cos
+        const startY = y0 - RUN_UP * sin
+
+        if (!terrain.isPracticable(tileIndexOf(worldToTile(startX), worldToTile(startY)))) {
+            return undefined
+        }
+
+        let lastZ = zAt(startX - dx, startY - dy)
+        let oldDiffZ = lastZ - zAt(startX - 2 * dx, startY - 2 * dy)
+        let x = startX - dx
+        let y = startY - dy
 
         let height = 0
         let speedZ = 0
@@ -105,7 +119,8 @@ export const createNaturalJumps = (terrain: ProgressionTerrain) => {
         for (let tick = 0; tick < MAX_NATURAL_JUMP_TICKS; tick++) {
             x += dx
             y += dy
-            const distance = (tick + 1) * step
+            // from the centre of the tile
+            const distance = (tick + 1) * step - RUN_UP
 
             if (!globals.canSlideOverPathingBlockers && isPathingBlockedAt(x, y)) {
                 return undefined
@@ -137,13 +152,13 @@ export const createNaturalJumps = (terrain: ProgressionTerrain) => {
                 const jump: ProgressionJump = {
                     from: padTile,
                     to: tileIndex,
-                    cost: distance / Constants.LARGEUR_CASE,
+                    cost: Math.max(distance, step) / Constants.LARGEUR_CASE,
                     flownTiles,
                     flownRatios: [],
                 }
 
                 for (const flownDistance of flownDistances) {
-                    jump.flownRatios.push(flownDistance / distance)
+                    jump.flownRatios.push(distance > 0 ? Math.max(0, Math.min(1, flownDistance / distance)) : 0)
                 }
 
                 return jump
