@@ -131,7 +131,8 @@ const rebuildLevelTextTags = (levelId: number) => {
     for (const tileIndex of map.tiles) {
         const score = map.scores[tileIndex]
 
-        if (score === undefined) {
+        // the start and end zones, and what stagnates at them, go without: nothing to read there
+        if (score === undefined || score === 0 || score === 1) {
             continue
         }
 

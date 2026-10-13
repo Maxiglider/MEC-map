@@ -6,7 +6,7 @@ import { tileIndexOf, tileIndexTx, tileIndexTy, worldToTile } from '../../Visibi
 import type { Level } from '../Level'
 import type { SlideAreaBox, StaticSlide } from '../StaticSlide'
 import { computeProgressionJumps } from './ProgressionJumps'
-import { createProgressionTerrain } from './ProgressionTerrain'
+import { createProgressionTerrain, isPracticableKind } from './ProgressionTerrain'
 
 /**
  * The progression of a level: a score from 0 to 1 on every practicable tile a hero can reach from its start, 0 in
@@ -236,7 +236,7 @@ type StaticSlideTiles = { staticSlide: StaticSlide; entryTiles: number[]; exitTi
  * - A hero goes from a practicable tile to the 8 around it, through the corner for a diagonal step: only pathing
  *   blockers walling both tiles it cuts between stop it.
  * - A static slide takes it from any tile of its entry to any tile of its exit, for the length between their middles.
- *   Both areas count as practicable.
+ *   Both areas count as practicable, but for their tiles of a death terrain (death, burn, teleport).
  * - A jump pad throws it over the tiles it could not be on otherwise (see computeProgressionJumps).
  * - A portal mob is only taken when nothing else reaches where it leads: its arrival then gets the score of its
  *   departure, every tile under any place its arrival mob can be at.
@@ -292,12 +292,20 @@ const computeProgressionLevelMap = (level: Level): ProgressionLevelMap | undefin
     const edges: Edges = {}
 
     const staticSlideTiles: StaticSlideTiles[] = []
+
+    /** A tile of a static slide area, forced practicable unless its terrain kills: one MEC knows no terrain type of is kept */
+    const isStaticSlideAreaTile = (tileIndex: number) => {
+        const kind = terrain.kindAt(tileIndex)
+
+        return kind === undefined || isPracticableKind(kind)
+    }
     const staticSlides = level.staticSlides.getAll()
 
     for (const id of sortedIds(staticSlides)) {
         const staticSlide = staticSlides[id]
-        const entryTiles = tilesOfBoxes(staticSlide.getEntryBoxes())
-        const exitTiles = tilesOfBoxes(staticSlide.getExitBoxes())
+        // an area reaching over a death terrain does not save the hero there
+        const entryTiles = tilesOfBoxes(staticSlide.getEntryBoxes()).filter(tile => isStaticSlideAreaTile(tile))
+        const exitTiles = tilesOfBoxes(staticSlide.getExitBoxes()).filter(tile => isStaticSlideAreaTile(tile))
 
         if (entryTiles.length === 0 || exitTiles.length === 0) {
             continue
