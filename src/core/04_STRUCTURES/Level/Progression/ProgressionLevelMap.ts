@@ -11,9 +11,9 @@ import { createProgressionTerrain, isPracticableKind } from './ProgressionTerrai
 
 /**
  * The progression of a level: a score from 0 to 1 on every practicable tile a hero can reach from its start, 0 in
- * the start zone and 1 in the end zone, growing along the shortest way from one to the other, and along any longer way
- * the level has too. A tile a little off a way has about the score of where it leaves it: going to fetch a meteor or
- * to kill a monster hardly raises or lowers it.
+ * the start zone and 1 in the end zone, growing along the shortest way from one to the other, and along the longer ways
+ * the level has too. A tile off the ways has the score of where it leaves them: going to fetch a meteor or to kill a
+ * monster neither raises nor lowers it.
  *
  * Found again at every start of the level (Level.activate), from the most open terrain the level can have (see
  * createProgressionTerrain). Every machine computes it the same way at the same moment: the tiles are only ever
@@ -42,6 +42,17 @@ const SQRT2 = SquareRoot(2)
 const NEIGHBOUR_DX = [1, -1, 0, 0, 1, 1, -1, -1]
 const NEIGHBOUR_DY = [0, 0, 1, -1, 1, -1, 1, -1]
 const NEIGHBOUR_COST = [1, 1, 1, 1, SQRT2, SQRT2, SQRT2, SQRT2]
+
+/** The ways of a level looked for, the shortest one included */
+const MAX_WAYS = 4
+/** How far from a way found, in tiles, the ground is counted near it: the other side of a wide way is no other way */
+const WAY_BAND_LENGTH = 6
+/** How many times longer the ground near the ways found is counted, looking for another one */
+const WAY_BAND_COST = 4
+/** Under this many tiles away from the ways found, a way found again is none of its own: no other is left */
+const MIN_NEW_WAY_TILES = 3
+/** Under this rise of score from where it leaves the ways found to where it comes back, a way is a loop */
+const MIN_WAY_SCORE_GAIN = 0.01
 
 /** A binary heap of tiles by distance, the smaller tile index first on a tie: the same order on every machine */
 const createHeap = () => {
@@ -260,10 +271,12 @@ type StaticSlideTiles = { staticSlide: StaticSlide; entryTiles: number[]; exitTi
  * - A jump pad throws it over the tiles it could not be on otherwise (see computeProgressionJumps), and so does the
  *   ground it slides off (see createNaturalJumps).
  * - The end zone is where the level ends: nothing is reached through it, the next level often starting there.
- * - A tile from which the end is reached scores how far along it is of the shortest way going through it: from the start
- *   to it, out of from the start to it and on to the end. On the shortest way, its share of it; on a longer way, its
- *   share of that one, however much shorter another way is; a few tiles off a way, about the score of where it is
- *   left. Any other tile keeps the score of the closest tile of the way.
+ * - The other ways of the level are looked for too, each the shortest one again with the ground near the ways
+ *   already found counted longer: away from them, one goes from the score of where it leaves them to the one of
+ *   where it comes back, by its length. A way the heroes may take scores up along it, however much shorter another
+ *   one is.
+ * - Any other tile keeps the score of the closest tile of a way: going to fetch a meteor, into a dead end or back
+ *   behind the start neither raises nor lowers it.
  * - A portal mob is only taken when nothing else reaches where it leads: its arrival then gets the score of its
  *   departure, every tile under any place its arrival mob can be at.
  */
@@ -558,11 +571,11 @@ const computeProgressionLevelMap = (level: Level): ProgressionLevelMap | undefin
     }
 
     const shortestLength = distances[wayEnd as number] as number
-    const scores: { [tileIndex: number]: number | undefined } = {}
-    const scoredTiles: number[] = []
 
-    // second pass: the tiles of the shortest way scored by their distance, every other tile taking the score of the
-    // closest tile of the way it is reached from
+    // second pass: the tiles of the shortest way scored by their distance
+    const wayScores: { [tileIndex: number]: number | undefined } = {}
+    /** The tiles of a way having a score, in the order they got it */
+    const scoredWayTiles: number[] = []
     const wayTiles: number[] = []
     let wayTile: number | undefined = wayEnd
 
@@ -571,14 +584,199 @@ const computeProgressionLevelMap = (level: Level): ProgressionLevelMap | undefin
         wayTile = previous[wayTile]
     }
 
+    wayTiles.reverse()
+
+    for (const tileIndex of wayTiles) {
+        wayScores[tileIndex] = shortestLength > 0 ? Math.min(1, (distances[tileIndex] as number) / shortestLength) : 1
+        scoredWayTiles.push(tileIndex)
+    }
+
+    // the ground near the ways found: closer than WAY_BAND_LENGTH to one, with the score of the closest of its tiles
+    const bandDistances: { [tileIndex: number]: number | undefined } = {}
+    const bandScores: { [tileIndex: number]: number | undefined } = {}
+
+    const extendBand = (tiles: number[], tileScores: number[]) => {
+        for (let k = 0; k < tiles.length; k++) {
+            const tileIndex = tiles[k]
+
+            if (bandDistances[tileIndex] !== 0) {
+                bandDistances[tileIndex] = 0
+                bandScores[tileIndex] = tileScores[k]
+                heap.push(0, tileIndex)
+            }
+        }
+
+        while (heap.size() > 0) {
+            heap.pop(popped)
+            const distance = popped.distance
+            const tile = popped.tile
+
+            if (distance > (bandDistances[tile] as number)) {
+                continue
+            }
+
+            forEachEdge(tile, (to, cost) => {
+                const known = bandDistances[to]
+
+                if (
+                    isReached[to] &&
+                    distance + cost <= WAY_BAND_LENGTH &&
+                    (known === undefined || distance + cost < known)
+                ) {
+                    bandDistances[to] = distance + cost
+                    bandScores[to] = bandScores[tile]
+                    heap.push(distance + cost, to)
+                }
+            })
+        }
+    }
+
+    extendBand(
+        wayTiles,
+        wayTiles.map(tileIndex => wayScores[tileIndex] as number)
+    )
+
+    // third pass, the end reached: the other ways of the level, each the shortest one again with the ground near the
+    // ways already found made WAY_BAND_COST times longer. Where it goes away from them, it is scored from the score of
+    // where it leaves them to the one of where it comes back, by its length: a longer way the heroes may well take
+    // goes up as they go along it, however much shorter another one is. What comes back no further than where it
+    // left is a loop, or the other side of a wide way, and stays without
+    if (endReached && shortestLength > 0) {
+        for (let w = 1; w < MAX_WAYS; w++) {
+            const penalizedDistances: { [tileIndex: number]: number | undefined } = {}
+            const lengths: { [tileIndex: number]: number | undefined } = {}
+            const otherPrevious: { [tileIndex: number]: number | undefined } = {}
+
+            for (const tileIndex of startTiles) {
+                if (isReached[tileIndex]) {
+                    penalizedDistances[tileIndex] = 0
+                    lengths[tileIndex] = 0
+                    heap.push(0, tileIndex)
+                }
+            }
+
+            while (heap.size() > 0) {
+                heap.pop(popped)
+                const distance = popped.distance
+                const tile = popped.tile
+
+                if (distance > (penalizedDistances[tile] as number)) {
+                    continue
+                }
+
+                forEachEdge(tile, (to, cost) => {
+                    if (!isReached[to]) {
+                        return
+                    }
+
+                    const penalized = distance + (bandDistances[to] !== undefined ? cost * WAY_BAND_COST : cost)
+                    const known = penalizedDistances[to]
+
+                    if (known === undefined || penalized < known) {
+                        penalizedDistances[to] = penalized
+                        lengths[to] = (lengths[tile] as number) + cost
+                        otherPrevious[to] = tile
+                        heap.push(penalized, to)
+                    }
+                })
+            }
+
+            let otherEnd: number | undefined = undefined
+
+            for (const tileIndex of endTiles) {
+                const distance = penalizedDistances[tileIndex]
+
+                if (
+                    distance !== undefined &&
+                    (otherEnd === undefined || distance < (penalizedDistances[otherEnd] as number))
+                ) {
+                    otherEnd = tileIndex
+                }
+            }
+
+            const otherWay: number[] = []
+            let otherTile: number | undefined = otherEnd
+
+            while (otherTile !== undefined) {
+                otherWay.push(otherTile)
+                otherTile = otherPrevious[otherTile]
+            }
+
+            otherWay.reverse()
+
+            let nbNewTiles = 0
+
+            for (const tileIndex of otherWay) {
+                if (bandDistances[tileIndex] === undefined) {
+                    nbNewTiles++
+                }
+            }
+
+            // nothing new: no way is left
+            if (nbNewTiles < MIN_NEW_WAY_TILES) {
+                break
+            }
+
+            const newTiles: number[] = []
+            const newScores: number[] = []
+            let i = 0
+
+            while (i < otherWay.length) {
+                if (bandDistances[otherWay[i]] !== undefined) {
+                    i++
+                    continue
+                }
+
+                let j = i
+
+                while (j < otherWay.length && bandDistances[otherWay[j]] === undefined) {
+                    j++
+                }
+
+                // from the start or a way found, to the end or a way found
+                const before = i > 0 ? otherWay[i - 1] : undefined
+                const after = j < otherWay.length ? otherWay[j] : undefined
+                const fromScore = before !== undefined ? (bandScores[before] as number) : 0
+                const toScore = after !== undefined ? (bandScores[after] as number) : 1
+                const fromLength = before !== undefined ? (lengths[before] as number) : 0
+                const toLength = lengths[after !== undefined ? after : otherWay[otherWay.length - 1]] as number
+                const isWay = toScore - fromScore >= MIN_WAY_SCORE_GAIN && toLength > fromLength
+
+                for (let k = i; k < j; k++) {
+                    const tileIndex = otherWay[k]
+                    const score = isWay
+                        ? fromScore +
+                          ((toScore - fromScore) * ((lengths[tileIndex] as number) - fromLength)) /
+                              (toLength - fromLength)
+                        : fromScore
+
+                    if (isWay) {
+                        wayScores[tileIndex] = score
+                        scoredWayTiles.push(tileIndex)
+                    }
+
+                    // a loop too, not to be found again
+                    newTiles.push(tileIndex)
+                    newScores.push(score)
+                }
+
+                i = j
+            }
+
+            extendBand(newTiles, newScores)
+        }
+    }
+
+    // fourth pass: every other tile takes the score of the closest tile of a way it is reached from. Going to fetch a
+    // meteor, into a dead end or back behind the start neither raises nor lowers it
+    const scores: { [tileIndex: number]: number | undefined } = {}
+    const scoredTiles: number[] = []
     const closeness: { [tileIndex: number]: number | undefined } = {}
     const inheritedScores: { [tileIndex: number]: number | undefined } = {}
 
-    for (let k = wayTiles.length - 1; k >= 0; k--) {
-        const tileIndex = wayTiles[k]
+    for (const tileIndex of scoredWayTiles) {
         closeness[tileIndex] = 0
-        inheritedScores[tileIndex] =
-            shortestLength > 0 ? Math.min(1, (distances[tileIndex] as number) / shortestLength) : 1
+        inheritedScores[tileIndex] = wayScores[tileIndex]
         heap.push(0, tileIndex)
     }
 
@@ -609,61 +807,6 @@ const computeProgressionLevelMap = (level: Level): ProgressionLevelMap | undefin
                 heap.push(distance + cost, to)
             }
         })
-    }
-
-    // third pass, the end reached: a tile reaching it scores how far along it is of the shortest way going through
-    // it, start to tile out of start to tile to end. A longer way of the level then goes from 0 to 1 too, rather than
-    // being counted against the length of a shorter one
-    if (endReached && shortestLength > 0) {
-        const reverseEdges: Edges = {}
-
-        for (const tile of reachedTiles) {
-            forEachEdge(tile, (to, cost) => {
-                isReached[to] && addEdge(reverseEdges, to, tile, cost)
-            })
-        }
-
-        const toEnd: { [tileIndex: number]: number | undefined } = {}
-
-        for (const tileIndex of endTiles) {
-            if (isReached[tileIndex]) {
-                toEnd[tileIndex] = 0
-                heap.push(0, tileIndex)
-            }
-        }
-
-        while (heap.size() > 0) {
-            heap.pop(popped)
-            const distance = popped.distance
-            const tile = popped.tile
-
-            if (distance > (toEnd[tile] as number)) {
-                continue
-            }
-
-            const list = reverseEdges[tile]
-
-            if (list) {
-                for (let k = 0; k < list.length; k += 2) {
-                    const from = list[k]
-                    const known = toEnd[from]
-
-                    if (known === undefined || distance + list[k + 1] < known) {
-                        toEnd[from] = distance + list[k + 1]
-                        heap.push(distance + list[k + 1], from)
-                    }
-                }
-            }
-        }
-
-        for (const tileIndex of scoredTiles) {
-            const distanceToEnd = toEnd[tileIndex]
-            const distanceFromStart = distances[tileIndex] as number
-
-            if (distanceToEnd !== undefined && distanceFromStart + distanceToEnd > 0) {
-                scores[tileIndex] = Math.min(1, distanceFromStart / (distanceFromStart + distanceToEnd))
-            }
-        }
     }
 
     naturalJumps.destroy()
