@@ -431,12 +431,12 @@ export const initExecuteCommandMake_spawns = () => {
                 return true
             }
 
-            if (!(S2I(param2) > 0 && S2I(param2) <= 10)) {
-                Text.erP(escaper.getPlayer(), 'Delay must be > 0 and <= 10')
+            if (!(S2R(param2) >= 0 && S2R(param2) <= 10)) {
+                Text.erP(escaper.getPlayer(), 'Delay must be >= 0 and <= 10')
                 return true
             }
 
-            monsterSpawn.setInitialDelay(S2I(param2))
+            monsterSpawn.setInitialDelay(S2R(param2))
             Text.mkP(escaper.getPlayer(), 'Delay changed')
             return true
         },
