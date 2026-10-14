@@ -362,6 +362,9 @@ export class MonsterSpawn implements SpawnWalkOwner {
         MonsterSpawn.anyTrigId2MonsterSpawn.set(GetHandleId(this.tSpawn), this)
         TriggerRegisterTimerEvent(this.tSpawn, 1 / this.frequency, true)
         TriggerAddAction(this.tSpawn, MonsterSpawn_Actions)
+
+        // Additionally launch very now
+        TriggerExecute(this.tSpawn)
     }
 
     private stopSpawnTrigger() {
