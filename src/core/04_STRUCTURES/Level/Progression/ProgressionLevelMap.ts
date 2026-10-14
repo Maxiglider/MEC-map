@@ -11,8 +11,9 @@ import { createProgressionTerrain, isPracticableKind } from './ProgressionTerrai
 
 /**
  * The progression of a level: a score from 0 to 1 on every practicable tile a hero can reach from its start, 0 in
- * the start zone and 1 in the end zone, growing along the shortest way from one to the other. A tile off that way has
- * the score of where it leaves it: going to fetch a meteor or to kill a monster neither raises nor lowers it.
+ * the start zone and 1 in the end zone, growing along the shortest way from one to the other, and along any longer way
+ * the level has too. A tile a little off a way has about the score of where it leaves it: going to fetch a meteor or
+ * to kill a monster hardly raises or lowers it.
  *
  * Found again at every start of the level (Level.activate), from the most open terrain the level can have (see
  * createProgressionTerrain). Every machine computes it the same way at the same moment: the tiles are only ever
@@ -259,8 +260,10 @@ type StaticSlideTiles = { staticSlide: StaticSlide; entryTiles: number[]; exitTi
  * - A jump pad throws it over the tiles it could not be on otherwise (see computeProgressionJumps), and so does the
  *   ground it slides off (see createNaturalJumps).
  * - The end zone is where the level ends: nothing is reached through it, the next level often starting there.
- * - A tile off the shortest way keeps the score of the closest tile of the way, or the share of the way it is from the
- *   end when that is higher: a way of its own to the end, or a jump to it, scores up as it gets closer.
+ * - A tile from which the end is reached scores how far along it is of the shortest way going through it: from the start
+ *   to it, out of from the start to it and on to the end. On the shortest way, its share of it; on a longer way, its
+ *   share of that one, however much shorter another way is; a few tiles off a way, about the score of where it is
+ *   left. Any other tile keeps the score of the closest tile of the way.
  * - A portal mob is only taken when nothing else reaches where it leads: its arrival then gets the score of its
  *   departure, every tile under any place its arrival mob can be at.
  */
@@ -608,9 +611,9 @@ const computeProgressionLevelMap = (level: Level): ProgressionLevelMap | undefin
         })
     }
 
-    // third pass, the end reached: a tile gets at least the share of the shortest way it is from the end, which is
-    // its score on the way and never more elsewhere (from the start to it and on to the end is never shorter than
-    // the way). The tiles of another way to the end, or a jump to it, go up as they get closer to it
+    // third pass, the end reached: a tile reaching it scores how far along it is of the shortest way going through
+    // it, start to tile out of start to tile to end. A longer way of the level then goes from 0 to 1 too, rather than
+    // being counted against the length of a shorter one
     if (endReached && shortestLength > 0) {
         const reverseEdges: Edges = {}
 
@@ -654,11 +657,11 @@ const computeProgressionLevelMap = (level: Level): ProgressionLevelMap | undefin
         }
 
         for (const tileIndex of scoredTiles) {
-            const distance = toEnd[tileIndex]
-            const score = scores[tileIndex] as number
+            const distanceToEnd = toEnd[tileIndex]
+            const distanceFromStart = distances[tileIndex] as number
 
-            if (distance !== undefined && 1 - distance / shortestLength > score) {
-                scores[tileIndex] = 1 - distance / shortestLength
+            if (distanceToEnd !== undefined && distanceFromStart + distanceToEnd > 0) {
+                scores[tileIndex] = Math.min(1, distanceFromStart / (distanceFromStart + distanceToEnd))
             }
         }
     }
