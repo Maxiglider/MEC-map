@@ -1,10 +1,12 @@
 import { createTimer } from 'Utils/mapUtils'
 import { Constants } from 'core/01_libraries/Constants'
+import { Text } from 'core/01_libraries/Text'
+import { Natives } from 'core/wc3_natives_unsecured/Natives'
 import { Timer } from 'w3ts'
 import { getUdgEscapers, getUdgLevels } from '../../../../../globals'
 import type { Escaper } from '../../Escaper/Escaper'
 import { tileIndexOf, tileIndexTx, tileIndexTy, tileToWorldCenter } from '../../Visibility/TileCoordinates'
-import { getProgressionLevelMap, onProgressionLevelMapChanged } from './ProgressionLevelMap'
+import { getProgressionLevelMap, getProgressionTiming, onProgressionLevelMapChanged } from './ProgressionLevelMap'
 
 /**
  * -debugProgression: the score of every practicable tile of the level, in percent to a tenth, written on it in the
@@ -243,11 +245,41 @@ const rebuildLevelTextTags = (levelId: number) => {
     refreshLocalVisibility()
 }
 
+/** Local: how long the last computation of the level's progression took on this machine, told to that player */
+const tellTiming = (playerId: number, levelId: number) => {
+    const timing = getProgressionTiming(levelId)
+
+    if (!timing) {
+        return
+    }
+
+    Text.mkP(
+        Natives.UPlayer(playerId),
+        string.format(
+            'Progression of level %d computed in %.0f ms: %d tiles, including %.0f ms of natural jumps (%d simulations)',
+            levelId,
+            timing.seconds * 1000,
+            timing.nbTiles,
+            timing.naturalJumpsSeconds * 1000,
+            timing.nbNaturalJumpSimulations
+        )
+    )
+}
+
 onProgressionLevelMapChanged(levelId => {
     if (timer) {
         rebuildLevelTextTags(levelId)
+
+        for (let playerId = 0; playerId < Constants.NB_PLAYERS_MAX; playerId++) {
+            debugPlayers[playerId] && tellTiming(playerId, levelId)
+        }
     }
 })
+
+/** Local: told to the player of the escaper, for the level it is in */
+export const tellProgressionTiming = (escaper: Escaper) => {
+    tellTiming(GetPlayerId(escaper.getPlayer()), getUdgLevels().getCurrentLevel(escaper).getId())
+}
 
 /** How many text tags the debug holds, every level included */
 export const getProgressionDebugTextTagCount = () => nbTextTags

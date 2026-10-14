@@ -14,6 +14,7 @@ import { GetMirrorEscaper } from '../../04_STRUCTURES/Escaper/Escaper_functions'
 import {
     getProgressionDebugTextTagCount,
     setProgressionDebugEnabled,
+    tellProgressionTiming,
 } from '../../04_STRUCTURES/Level/Progression/ProgressionDebug'
 import { METEOR_CHEAT } from '../../04_STRUCTURES/Meteor/Meteor'
 import { MeteorFunctions } from '../../04_STRUCTURES/Meteor/Meteor_functions'
@@ -1387,6 +1388,7 @@ export const initExecuteCommandCheat = () => {
                 escaper.getPlayer(),
                 `Debug progression ${enabled ? 'enabled' : 'disabled'} (${getProgressionDebugTextTagCount()} text tags)`
             )
+            enabled && tellProgressionTiming(escaper)
 
             return true
         },

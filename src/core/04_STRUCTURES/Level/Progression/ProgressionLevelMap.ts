@@ -281,7 +281,17 @@ type StaticSlideTiles = { staticSlide: StaticSlide; entryTiles: number[]; exitTi
  *   departure, every tile under any place its arrival mob can be at.
  */
 export const calculateProgressionLevelMap = (level: Level): ProgressionLevelMap | undefined => {
+    const startTime = os.clock()
+    lastNaturalJumpsStats = { seconds: 0, nbSimulations: 0 }
     const map = computeProgressionLevelMap(level)
+
+    progressionTimings[level.getId()] = {
+        seconds: os.clock() - startTime,
+        nbTiles: map ? map.tiles.length : 0,
+        naturalJumpsSeconds: lastNaturalJumpsStats.seconds,
+        nbNaturalJumpSimulations: lastNaturalJumpsStats.nbSimulations,
+    }
+
     notifyProgressionLevelMapChanged(level.getId())
 
     return map
@@ -545,6 +555,7 @@ const computeProgressionLevelMap = (level: Level): ProgressionLevelMap | undefin
     }
 
     if (reachedTiles.length === 0) {
+        lastNaturalJumpsStats = naturalJumps.getStats()
         naturalJumps.destroy()
         return undefined
     }
@@ -809,6 +820,7 @@ const computeProgressionLevelMap = (level: Level): ProgressionLevelMap | undefin
         })
     }
 
+    lastNaturalJumpsStats = naturalJumps.getStats()
     naturalJumps.destroy()
 
     for (const tileIndex of startTiles) {
@@ -914,6 +926,22 @@ const computeProgressionLevelMap = (level: Level): ProgressionLevelMap | undefin
 }
 
 const progressionLevelMaps: { [levelId: number]: ProgressionLevelMap | undefined } = {}
+
+/**
+ * Local: how long the last computation of a level's progression took on this machine, its natural jumps included.
+ * Told by the debug only, nothing synced may read it: the clock of each machine is its own
+ */
+export type ProgressionTiming = {
+    seconds: number
+    nbTiles: number
+    naturalJumpsSeconds: number
+    nbNaturalJumpSimulations: number
+}
+
+const progressionTimings: { [levelId: number]: ProgressionTiming | undefined } = {}
+let lastNaturalJumpsStats = { seconds: 0, nbSimulations: 0 }
+
+export const getProgressionTiming = (levelId: number) => progressionTimings[levelId]
 
 /** Told the id of a level whose progression was computed again or dropped, on every machine at once */
 const progressionLevelMapListeners: ((levelId: number) => void)[] = []

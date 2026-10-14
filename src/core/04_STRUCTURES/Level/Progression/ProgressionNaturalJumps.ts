@@ -46,6 +46,9 @@ const MIN_DROP_AROUND = 8
  */
 export const createNaturalJumps = (terrain: ProgressionTerrain) => {
     const location = Location(0, 0)
+    // local: the time it takes, told by the debug only
+    let seconds = 0
+    let nbSimulations = 0
     const centreZCache: { [tileIndex: number]: number | undefined } = {}
 
     const zAt = (x: number, y: number) => {
@@ -96,6 +99,7 @@ export const createNaturalJumps = (terrain: ProgressionTerrain) => {
         step: number,
         gravity: number
     ): number | undefined => {
+        nbSimulations++
         const dx = step * cos
         const dy = step * sin
 
@@ -162,6 +166,14 @@ export const createNaturalJumps = (terrain: ProgressionTerrain) => {
 
     /** The natural jumps from that tile, none from a tile that is not a practicable slide */
     const jumpsFrom = (padTile: number): ProgressionJump[] => {
+        const startTime = os.clock()
+        const jumps = computeJumpsFrom(padTile)
+        seconds += os.clock() - startTime
+
+        return jumps
+    }
+
+    const computeJumpsFrom = (padTile: number): ProgressionJump[] => {
         const jumps: ProgressionJump[] = []
         const slideTerrain = terrain.terrainTypeAt(padTile)
 
@@ -276,6 +288,8 @@ export const createNaturalJumps = (terrain: ProgressionTerrain) => {
 
     return {
         jumpsFrom,
+        /** Local: how long the jumps took to find, and how many flights were followed */
+        getStats: () => ({ seconds, nbSimulations }),
         destroy: () => RemoveLocation(location),
     }
 }
