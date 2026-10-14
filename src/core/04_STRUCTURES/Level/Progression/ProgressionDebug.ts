@@ -29,6 +29,12 @@ const DEBUG_TEXT_HALF_WIDTH = 24
 /** Closer than this many tiles to the end zone, the scores of 100% are written too: where the level ends shows */
 const NEAR_END_TILES = 5
 /**
+ * Past this many tiles written the same score, the next ones go without: a way going back through other levels
+ * spreads into their dead ends, tiles by the thousand stagnating at a score, which would take the text tags of the
+ * tiles worth reading. The tiles get theirs closest to the way first
+ */
+const MAX_TEXT_TAGS_PER_SCORE = 200
+/**
  * Around the camera target, the half width and half height of the area whose text tags are set again the first time
  * they are in it: the game seems to leave blank some of the permanent text tags made away from the camera.
  */
@@ -188,12 +194,22 @@ const rebuildLevelTextTags = (levelId: number) => {
         }
     }
 
+    // by text: how many tiles are written it
+    const nbTextTagsByText: { [text: string]: number | undefined } = {}
+
     for (const tileIndex of map.tiles) {
         const score = map.scores[tileIndex]
 
         // the start zone and what stagnates at it go without, and so does what stagnates at the end away from it:
         // nothing to read there
         if (score === undefined || score === 0 || (score === 1 && !isNearEnd[tileIndex])) {
+            continue
+        }
+
+        const text = string.format('%.1f%%', score * 100)
+        const nbSameText = nbTextTagsByText[text] ?? 0
+
+        if (nbSameText >= MAX_TEXT_TAGS_PER_SCORE) {
             continue
         }
 
@@ -205,10 +221,10 @@ const rebuildLevelTextTags = (levelId: number) => {
         }
 
         nbTextTags++
+        nbTextTagsByText[text] = nbSameText + 1
         SetTextTagPermanent(textTag, true)
         SetTextTagVisibility(textTag, false)
         // the color is each player's: given by the machine showing them
-        const text = string.format('%.1f%%', score * 100)
         const x = tileToWorldCenter(tileIndexTx(tileIndex)) - DEBUG_TEXT_HALF_WIDTH
         const y = tileToWorldCenter(tileIndexTy(tileIndex))
         SetTextTagTextBJ(textTag, text, DEBUG_FONT_SIZE)
