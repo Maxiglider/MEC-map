@@ -19,6 +19,9 @@ const RUN_UP = Constants.LARGEUR_CASE
 /** How far a hero slides on the ground from the centre of a tile, looking for the edge it jumps off */
 const MAX_GROUND_RUN = Constants.LARGEUR_CASE
 
+/** The step the line of a jump is read at, from its tile to its farthest landing */
+const LINE_STEP = 16
+
 /** Past this many gravity ticks a jump is counted as never landing */
 const MAX_NATURAL_JUMP_TICKS = 2000
 
@@ -33,11 +36,11 @@ const MIN_DROP_AROUND = 8
  * tick reading the height of the ground under the hero (GetLocationZ, the surface of the walkable destructables
  * included) and leaving it when the slope steepens downwards faster than the gravity pulls.
  *
- * Through the centre of a slide tile, in every direction, at the slowest, the base and the fastest speed the slide
- * speed control allows: the hero slides on the ground from the centre of the tile before, which it has to be able to
- * be on, up to a tile past the centre looking for the edge, flies, and lands. Only the jumps
- * flying over a tile the hero could not be on otherwise and landing on a practicable one are kept, the closest
- * landing of each tile.
+ * Through the centre of a slide tile, in every direction: the hero slides on the ground from the centre of the tile
+ * before, which it has to be able to be on, up to a tile past the centre looking for the edge, flies, and lands. The
+ * fastest speed the slide speed control allows lands the farthest, the slowest one leaving the ground the closest,
+ * and the speeds between anywhere between on the same line: every practicable tile there is a landing, past a tile
+ * the hero could not be on otherwise. The closest landing of each tile is kept.
  *
  * Computed tile by tile when asked: only the tiles the heroes can reach are read, once.
  */
@@ -81,29 +84,24 @@ export const createNaturalJumps = (terrain: ProgressionTerrain) => {
     }
 
     /**
-     * The jump of a hero going through (x0, y0) in that direction at that speed, undefined when it cannot come from
-     * behind, stays on the ground, dies on it, is stopped, or flies over nothing a slide does not go through
+     * How far from (x0, y0), in that direction at that speed, a hero coming from behind lands after leaving the
+     * ground: where the ground meets it again, or where a pathing blocker stops it in the air and it falls.
+     * Undefined when it stays on the ground, dies on it, is stopped there, or never lands.
      */
-    const simulate = (
-        padTile: number,
+    const simulateLanding = (
         x0: number,
         y0: number,
         cos: number,
         sin: number,
         step: number,
         gravity: number
-    ): ProgressionJump | undefined => {
+    ): number | undefined => {
         const dx = step * cos
         const dy = step * sin
 
         // the hero comes from the tile before, on the slope it is on there
         const startX = x0 - RUN_UP * cos
         const startY = y0 - RUN_UP * sin
-
-        if (!terrain.isPracticable(tileIndexOf(worldToTile(startX), worldToTile(startY)))) {
-            return undefined
-        }
-
         let lastZ = zAt(startX - dx, startY - dy)
         let oldDiffZ = lastZ - zAt(startX - 2 * dx, startY - 2 * dy)
         let x = startX - dx
@@ -112,9 +110,6 @@ export const createNaturalJumps = (terrain: ProgressionTerrain) => {
         let height = 0
         let speedZ = 0
         let tookOff = false
-        const flownTiles: number[] = []
-        const flownDistances: number[] = []
-        let lastFlownTile = -1
 
         for (let tick = 0; tick < MAX_NATURAL_JUMP_TICKS; tick++) {
             x += dx
@@ -123,7 +118,7 @@ export const createNaturalJumps = (terrain: ProgressionTerrain) => {
             const distance = (tick + 1) * step - RUN_UP
 
             if (!globals.canSlideOverPathingBlockers && isPathingBlockedAt(x, y)) {
-                return undefined
+                return tookOff ? Math.max(0, distance - step) : undefined
             }
 
             const tileIndex = tileIndexOf(worldToTile(x), worldToTile(y))
@@ -145,23 +140,7 @@ export const createNaturalJumps = (terrain: ProgressionTerrain) => {
                 }
             } else if (tookOff) {
                 // back on the ground
-                if (flownTiles.length === 0 || tileIndex === padTile || !terrain.isPracticable(tileIndex)) {
-                    return undefined
-                }
-
-                const jump: ProgressionJump = {
-                    from: padTile,
-                    to: tileIndex,
-                    cost: Math.max(distance, step) / Constants.LARGEUR_CASE,
-                    flownTiles,
-                    flownRatios: [],
-                }
-
-                for (const flownDistance of flownDistances) {
-                    jump.flownRatios.push(distance > 0 ? Math.max(0, Math.min(1, flownDistance / distance)) : 0)
-                }
-
-                return jump
+                return distance
             } else {
                 if (distance > MAX_GROUND_RUN || !terrain.isPracticable(tileIndex)) {
                     return undefined
@@ -171,15 +150,6 @@ export const createNaturalJumps = (terrain: ProgressionTerrain) => {
                     speedZ = oldDiffZ + gravity
                     height = -diffZ + speedZ
                     tookOff = height > 1
-                }
-            }
-
-            if (height > 1 && tileIndex !== lastFlownTile) {
-                lastFlownTile = tileIndex
-
-                if (!terrain.isPracticable(tileIndex)) {
-                    flownTiles.push(tileIndex)
-                    flownDistances.push(distance)
                 }
             }
 
@@ -201,6 +171,7 @@ export const createNaturalJumps = (terrain: ProgressionTerrain) => {
 
         const gravity = slideTerrain.getGravity() || Gravity.GetGravity()
         const baseStep = RAbsBJ(slideTerrain.getSlideSpeed()) * GRAVITY_EVERY_N_PERIOD * Constants.SLIDE_PERIOD
+        // from the slowest to the fastest: the first one leaving the ground lands the closest, the fastest the farthest
         const steps = globals.slideSpeedControl
             ? [baseStep * globals.slideSpeedControlMin, baseStep, baseStep * globals.slideSpeedControlMax]
             : [baseStep]
@@ -215,28 +186,84 @@ export const createNaturalJumps = (terrain: ProgressionTerrain) => {
             const cos = Cos(angle)
             const sin = Sin(angle)
 
-            for (const step of steps) {
-                if (step < 1) {
+            // a slope climbed from a death terrain throws no one
+            if (!terrain.isPracticable(tileIndexOf(worldToTile(x0 - RUN_UP * cos), worldToTile(y0 - RUN_UP * sin)))) {
+                continue
+            }
+
+            const fastestStep = steps[steps.length - 1]
+
+            if (fastestStep < 1) {
+                continue
+            }
+
+            const farthest = simulateLanding(x0, y0, cos, sin, fastestStep, gravity)
+
+            if (farthest === undefined) {
+                continue
+            }
+
+            // the slowest speed leaving the ground, the speeds between landing between
+            let closest = farthest
+
+            for (let k = 0; k < steps.length - 1; k++) {
+                const landing = steps[k] >= 1 ? simulateLanding(x0, y0, cos, sin, steps[k], gravity) : undefined
+
+                if (landing !== undefined) {
+                    closest = Math.min(landing, farthest)
+                    break
+                }
+            }
+
+            // along the line, every practicable tile between the closest and the farthest landing, past a tile the
+            // hero could not be on otherwise
+            const flownTiles: number[] = []
+            const flownDistances: number[] = []
+            let lastTile = -1
+
+            for (let distance = 0; distance <= farthest + LINE_STEP / 2; distance += LINE_STEP) {
+                const along = Math.min(distance, farthest)
+                const tileIndex = tileIndexOf(worldToTile(x0 + along * cos), worldToTile(y0 + along * sin))
+                const isPracticable = terrain.isPracticable(tileIndex)
+
+                if (tileIndex !== lastTile) {
+                    lastTile = tileIndex
+
+                    if (!isPracticable) {
+                        flownTiles.push(tileIndex)
+                        flownDistances.push(along)
+                    }
+                }
+
+                if (!isPracticable || flownTiles.length === 0 || along < closest || tileIndex === padTile) {
                     continue
                 }
 
-                const jump = simulate(padTile, x0, y0, cos, sin, step, gravity)
+                const cost = Math.max(along, fastestStep) / Constants.LARGEUR_CASE
+                const previous = jumpByLanding[tileIndex]
 
-                if (!jump) {
+                if (previous && previous.cost <= cost) {
                     continue
                 }
 
-                const previous = jumpByLanding[jump.to]
+                const jump: ProgressionJump = {
+                    from: padTile,
+                    to: tileIndex,
+                    cost,
+                    flownTiles: [],
+                    flownRatios: [],
+                }
 
-                if (previous && previous.cost <= jump.cost) {
-                    continue
+                for (let k = 0; k < flownTiles.length; k++) {
+                    jump.flownTiles.push(flownTiles[k])
+                    jump.flownRatios.push(along > 0 ? Math.max(0, Math.min(1, flownDistances[k] / along)) : 0)
                 }
 
                 if (!previous) {
-                    landings.push(jump.to)
+                    landings.push(tileIndex)
                 }
 
-                jumpByLanding[jump.to] = jump
+                jumpByLanding[tileIndex] = jump
             }
         }
 
