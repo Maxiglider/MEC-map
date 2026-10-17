@@ -45,7 +45,7 @@ export const getMonsterWidgetZ = (w: widget) => {
     return BlzGetUnitZ(u) + GetUnitFlyHeight(u)
 }
 
-/** Where it faces, which turns the kill rect it carries */
+/** Where it faces, which turns the hitbox it carries */
 export const getMonsterWidgetFacing = (w: widget) => {
     const monster = getMonsterOfDestructable(w)
     return monster ? monster.getDestructableFacing() : GetUnitFacing(w as unit)

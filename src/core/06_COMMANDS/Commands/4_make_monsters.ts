@@ -836,10 +836,10 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterKillRectDimensions(setmkrd) <monsterLabel> <width> <height>
+    //-setMonsterHitboxSize(setmhs) <monsterLabel> <width> <height>
     registerCommand({
-        name: 'setMonsterKillRectDimensions',
-        alias: ['setmkrd'],
+        name: 'setMonsterHitboxSize',
+        alias: ['setmhs'],
         group,
         argDescription: '<monsterLabel> <width> <height>',
         description:
@@ -863,10 +863,10 @@ export const initExecuteCommandMake_monsters = () => {
                 return true
             }
 
-            if (getUdgMonsterTypes().getByLabel(param1)?.setKillRectDimensions(width, height)) {
-                Text.mkP(escaper.getPlayer(), 'kill rectangle dimensions changed for this monster type')
+            if (getUdgMonsterTypes().getByLabel(param1)?.setHitboxSize(width, height)) {
+                Text.mkP(escaper.getPlayer(), 'hitbox size changed for this monster type')
             } else {
-                Text.erP(escaper.getPlayer(), 'the kill rectangle dimensions have to be minimum 32x32')
+                Text.erP(escaper.getPlayer(), 'the hitbox size have to be minimum 32x32')
             }
             return true
         },
@@ -903,7 +903,7 @@ export const initExecuteCommandMake_monsters = () => {
         group,
         argDescription: '<monsterLabel> <offsetX> <offsetY> | clicks(c)',
         description:
-            'Moves the hitbox (collision circle and kill rect) of a monster type whose model is not centred on its unit: along the X and Y of the map, whatever the facing of the monster. 0 0 to remove it. ' +
+            'Moves the hitbox (collision circle and hitbox) of a monster type whose model is not centred on its unit: along the X and Y of the map, whatever the facing of the monster. 0 0 to remove it. ' +
             'With "clicks": click a monster of your making level, then where the centre of its collision circle goes, until -stop',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
             if (nbParam === 1 && (param1 === 'clicks' || param1 === 'c')) {
@@ -1017,7 +1017,7 @@ export const initExecuteCommandMake_monsters = () => {
         group,
         argDescription: '<monsterLabel> <boolean>',
         description:
-            'The monsters of an obstacle type kill nobody: a sliding hero glides along them instead of going through, keeping its facing, and is pushed to their edge when they come onto it. Their shape is their immolation circle, and their kill rect if they have one',
+            'The monsters of an obstacle type kill nobody: a sliding hero glides along them instead of going through, keeping its facing, and is pushed to their edge when they come onto it. Their shape is their immolation circle, and their hitbox if they have one',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam !== 2 || !IsBoolString(param2)) {
                 return USAGE
@@ -1184,14 +1184,14 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-removeMonsterKillRectDimensions(remmkrd) <monsterLabel> <width> <height>
+    //-removeMonsterHitboxSize(remmh) <monsterLabel> <width> <height>
     registerCommand({
-        name: 'removeMonsterKillRectDimensions',
-        alias: ['remmkrd'],
+        name: 'removeMonsterHitbox',
+        alias: ['remmh'],
         group,
         argDescription: '<monsterLabel>',
         description:
-            'Remove kill rectangle dimensions of a monster (the corresponding monster units will no longer kills through a rectangle zone)',
+            'Removes hitbox of a monster (the corresponding monster units will no longer kills through a rectangle zone)',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam !== 1) {
                 return true
@@ -1203,14 +1203,11 @@ export const initExecuteCommandMake_monsters = () => {
                 return true
             }
 
-            if (monsterType.getKillRectDimensions()) {
-                monsterType.removeKillRectDimensions()
-                Text.mkP(escaper.getPlayer(), 'kill rectangle dimensions removed for this monster type')
+            if (monsterType.getHitboxSize()) {
+                monsterType.removeHitboxSize()
+                Text.mkP(escaper.getPlayer(), 'hitbox removed for this monster type')
             } else {
-                Text.erP(
-                    escaper.getPlayer(),
-                    'the kill rectangle dimensions already does not exists for this monster type'
-                )
+                Text.erP(escaper.getPlayer(), 'the hitbox already does not exists for this monster type')
             }
             return true
         },

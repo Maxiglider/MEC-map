@@ -5,7 +5,7 @@ import { Constants } from '../../01_libraries/Constants'
 import { DrawLine, setLineAlpha } from '../../01_libraries/Draw_lines'
 import { Text } from '../../01_libraries/Text'
 import { requestContactChunksRebuild } from '../../04_STRUCTURES/Monster/ContactChunks'
-import { computeKillRectCorners } from '../../04_STRUCTURES/Monster/KillRectGeometry'
+import { computeHitboxCorners } from '../../04_STRUCTURES/Monster/HitboxGeometry'
 import { Monster } from '../../04_STRUCTURES/Monster/Monster'
 import { MONSTER_NEAR_DIFF_MAX } from '../../04_STRUCTURES/Monster/MonsterArray'
 import { MonsterNoMove } from '../../04_STRUCTURES/Monster/MonsterNoMove'
@@ -17,11 +17,11 @@ import { Make } from '../Make/Make'
 
 /** How often the circle is put back under the cursor */
 const FOLLOW_PERIOD = 0.01
-/** The circle shown for a monster type without immolation, whose offset still moves its kill rect */
+/** The circle shown for a monster type without immolation, whose offset still moves its hitbox */
 const MIN_CIRCLE_RADIUS = 16
 const RECT_LINE_COLOR = 'yellow'
-/** As the lines -debugCollisions draws the kill rect of a monster that moves with */
-const MOVING_KILL_RECT_LINE_WIDTH = 1
+/** As the lines -debugCollisions draws the hitbox of a monster that moves with */
+const MOVING_HITBOX_LINE_WIDTH = 1
 
 /**
  * -setMonsterHitboxOffset clicks: a first click picks a monster of the making level, a second one is where the centre
@@ -29,7 +29,7 @@ const MOVING_KILL_RECT_LINE_WIDTH = 1
  * -cancel between the two clicks lets the monster go.
  *
  * Between the two clicks, a collision circle of the size of the monster's follows the cursor of the maker - or, for
- * an immobile monster with a kill rect, that rect drawn in yellow. It is made on every machine, a handle made on some
+ * an immobile monster with a hitbox, that rect drawn in yellow. It is made on every machine, a handle made on some
  * machines only desyncing the game, and seen on the maker's only; and it is moved on the maker's machine alone, from
  * where its cursor is there and then: what is only drawn changes nothing of the game, so the cursor need not travel
  * through the network to everybody first.
@@ -39,12 +39,12 @@ export class MakeMonsterHitboxOffset extends Make {
     private circle: effect | null = null
     private circleZOffset = 0
     private followTimer: Timer | null = null
-    /** For a monster with a kill rect, the rect shown instead of the circle */
+    /** For a monster with a hitbox, the rect shown instead of the circle */
     private rectLines: lightning[] = []
     private rectAngle = 0
     private rectWidth = 0
     private rectLength = 0
-    /** The real kill rect of the monster, hidden from the maker while the rect follows its cursor */
+    /** The real hitbox of the monster, hidden from the maker while the rect follows its cursor */
     private hiddenKillRegion: RectangleRegion | null = null
 
     constructor(maker: unit) {
@@ -96,24 +96,24 @@ export class MakeMonsterHitboxOffset extends Make {
 
         this.monster = monster
 
-        const dimensions = monsterType.getKillRectDimensions()
+        const dimensions = monsterType.getHitboxSize()
         const killRegion = monster.getKillRegion()
         if (monster instanceof MonsterNoMove && killRegion && dimensions) {
             // drawn as its own, which the maker no longer sees meanwhile: one rect to place, not two
             this.createRect(
-                monster.getKillRectAngle(),
+                monster.getHitboxAngle(),
                 dimensions.width,
                 dimensions.height,
                 killRegion.getDefaultDebugLineWidth()
             )
             this.hiddenKillRegion = killRegion
             killRegion.setDebugHiddenForPlayer(this.makerOwner, true)
-            Text.mkP(this.makerOwner, 'click where the centre of its kill rect goes, -cancel to let it go')
+            Text.mkP(this.makerOwner, 'click where the centre of its hitbox goes, -cancel to let it go')
         } else if (dimensions && monster.u) {
-            // the kill rect a monster that moves carries, turned as it faces now; its own lines are hidden with its
+            // the hitbox a monster that moves carries, turned as it faces now; its own lines are hidden with its
             // circle just below
-            this.createRect(GetUnitFacing(monster.u), dimensions.width, dimensions.height, MOVING_KILL_RECT_LINE_WIDTH)
-            Text.mkP(this.makerOwner, 'click where the centre of its kill rect goes, -cancel to let it go')
+            this.createRect(GetUnitFacing(monster.u), dimensions.width, dimensions.height, MOVING_HITBOX_LINE_WIDTH)
+            Text.mkP(this.makerOwner, 'click where the centre of its hitbox goes, -cancel to let it go')
         } else {
             this.createCircle(monsterType.getImmolationRadius())
             Text.mkP(this.makerOwner, 'click where the centre of its collision circle goes, -cancel to let it go')
@@ -127,7 +127,7 @@ export class MakeMonsterHitboxOffset extends Make {
     }
 
     /**
-     * Its kill rect drawn in yellow, turned as the monster's and as thick as its own: four lines made on every machine,
+     * Its hitbox drawn in yellow, turned as the monster's and as thick as its own: four lines made on every machine,
      * lightnings being handles too, and seen by the maker alone
      */
     private createRect = (angle: number, width: number, length: number, lineWidth: number) => {
@@ -135,7 +135,7 @@ export class MakeMonsterHitboxOffset extends Make {
         this.rectWidth = width
         this.rectLength = length
 
-        const corners = computeKillRectCorners(this.orderX, this.orderY, angle, width, length)
+        const corners = computeHitboxCorners(this.orderX, this.orderY, angle, width, length)
         const isMaker = GetLocalPlayer() === this.makerOwner
 
         for (let i = 0; i < 4; i++) {
@@ -156,7 +156,7 @@ export class MakeMonsterHitboxOffset extends Make {
     }
 
     private placeRect = (x: number, y: number) => {
-        const corners = computeKillRectCorners(x, y, this.rectAngle, this.rectWidth, this.rectLength)
+        const corners = computeHitboxCorners(x, y, this.rectAngle, this.rectWidth, this.rectLength)
 
         for (let i = 0; i < this.rectLines.length; i++) {
             const next = (i + 1) % 4

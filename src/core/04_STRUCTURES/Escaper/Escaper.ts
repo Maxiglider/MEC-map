@@ -75,8 +75,8 @@ import { Level } from '../Level/Level'
 import { DEPART_PAR_DEFAUT } from '../Level/StartAndEnd'
 import { StaticSlide } from '../Level/StaticSlide'
 import { METEOR_NORMAL, udg_meteors } from '../Meteor/Meteor'
+import { computeHitboxCorners } from '../Monster/HitboxGeometry'
 import { isImmolationSystemEnabled } from '../Monster/Immolation_system'
-import { computeKillRectCorners } from '../Monster/KillRectGeometry'
 import { isRaceAutoreviveActive } from '../RaceMode/RaceMode'
 import { isDeathTerrain, isTeleportTerrain, type TerrainType } from '../TerrainType/TerrainType'
 import { TerrainTypeSlide } from '../TerrainType/TerrainTypeSlide'
@@ -90,7 +90,7 @@ import { heroHitboxReach, setHeroBoxAt, squaredDistanceHeroBoxToPoint } from './
 
 const SHOW_REVIVE_EFFECTS = false
 
-/** How the hitbox of a hero (-setHeroBaseHitboxSize) is drawn by -debugCollisions, as the kill rects of the monsters */
+/** How the hitbox of a hero (-setHeroBaseHitboxSize) is drawn by -debugCollisions, as the hitboxes of the monsters */
 const HITBOX_LANDMARK_LINE_COLOR = 'green'
 const HITBOX_LANDMARK_LINE_WIDTH = 1
 /** How long a hero revived by an ally stays still, playing its revive animation */
@@ -3710,7 +3710,7 @@ export class Escaper extends EscaperMake {
         const hitbox = globals.heroBaseHitbox
         if (hitbox && this.hitboxLandmarkLines.length === 4) {
             // its length along where it looks, its width across
-            const corners = computeKillRectCorners(
+            const corners = computeHitboxCorners(
                 this.getHeroX(),
                 this.getHeroY(),
                 this.getHeroFacing(),
@@ -3753,10 +3753,10 @@ export class Escaper extends EscaperMake {
         for (const [_, monster] of pairs(udg_monsters)) {
             monster.refreshCollisionLandmark()
         }
-        // the kill rects of the doors standing closed
+        // the hitboxes of the doors standing closed
         getUdgLevels().forAll(level => {
             for (const keyAndDoor of level.keyAndDoors.getAll()) {
-                keyAndDoor.refreshKillRectLandmark()
+                keyAndDoor.refreshHitboxLandmark()
             }
         })
 

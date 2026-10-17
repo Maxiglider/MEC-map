@@ -68,8 +68,8 @@ export const noMonsterAnimation = (): MonsterAnimation => ({
 /** As far as a monster may be asked to see: a little over the widest sight the game gives a unit of its own */
 export const MAX_MONSTER_SIGHT = 2000
 
-/** The smallest side of a kill rect: a RectangleRegion needs 31 from one corner to the next */
-export const KILL_RECT_MINIMUM_SIZE = 32
+/** The smallest side of a hitbox: a RectangleRegion needs 31 from one corner to the next */
+export const HITBOX_MINIMUM_SIZE = 32
 
 /** As many variations as a destructable type may be told to have (-setMonsterVariations) */
 export const MAX_DESTRUCTABLE_VARIATIONS = 32
@@ -107,7 +107,7 @@ export class MonsterType {
     private maxLife: number
     private height: number
     private createTerrainLabel?: string
-    private killRectDimensions?: { width: number; height: number }
+    private hitboxSize?: { width: number; height: number }
     /**
      * What its monsters stand as. A destructable cannot be given an order: its monsters can only be immobile ones,
      * standing as their destructable without a unit (see Monster.createDestructable).
@@ -125,7 +125,7 @@ export class MonsterType {
     /**
      * An obstacle kills nobody: a sliding hero glides along it instead of going through, the way it does along a wall,
      * and is pushed to its edge when it comes onto the hero. Its shape is the one a contact has: its immolation circle,
-     * and its kill rect if it has one.
+     * and its hitbox if it has one.
      */
     private obstacle = false
 
@@ -505,25 +505,25 @@ export class MonsterType {
         return I2S(S2I(immoStr)) ?? ''
     }
 
-    setKillRectDimensions = (width: number, height: number): boolean => {
+    setHitboxSize = (width: number, height: number): boolean => {
         // below that, the RectangleRegion the immobile monsters kill through cannot be made
-        if (width < KILL_RECT_MINIMUM_SIZE || height < KILL_RECT_MINIMUM_SIZE) {
+        if (width < HITBOX_MINIMUM_SIZE || height < HITBOX_MINIMUM_SIZE) {
             return false
         }
 
-        this.killRectDimensions = { width, height }
+        this.hitboxSize = { width, height }
         this.refresh()
 
         return true
     }
 
-    removeKillRectDimensions = (): void => {
-        this.killRectDimensions = undefined
+    removeHitboxSize = (): void => {
+        this.hitboxSize = undefined
         this.refresh()
     }
 
-    getKillRectDimensions = (): { width: number; height: number } | undefined => {
-        return this.killRectDimensions
+    getHitboxSize = (): { width: number; height: number } | undefined => {
+        return this.hitboxSize
     }
 
     /** 0, 0 to have none */
@@ -720,14 +720,9 @@ export class MonsterType {
         if (animation !== '') {
             display = display + space + 'anim(' + animation + ')'
         }
-        if (this.killRectDimensions) {
+        if (this.hitboxSize) {
             display =
-                display +
-                space +
-                'killRect_' +
-                I2S(R2I(this.killRectDimensions.width)) +
-                'x' +
-                I2S(R2I(this.killRectDimensions.height))
+                display + space + 'hitbox_' + I2S(R2I(this.hitboxSize.width)) + 'x' + I2S(R2I(this.hitboxSize.height))
         }
         if (this.hasHitboxOffset()) {
             display =
@@ -823,10 +818,10 @@ export class MonsterType {
             output['animationTag'] = tag
         }
 
-        if (this.killRectDimensions) {
-            output['killRectDimensions'] = {
-                width: this.killRectDimensions.width,
-                height: this.killRectDimensions.height,
+        if (this.hitboxSize) {
+            output['hitboxSize'] = {
+                width: this.hitboxSize.width,
+                height: this.hitboxSize.height,
             }
         }
 

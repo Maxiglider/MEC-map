@@ -30,8 +30,8 @@ export class MakeGetDoorAndKeyInfo extends Make {
             const red = udg_colorCode[Constants.RED]
             const space = '   '
             const at = (x: number, y: number) => I2S(R2I(x)) + ' ' + I2S(R2I(y))
-            // the kill rect this door has, where it stands
-            const killRectHere = (r: { minX: number; minY: number; maxX: number; maxY: number } | null) =>
+            // the hitbox this door has, where it stands
+            const hitboxHere = (r: { minX: number; minY: number; maxX: number; maxY: number } | null) =>
                 r ? ' (here ' + I2S(R2I(r.maxX - r.minX)) + ' x ' + I2S(R2I(r.maxY - r.minY)) + ')' : ''
 
             Text.DisplayLineToPlayer(this.makerOwner)
@@ -45,9 +45,9 @@ export class MakeGetDoorAndKeyInfo extends Make {
                     door.destructableTypeId +
                     "'" +
                     space +
-                    'Kill rect: ' +
-                    (door.killRectWidth !== null ? door.killRectWidth + ' x ' + door.killRectHeight : 'auto') +
-                    killRectHere(kad.getKillRect())
+                    'Hitbox: ' +
+                    (door.hitboxWidth !== null ? door.hitboxWidth + ' x ' + door.hitboxHeight : 'auto') +
+                    hitboxHere(kad.getHitbox())
             )
             show(
                 grey +

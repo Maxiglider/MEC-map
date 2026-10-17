@@ -10,24 +10,24 @@ import type { Level } from '../Level/Level'
 import { DoorType, KeyForDoorType } from './KeyAndDoorTypes'
 
 /**
- * How near to its door a hero carrying the key opens it: measured from the door's long sides (its kill rect's),
+ * How near to its door a hero carrying the key opens it: measured from the door's long sides (its hitbox's),
  * across the door only. Past its ends, it doesn't open.
  */
 export const DOOR_OPEN_DISTANCE = 128 * 3
 /** How near to a door or a key a click picks it (to delete it) */
 export const KEY_AND_DOOR_NEAR_DISTANCE = 128
 const CHECK_PERIOD = 0.05
-/** How its kill rect is drawn by -debugCollisions: as the kill rects of the immobile monsters */
-const KILL_RECT_LINE_COLOR = 'green'
-const KILL_RECT_LINE_WIDTH = 1
+/** How its hitbox is drawn by -debugCollisions: as the hitboxes of the immobile monsters */
+const HITBOX_LINE_COLOR = 'green'
+const HITBOX_LINE_WIDTH = 1
 
 type Rect = { minX: number; minY: number; maxX: number; maxY: number }
 const inside = (r: Rect, x: number, y: number) => x >= r.minX && x <= r.maxX && y >= r.minY && y <= r.maxY
 /** Where a hero carrying the key opens the door: as long as the door, and DOOR_OPEN_DISTANCE out from its long sides */
-const openZoneOf = (killRect: Rect, runsAlongY: boolean): Rect =>
+const openZoneOf = (hitbox: Rect, runsAlongY: boolean): Rect =>
     !runsAlongY
-        ? { ...killRect, minY: killRect.minY - DOOR_OPEN_DISTANCE, maxY: killRect.maxY + DOOR_OPEN_DISTANCE }
-        : { ...killRect, minX: killRect.minX - DOOR_OPEN_DISTANCE, maxX: killRect.maxX + DOOR_OPEN_DISTANCE }
+        ? { ...hitbox, minY: hitbox.minY - DOOR_OPEN_DISTANCE, maxY: hitbox.maxY + DOOR_OPEN_DISTANCE }
+        : { ...hitbox, minX: hitbox.minX - DOOR_OPEN_DISTANCE, maxX: hitbox.maxX + DOOR_OPEN_DISTANCE }
 
 /** The angle doors are made with: the one the World Editor gives gates (their fixed rotation shows them anyway) */
 const DOOR_FACING = 270
@@ -37,13 +37,13 @@ const DOOR_FACING = 270
  * or vertical whatever angle it is made with), so doors have no angle of their own, and the terrain around them
  * doesn't tell. An item is put on the ground every PROBE_STEP along x and along y through the door's centre, before
  * the door is made and after: where it is pushed away after only, the door blocks. The door stands along the axis
- * where it blocks the most, and its footprint gives its kill rect when its kind has no dimensions.
+ * where it blocks the most, and its footprint gives its hitbox when its kind has no dimensions.
  */
 const PROBE_STEP = 16
 const PROBE_REACH = 512
 const PROBE_ITEM_TYPE = FourCC('wolg')
-/** The smallest side of a measured kill rect */
-const MIN_KILL_RECT_SIDE = 32
+/** The smallest side of a measured hitbox */
+const MIN_HITBOX_SIDE = 32
 let probe: item | null = null
 
 const isBlockedGround = (x: number, y: number) => {
@@ -83,11 +83,11 @@ const extentOf = (before: boolean[], after: boolean[]) => {
             count++
         }
     }
-    // at least MIN_KILL_RECT_SIDE, centred on the door when it blocks nothing there
-    if (max - min < MIN_KILL_RECT_SIDE) {
+    // at least MIN_HITBOX_SIDE, centred on the door when it blocks nothing there
+    if (max - min < MIN_HITBOX_SIDE) {
         const middle = (min + max) / 2
-        min = middle - MIN_KILL_RECT_SIDE / 2
-        max = middle + MIN_KILL_RECT_SIDE / 2
+        min = middle - MIN_HITBOX_SIDE / 2
+        max = middle + MIN_HITBOX_SIDE / 2
     }
     return { min, max, count }
 }
@@ -129,7 +129,7 @@ let lastId = 0
 /**
  * A door and the one key that opens it, as the old Polar Escape maps had them. The key is an item a hero picks up
  * and carries; carried near its door, it opens it (the door's opening animation, as a gate) and is used up. A
- * hero who dies carrying it drops it back where it was. While the door stands closed, its kill rect kills the
+ * hero who dies carrying it drops it back where it was. While the door stands closed, its hitbox kills the
  * heroes in it, and the door blocks the way as any gate does. Both are made again, the door closed and the key in
  * place, each time the level starts.
  *
@@ -152,9 +152,9 @@ export class KeyAndDoor {
 
     private door: destructable | null = null
     private key: item | null = null
-    private killRect: Rect | null = null
-    /** Its kill rect drawn while the door stands closed, by -debugCollisions */
-    private killRectLines: lightning[] = []
+    private hitbox: Rect | null = null
+    /** Its hitbox drawn while the door stands closed, by -debugCollisions */
+    private hitboxLines: lightning[] = []
     private openZone: Rect | null = null
     private opened = false
     /** The escaper carrying the key, shown in its hand as a meteor is */
@@ -196,17 +196,16 @@ export class KeyAndDoor {
         this.key = this.keyType ? (CreateItem(FourCC(this.keyType.itemTypeId), this.keyX, this.keyY) ?? null) : null
         this.opened = false
 
-        // the kill rect along the door (width along it, height across it), the way the door blocks the ground: the
+        // the hitbox along the door (width along it, height across it), the way the door blocks the ground: the
         // kind's dimensions centred on it, else the door's own footprint
         const { runsAlongY } = footprint
-        const { killRectWidth, killRectHeight } = this.doorType
+        const { hitboxWidth, hitboxHeight } = this.doorType
         const along = runsAlongY ? footprint.y : footprint.x
         const across = runsAlongY ? footprint.x : footprint.y
-        const [alongMin, alongMax] =
-            killRectWidth !== null ? [-killRectWidth / 2, killRectWidth / 2] : [along.min, along.max]
+        const [alongMin, alongMax] = hitboxWidth !== null ? [-hitboxWidth / 2, hitboxWidth / 2] : [along.min, along.max]
         const [acrossMin, acrossMax] =
-            killRectHeight !== null ? [-killRectHeight / 2, killRectHeight / 2] : [across.min, across.max]
-        this.killRect = runsAlongY
+            hitboxHeight !== null ? [-hitboxHeight / 2, hitboxHeight / 2] : [across.min, across.max]
+        this.hitbox = runsAlongY
             ? {
                   minX: this.doorX + acrossMin,
                   maxX: this.doorX + acrossMax,
@@ -220,8 +219,8 @@ export class KeyAndDoor {
                   maxY: this.doorY + acrossMax,
               }
 
-        this.openZone = openZoneOf(this.killRect, runsAlongY)
-        this.refreshKillRectLandmark()
+        this.openZone = openZoneOf(this.hitbox, runsAlongY)
+        this.refreshHitboxLandmark()
 
         standing[this.id] = this
         if (!checkTimer) {
@@ -250,24 +249,24 @@ export class KeyAndDoor {
         this.key && RemoveItem(this.key)
         this.door = null
         this.key = null
-        this.killRect = null
+        this.hitbox = null
         this.openZone = null
-        this.refreshKillRectLandmark()
+        this.refreshHitboxLandmark()
         delete standing[this.id]
     }
 
     /**
-     * Its kill rect drawn in green while the door stands closed and -debugCollisions is on. The lines are made on every
+     * Its hitbox drawn in green while the door stands closed and -debugCollisions is on. The lines are made on every
      * machine as soon as one player shows the landmarks, a handle made on some machines only desyncing the game, and
      * seen only where they are shown.
      */
-    refreshKillRectLandmark = () => {
-        for (const line of this.killRectLines) {
+    refreshHitboxLandmark = () => {
+        for (const line of this.hitboxLines) {
             DestroyLightning(line)
         }
-        this.killRectLines = []
+        this.hitboxLines = []
 
-        const r = this.getKillRect()
+        const r = this.getHitbox()
         if (!r || !isAnyoneDisplayingCollisionLandmarks()) {
             return
         }
@@ -278,10 +277,10 @@ export class KeyAndDoor {
 
         for (let i = 0; i < 4; i++) {
             const next = (i + 1) % 4
-            const line = DrawLine(xs[i], ys[i], xs[next], ys[next], KILL_RECT_LINE_COLOR, KILL_RECT_LINE_WIDTH)
+            const line = DrawLine(xs[i], ys[i], xs[next], ys[next], HITBOX_LINE_COLOR, HITBOX_LINE_WIDTH)
             if (line) {
                 !isShownHere && setLineAlpha(line, 0)
-                this.killRectLines.push(line)
+                this.hitboxLines.push(line)
             }
         }
     }
@@ -302,7 +301,7 @@ export class KeyAndDoor {
     getKeyItem = () => this.key
 
     /** The rect killing heroes while the door stands closed (-debugCollisions draws it), null once opened or off the map */
-    getKillRect = () => (this.opened ? null : this.killRect)
+    getHitbox = () => (this.opened ? null : this.hitbox)
 
     /** Opens the door as a gate opens (its key, if any, used up): from its key, or from a map's trigger */
     open = () => {
@@ -313,7 +312,7 @@ export class KeyAndDoor {
         this.key && RemoveItem(this.key)
         this.key = null
         this.opened = true
-        this.refreshKillRectLandmark()
+        this.refreshHitboxLandmark()
 
         const sound = CreateSound('Sound\\Interface\\BattleNetDoorsStereo2.wav', false, true, true, 10, 10, 'SpellsEAX')
         if (sound) {
@@ -325,7 +324,7 @@ export class KeyAndDoor {
     }
 
     check = () => {
-        if (this.opened || !this.door || !this.killRect || !this.openZone) {
+        if (this.opened || !this.door || !this.hitbox || !this.openZone) {
             return
         }
 
@@ -352,7 +351,7 @@ export class KeyAndDoor {
             this.setCarrier(carrierId)
         }
 
-        // the closed door kills the heroes in its kill rect
+        // the closed door kills the heroes in its hitbox
         for (let id = 0; id < Constants.NB_ESCAPERS; id++) {
             const escaper = escapers.get(id)
             const hero = escaper?.getHero()
@@ -361,7 +360,7 @@ export class KeyAndDoor {
                 hero &&
                 escaper.isAlive() &&
                 !escaper.isGodModeOn() &&
-                inside(this.killRect, GetUnitX(hero), GetUnitY(hero))
+                inside(this.hitbox, GetUnitX(hero), GetUnitY(hero))
             ) {
                 escaper.kill()
             }
@@ -408,7 +407,7 @@ export class KeyAndDoor {
         return inside(r, this.doorX, this.doorY) || (!!this.keyType && inside(r, this.keyX, this.keyY))
     }
 
-    /** Gone for good: off the map and its level, and its kill rect no longer drawn (-debugCollisions) */
+    /** Gone for good: off the map and its level, and its hitbox no longer drawn (-debugCollisions) */
     destroy = () => {
         this.remove()
         this.level?.keyAndDoors.removeKeyAndDoor(this.id)

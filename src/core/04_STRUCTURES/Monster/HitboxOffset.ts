@@ -3,7 +3,7 @@
  * monster type (-setMonsterHitboxOffset), along the X and Y of the map. It does not turn with the unit: a model seen
  * off its unit is off by as much, the same way, whatever its facing.
  *
- * Read by everything that touches a monster: the contact check, the obstacles a hero glides along, the kill rect of an
+ * Read by everything that touches a monster: the contact check, the obstacles a hero glides along, the hitbox of an
  * immobile monster, and the circles of -debugCollisions.
  */
 

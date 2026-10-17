@@ -131,8 +131,10 @@ export class MonsterTypeArray extends BaseArray<MonsterType> {
             if (mt.shadow === false) {
                 monsterType.setShadow(false)
             }
-            if (mt.killRectDimensions) {
-                monsterType.setKillRectDimensions(mt.killRectDimensions.width, mt.killRectDimensions.height)
+            // killRectDimensions: its name in the game data saved before it was called the hitbox
+            const hitboxSize = mt.hitboxSize ?? mt.killRectDimensions
+            if (hitboxSize) {
+                monsterType.setHitboxSize(hitboxSize.width, hitboxSize.height)
             }
             if (mt.hitboxOffset) {
                 monsterType.setHitboxOffset(mt.hitboxOffset.x, mt.hitboxOffset.y)

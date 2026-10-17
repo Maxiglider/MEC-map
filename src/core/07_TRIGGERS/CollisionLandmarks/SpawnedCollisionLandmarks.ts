@@ -1,8 +1,8 @@
 import { udg_spawned_monster_units, udg_spawned_monsters } from '../../../../globals'
 import { GetLocZ } from '../../../Utils/LocationUtils'
 import { DrawLine, setLineAlpha } from '../../01_libraries/Draw_lines'
+import { computeHitboxCorners } from '../../04_STRUCTURES/Monster/HitboxGeometry'
 import { hitboxCenter } from '../../04_STRUCTURES/Monster/HitboxOffset'
-import { computeKillRectCorners } from '../../04_STRUCTURES/Monster/KillRectGeometry'
 import {
     collisionLandmarkZOffset,
     createCollisionLandmark,
@@ -36,11 +36,11 @@ const landmarks: { [spawnedMonsterId: number]: effect } = {}
 /** How far below its unit each landmark stands, so that its circle lies at the unit's feet */
 const zOffsets: { [spawnedMonsterId: number]: number } = {}
 
-/** The kill rect each one carries, for a type that has one: four lines turned with its facing */
-const killRectLines: { [spawnedMonsterId: number]: lightning[] } = {}
+/** The hitbox each one carries, for a type that has one: four lines turned with its facing */
+const hitboxLines: { [spawnedMonsterId: number]: lightning[] } = {}
 
-const KILL_RECT_LINE_COLOR = 'green'
-const KILL_RECT_LINE_WIDTH = 1
+const HITBOX_LINE_COLOR = 'green'
+const HITBOX_LINE_WIDTH = 1
 
 const drop = (spawnedMonsterId: number) => {
     const landmark = landmarks[spawnedMonsterId]
@@ -50,12 +50,12 @@ const drop = (spawnedMonsterId: number) => {
         delete zOffsets[spawnedMonsterId]
     }
 
-    const lines = killRectLines[spawnedMonsterId]
+    const lines = hitboxLines[spawnedMonsterId]
     if (lines !== undefined) {
         for (const line of lines) {
             DestroyLightning(line)
         }
-        delete killRectLines[spawnedMonsterId]
+        delete hitboxLines[spawnedMonsterId]
     }
 }
 
@@ -63,7 +63,7 @@ export const destroySpawnedCollisionLandmarks = () => {
     for (const [spawnedMonsterId, _] of pairs(landmarks)) {
         drop(spawnedMonsterId)
     }
-    for (const [spawnedMonsterId, _] of pairs(killRectLines)) {
+    for (const [spawnedMonsterId, _] of pairs(hitboxLines)) {
         drop(spawnedMonsterId)
     }
 }
@@ -76,7 +76,7 @@ export const refreshSpawnedCollisionLandmarks = () => {
             drop(spawnedMonsterId)
         }
     }
-    for (const [spawnedMonsterId, _] of pairs(killRectLines)) {
+    for (const [spawnedMonsterId, _] of pairs(hitboxLines)) {
         if (!udg_spawned_monster_units[spawnedMonsterId]) {
             drop(spawnedMonsterId)
         }
@@ -90,10 +90,10 @@ export const refreshSpawnedCollisionLandmarks = () => {
         // a lookup of this unit on this machine, which decides nothing by itself
         const monsterType = udg_spawned_monsters[GetHandleId(spawnedUnit)]
         const radius = monsterType?.getImmolationRadius() ?? 0
-        const killRect = monsterType?.getKillRectDimensions()
+        const hitbox = monsterType?.getHitboxSize()
 
         // a unit removed or hidden since takes no more contact, and shows no landmark either
-        if (GetUnitTypeId(spawnedUnit) === 0 || IsUnitHidden(spawnedUnit) || (radius <= 0 && !killRect)) {
+        if (GetUnitTypeId(spawnedUnit) === 0 || IsUnitHidden(spawnedUnit) || (radius <= 0 && !hitbox)) {
             drop(spawnedMonsterId)
             continue
         }
@@ -107,17 +107,17 @@ export const refreshSpawnedCollisionLandmarks = () => {
         }
 
         // made on every machine as soon as one player shows the landmarks, seen only where they are shown
-        if (killRect && !killRectLines[spawnedMonsterId] && isAnyoneDisplayingCollisionLandmarks()) {
+        if (hitbox && !hitboxLines[spawnedMonsterId] && isAnyoneDisplayingCollisionLandmarks()) {
             const isShownHere = isLocallyDisplayingCollisionLandmarks()
             const lines: lightning[] = []
             for (let i = 0; i < 4; i++) {
-                const line = DrawLine(0, 0, 1, 1, KILL_RECT_LINE_COLOR, KILL_RECT_LINE_WIDTH)
+                const line = DrawLine(0, 0, 1, 1, HITBOX_LINE_COLOR, HITBOX_LINE_WIDTH)
                 if (line) {
                     !isShownHere && setLineAlpha(line, 0)
                     lines.push(line)
                 }
             }
-            killRectLines[spawnedMonsterId] = lines
+            hitboxLines[spawnedMonsterId] = lines
         }
     }
 }
@@ -149,23 +149,23 @@ export const moveSpawnedCollisionLandmarks = () => {
         )
     }
 
-    for (const [spawnedMonsterId, lines] of pairs(killRectLines)) {
+    for (const [spawnedMonsterId, lines] of pairs(hitboxLines)) {
         const spawnedUnit = udg_spawned_monster_units[spawnedMonsterId]
         const monsterType = spawnedUnit ? udg_spawned_monsters[GetHandleId(spawnedUnit)] : undefined
-        const killRect = monsterType?.getKillRectDimensions()
+        const hitbox = monsterType?.getHitboxSize()
 
-        if (!spawnedUnit || GetUnitTypeId(spawnedUnit) === 0 || !monsterType || !killRect) {
+        if (!spawnedUnit || GetUnitTypeId(spawnedUnit) === 0 || !monsterType || !hitbox) {
             continue
         }
 
         // centred on its hitbox, turned with its facing, as the contact check sees it
         const center = hitboxCenter(spawnedUnit, monsterType.getHitboxOffsetX(), monsterType.getHitboxOffsetY())
-        const corners = computeKillRectCorners(
+        const corners = computeHitboxCorners(
             center.x,
             center.y,
             GetUnitFacing(spawnedUnit),
-            killRect.width,
-            killRect.height
+            hitbox.width,
+            hitbox.height
         )
         for (let i = 0; i < lines.length; i++) {
             const next = (i + 1) % 4

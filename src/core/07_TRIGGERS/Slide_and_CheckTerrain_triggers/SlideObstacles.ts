@@ -11,8 +11,8 @@ import {
 } from '../../04_STRUCTURES/Escaper/HeroHitbox'
 import type { ChunkEntry } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { forEachMonsterAround } from '../../04_STRUCTURES/Monster/ContactChunks'
+import { hitboxPushedPoint, pushOutOfHitbox } from '../../04_STRUCTURES/Monster/HitboxGeometry'
 import { hitboxCenter } from '../../04_STRUCTURES/Monster/HitboxOffset'
-import { killRectPushedPoint, pushOutOfKillRect } from '../../04_STRUCTURES/Monster/KillRectGeometry'
 import {
     getMonsterWidgetFacing,
     getMonsterWidgetZ,
@@ -26,7 +26,7 @@ import type { MutablePoint } from '../../04_STRUCTURES/Region/RectangleRegion'
  *
  * The step the slide was about to make is ended at the edge of every obstacle it goes into, the edge being where the
  * collision circle of the hero would touch the shape a contact has: the immolation circle of the monster, and its
- * kill rect if it has one. Its end is taken straight out of the circle, from the centre: the part of the step going
+ * hitbox if it has one. Its end is taken straight out of the circle, from the centre: the part of the step going
  * into the obstacle is lost and the part going along it is kept, so a hero coming at it sideways goes round it, and
  * one coming at it head on stops against it. An obstacle that moves onto the hero pushes it the same way, to its edge
  * and no further.
@@ -97,31 +97,31 @@ const avoidObstacle = (entry: ChunkEntry) => {
         point.y = pushedOutOfRect.y
     }
 
-    // the kill rect an obstacle that moves carries: centred on its hitbox, turned with its facing, as for a contact
-    if (entry.killRectLength > 0) {
+    // the hitbox an obstacle that moves carries: centred on its hitbox, turned with its facing, as for a contact
+    if (entry.hitboxLength > 0) {
         const center = hitboxCenter(unit, entry.offsetX, entry.offsetY)
         const centerX = center.x
         const centerY = center.y
 
         if (
-            pushOutOfKillRect(
+            pushOutOfHitbox(
                 centerX,
                 centerY,
                 getMonsterWidgetFacing(unit),
-                entry.killRectWidth,
-                entry.killRectLength,
+                entry.hitboxWidth,
+                entry.hitboxLength,
                 point.x,
                 point.y,
                 queried.heroRadius
             )
         ) {
-            point.x = killRectPushedPoint.x
-            point.y = killRectPushedPoint.y
+            point.x = hitboxPushedPoint.x
+            point.y = hitboxPushedPoint.y
         }
     }
 }
 
-/** The obstacle box when the hitbox of the hero is tested against a kill rect, so that nothing is made each time */
+/** The obstacle box when the hitbox of the hero is tested against a hitbox, so that nothing is made each time */
 const obstacleBox: OrientedBox = { cx: 0, cy: 0, ux: 1, uy: 0, halfU: 0, halfV: 0 }
 
 /** Moves the point, and the box of the hero standing there, by what heroBoxPush says */
@@ -133,7 +133,7 @@ const applyPush = (point: MutablePoint) => {
 
 /**
  * The same with the hitbox of the hero, a rectangle turned with it: moved the least for it to clear each shape, its
- * circle and its kill rect, the way the circle of the hero is put back at the edge.
+ * circle and its hitbox, the way the circle of the hero is put back at the edge.
  */
 const avoidObstacleWithHitbox = (entry: ChunkEntry, unit: widget, point: MutablePoint) => {
     if (entry.reach > 0) {
@@ -146,14 +146,14 @@ const avoidObstacleWithHitbox = (entry: ChunkEntry, unit: widget, point: Mutable
         heroBoxTouchesOrientedBox(obstacleBox) && applyPush(point)
     }
 
-    if (entry.killRectLength > 0) {
+    if (entry.hitboxLength > 0) {
         const center = hitboxCenter(unit, entry.offsetX, entry.offsetY)
         heroBoxTouchesRotatedRect(
             center.x,
             center.y,
             getMonsterWidgetFacing(unit),
-            entry.killRectWidth,
-            entry.killRectLength
+            entry.hitboxWidth,
+            entry.hitboxLength
         ) && applyPush(point)
     }
 }

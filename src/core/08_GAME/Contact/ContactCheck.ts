@@ -12,8 +12,8 @@ import {
 } from '../../04_STRUCTURES/Escaper/HeroHitbox'
 import type { ChunkEntry } from '../../04_STRUCTURES/Monster/ContactChunks'
 import { forEachMonsterAround, MAX_SWEPT_STEP } from '../../04_STRUCTURES/Monster/ContactChunks'
+import { hitboxHalfDiagonal, squaredDistanceStepToHitbox } from '../../04_STRUCTURES/Monster/HitboxGeometry'
 import { hitboxCenter } from '../../04_STRUCTURES/Monster/HitboxOffset'
-import { killRectHalfDiagonal, squaredDistanceStepToKillRect } from '../../04_STRUCTURES/Monster/KillRectGeometry'
 import { getMonsterWidgetFacing, isMonsterWidgetStanding } from '../../04_STRUCTURES/Monster/MonsterWidget'
 import type { RectangleRegion } from '../../04_STRUCTURES/Region/RectangleRegion'
 import { previewKillingEffect } from '../Death/AsyncKillingEffects'
@@ -278,7 +278,7 @@ const addTouchedIfThere = (context: ContactContext, candidate: widget, kind: num
 }
 
 /**
- * Whether the collision circle of the hero touches the kill rect of a monster on its way, whatever the angle of the
+ * Whether the collision circle of the hero touches the hitbox of a monster on its way, whatever the angle of the
  * rect. Rejected on its bounding box first, before anything is multiplied.
  */
 const touchesKillRegion = (context: ContactContext, killRegion: RectangleRegion) => {
@@ -303,43 +303,37 @@ const touchesKillRegion = (context: ContactContext, killRegion: RectangleRegion)
     )
 }
 
-/** The kill rect of an immobile monster as a box, when a hitbox is tested against it */
+/** The hitbox of an immobile monster as a box, when a hitbox is tested against it */
 const killRegionBox: OrientedBox = { cx: 0, cy: 0, ux: 1, uy: 0, halfU: 0, halfV: 0 }
 
 /**
- * Whether the collision circle of the hero touches, on its way, the kill rect a monster that moves carries: centred
+ * Whether the collision circle of the hero touches, on its way, the hitbox a monster that moves carries: centred
  * on its hitbox and turned with its facing, where it stands now. Rejected on the circle around the rect first, before
  * its facing is even read.
  */
-const touchesMovingKillRect = (context: ContactContext, entry: ChunkEntry) => {
+const touchesMovingHitbox = (context: ContactContext, entry: ChunkEntry) => {
     const widget = entry.widget
     const center = hitboxCenter(widget, entry.offsetX, entry.offsetY)
     const x = center.x
     const y = center.y
     const radius = context.heroRadius
-    const around = killRectHalfDiagonal(entry.killRectWidth, entry.killRectLength) + radius
+    const around = hitboxHalfDiagonal(entry.hitboxWidth, entry.hitboxLength) + radius
 
     if (squaredDistanceToStep(context.fromX, context.fromY, context.toX, context.toY, x, y) > around * around) {
         return false
     }
 
     if (context.hitbox) {
-        return heroBoxTouchesRotatedRect(
-            x,
-            y,
-            getMonsterWidgetFacing(widget),
-            entry.killRectWidth,
-            entry.killRectLength
-        )
+        return heroBoxTouchesRotatedRect(x, y, getMonsterWidgetFacing(widget), entry.hitboxWidth, entry.hitboxLength)
     }
 
     return (
-        squaredDistanceStepToKillRect(
+        squaredDistanceStepToHitbox(
             x,
             y,
             getMonsterWidgetFacing(widget),
-            entry.killRectWidth,
-            entry.killRectLength,
+            entry.hitboxWidth,
+            entry.hitboxLength,
             context.fromX,
             context.fromY,
             context.toX,
@@ -363,13 +357,13 @@ const testChunkEntry = (entry: ChunkEntry) => {
         return
     }
 
-    // touched by its kill rect, the monster is not asked about its reach as well: it would count twice
+    // touched by its hitbox, the monster is not asked about its reach as well: it would count twice
     if (entry.killRegion !== undefined && touchesKillRegion(queried.context, entry.killRegion)) {
         addTouchedIfThere(queried.context, entry.widget, entry.kind, entry.id)
         return
     }
 
-    if (entry.killRectLength > 0 && touchesMovingKillRect(queried.context, entry)) {
+    if (entry.hitboxLength > 0 && touchesMovingHitbox(queried.context, entry)) {
         addTouchedIfThere(queried.context, entry.widget, entry.kind, entry.id)
         return
     }

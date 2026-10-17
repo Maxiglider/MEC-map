@@ -31,7 +31,7 @@ export class MonsterArray extends BaseArray<Monster> {
     new = (monster: Monster, createUnit: boolean) => {
         this._new(monster)
 
-        // the level first: making the unit reads it, for its wander region, its kill rect drawn by -debugRegions and
+        // the level first: making the unit reads it, for its wander region, its hitbox drawn by -debugRegions and
         // the contact chunks it joins
         if (this.level) {
             monster.level = this.level

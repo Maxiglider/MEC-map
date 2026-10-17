@@ -450,11 +450,13 @@ const levelOfUnit = (u: Json, index: number) => removedAtLevel.get(unitKey(u, in
 
 // ---------------------------------------------------------------------------------------------- monster types
 
-const monsterTypes: Json[] = spec.monsterTypes.map((mt: Json) => ({
+const monsterTypes: Json[] = spec.monsterTypes.map(({ killRectDimensions, ...mt }: Json) => ({
     height: -1,
     isClickable: false,
     isWanderable: false,
     nbMeteorsToKill: 1,
+    // a spec or a game data written before the hitbox had that name
+    ...(killRectDimensions ? { hitboxSize: killRectDimensions } : {}),
     ...mt,
 }))
 const monsterTypeLabels = new Set(monsterTypes.map(mt => mt.label))
@@ -523,7 +525,7 @@ if (spec.keyAndDoors) {
     }
 }
 
-// gates: MEC doors, each door's kill rect where it blocks the ground (its pathing, measured by MEC core), never from
+// gates: MEC doors, each door's hitbox where it blocks the ground (its pathing, measured by MEC core), never from
 // the terrain (user's rule). The gates a key opens become key and door pairs; the others doors without a key, which
 // the map's custom triggers open (spec.keyAndDoors.keylessDoors)
 const doorTypes: Json[] = []
@@ -547,7 +549,7 @@ if (spec.gates) {
                 `gate ${d.scriptName ?? d.editorId}: no key opens it and it isn't in keyAndDoors.keylessDoors: a door without a key, which a custom trigger has to open`
             )
         const keyless = !key
-        // a kind of door per destructable, without kill rect dimensions: each door's kill rect is where it blocks the
+        // a kind of door per destructable, without hitbox dimensions: each door's hitbox is where it blocks the
         // ground (its pathing), measured by MEC core where it stands; never from the terrain (user's rule)
         const doorLabel = `door${d.id}`
         if ((key || keyless) && !doorTypes.some(t => t.label === doorLabel)) {
@@ -1602,8 +1604,7 @@ safeStarts.forEach((start, i) => {
     for (const m of levelMonsters[i]) {
         const label = monsterTypeLabelOf(m)
         const type = monsterTypes.find(mt => mt.label === label)
-        if (!type || type.killRectDimensions || (m.monsterClassName === 'MonsterNoMove' && /^(plate)$/.test(label)))
-            continue
+        if (!type || type.hitboxSize || (m.monsterClassName === 'MonsterNoMove' && /^(plate)$/.test(label))) continue
         const reach = (type.immolationRadius ?? 0) + mecHeroCollision + safeMargin
         const nearest = Math.min(...pathPoints(m).map(p => distanceToRect(p.x, p.y, start)))
         if (nearest < reach) {
@@ -2069,7 +2070,7 @@ fs.writeFileSync(
                 `| ${i + 1} | ${count(l.monsters, m => `${monsterTypeLabelOf(m)} ${m.monsterClassName.replace('Monster', '')}`) || '—'} | ${l.monsterSpawns.length} | ${l.meteors.length} | ${l.keyAndDoors.length} | ${l.clearMobs.length} | ${l.portalMobs.length} | ${l.circleMobs.length} |`
         ),
         '',
-        `Monster types: ${monsterTypes.map(mt => mt.label + (mt.killRectDimensions ? ` (kill rect ${mt.killRectDimensions.width}×${mt.killRectDimensions.height})` : '')).join(', ')}.`,
+        `Monster types: ${monsterTypes.map(mt => mt.label + (mt.hitboxSize ? ` (hitbox ${mt.hitboxSize.width}×${mt.hitboxSize.height})` : '')).join(', ')}.`,
         '',
         `Custom triggers (category "${CUSTOM_CATEGORY}" in the editor): ${customTriggers.map(t => t.name).join(', ') || 'none'}.`,
         '',

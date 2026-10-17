@@ -1,20 +1,20 @@
 /**
- * The kill rect of a monster type (-setMonsterKillRectDimensions) laid somewhere: centred on cx, cy and turned by an
+ * The hitbox of a monster type (-setMonsterHitboxSize) laid somewhere: centred on cx, cy and turned by an
  * angle in degrees, its length (the type's height) along the angle and its width across it. An immobile monster lays
  * it once, as a region; a monster that moves carries it, turned with its facing, and it is worked out here at each
  * contact check instead - asked fifty times a second per hero, nothing here makes a table.
  */
 
 /**
- * The corners of a kill rect, held here until the next call: corner i is at killRectCorners.x[i], y[i], in order
+ * The corners of a hitbox, held here until the next call: corner i is at hitboxCorners.x[i], y[i], in order
  * around it - P1, then P2 along the angle, then the two across.
  */
-export const killRectCorners = { x: [0, 0, 0, 0], y: [0, 0, 0, 0] }
+export const hitboxCorners = { x: [0, 0, 0, 0], y: [0, 0, 0, 0] }
 
-export const computeKillRectCorners = (cx: number, cy: number, angle: number, width: number, length: number) => {
+export const computeHitboxCorners = (cx: number, cy: number, angle: number, width: number, length: number) => {
     const cos = Cos(angle * bj_DEGTORAD)
     const sin = Sin(angle * bj_DEGTORAD)
-    const corners = killRectCorners
+    const corners = hitboxCorners
 
     corners.x[0] = cx - (cos * length) / 2 + (sin * width) / 2
     corners.y[0] = cy - (sin * length) / 2 - (cos * width) / 2
@@ -28,8 +28,8 @@ export const computeKillRectCorners = (cx: number, cy: number, angle: number, wi
     return corners
 }
 
-/** How far a kill rect reaches from its centre, whatever its angle: what the contact chunks pad with */
-export const killRectHalfDiagonal = (width: number, length: number) => SquareRoot(width * width + length * length) / 2
+/** How far a hitbox reaches from its centre, whatever its angle: what the contact chunks pad with */
+export const hitboxHalfDiagonal = (width: number, length: number) => SquareRoot(width * width + length * length) / 2
 
 /** The squared distance from a point, in the frame of the rect (u along it, v across), to the rect */
 const squaredDistanceToBox = (u: number, v: number, halfLength: number, halfWidth: number) => {
@@ -90,10 +90,10 @@ const segmentCrossesBox = (au: number, av: number, bu: number, bv: number, halfL
 }
 
 /**
- * The squared distance from the segment ax, ay - bx, by (the step of a hero) to the kill rect centred on cx, cy and
+ * The squared distance from the segment ax, ay - bx, by (the step of a hero) to the hitbox centred on cx, cy and
  * turned by angle: 0 if the step goes through it.
  */
-export const squaredDistanceStepToKillRect = (
+export const squaredDistanceStepToHitbox = (
     cx: number,
     cy: number,
     angle: number,
@@ -134,16 +134,16 @@ export const squaredDistanceStepToKillRect = (
     return best
 }
 
-/** Where pushOutOfKillRect puts the point it gives back, held here until the next call */
-export const killRectPushedPoint = { x: 0, y: 0 }
+/** Where pushOutOfHitbox puts the point it gives back, held here until the next call */
+export const hitboxPushedPoint = { x: 0, y: 0 }
 
 /**
- * The point nearest to px, py that stands at least margin away from the kill rect centred on cx, cy and turned by
- * angle, in killRectPushedPoint: px, py itself when it already does. A point inside leaves through the nearest side,
- * as RectangleRegion.pushOut does for the kill rect of an immobile monster.
+ * The point nearest to px, py that stands at least margin away from the hitbox centred on cx, cy and turned by
+ * angle, in hitboxPushedPoint: px, py itself when it already does. A point inside leaves through the nearest side,
+ * as RectangleRegion.pushOut does for the hitbox of an immobile monster.
  * @return whether the point had to be moved
  */
-export const pushOutOfKillRect = (
+export const pushOutOfHitbox = (
     cx: number,
     cy: number,
     angle: number,
@@ -174,8 +174,8 @@ export const pushOutOfKillRect = (
         const distance = SquareRoot(outU * outU + outV * outV)
 
         if (distance >= margin) {
-            killRectPushedPoint.x = px
-            killRectPushedPoint.y = py
+            hitboxPushedPoint.x = px
+            hitboxPushedPoint.y = py
             return false
         }
 
@@ -195,7 +195,7 @@ export const pushOutOfKillRect = (
         }
     }
 
-    killRectPushedPoint.x = cx + newU * cos - newV * sin
-    killRectPushedPoint.y = cy + newU * sin + newV * cos
+    hitboxPushedPoint.x = cx + newU * cos - newV * sin
+    hitboxPushedPoint.y = cy + newU * sin + newV * cos
     return true
 }

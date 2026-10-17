@@ -34,14 +34,14 @@ export const initExecuteCommandMake_doors = () => {
     const { registerCommand } = ServiceManager.getService('Cmd')
     const group = 'make'
 
-    //-newDoor(newdr) <label> <destructibleTypeId> [<killRectWidth> <killRectHeight>]
+    //-newDoor(newdr) <label> <destructibleTypeId> [<hitboxWidth> <hitboxHeight>]
     registerCommand({
         name: 'newDoor',
         alias: ['newdr'],
         group,
-        argDescription: '<label> <destructibleTypeId> [<killRectWidth> <killRectHeight>]',
+        argDescription: '<label> <destructibleTypeId> [<hitboxWidth> <hitboxHeight>]',
         description:
-            "Add a kind of door: a destructible (a gate), and the rect around it that kills a hero while it stands closed (width along the door, height across it). Without dimensions, each door's kill rect is where it blocks the ground (its pathing)",
+            "Add a kind of door: a destructible (a gate), and the rect around it that kills a hero while it stands closed (width along the door, height across it). Without dimensions, each door's hitbox is where it blocks the ground (its pathing)",
         cb: ({ nbParam, param1, param2, param3, param4 }, escaper) => {
             if (nbParam !== 2 && nbParam !== 4) {
                 return USAGE
@@ -57,7 +57,7 @@ export const initExecuteCommandMake_doors = () => {
             const width = nbParam === 4 ? S2I(param3) : null
             const height = nbParam === 4 ? S2I(param4) : null
             if (width !== null && height !== null && (width < 32 || height < 32)) {
-                Text.erP(escaper.getPlayer(), 'the kill rectangle dimensions have to be minimum 32x32')
+                Text.erP(escaper.getPlayer(), 'the hitbox size has to be minimum 32x32')
                 return true
             }
 
@@ -153,7 +153,7 @@ export const initExecuteCommandMake_doors = () => {
         alias: ['ddr'],
         group,
         argDescription: '[<doorLabel>] [page]',
-        description: 'Displays the kinds of doors (-newDoor): destructable and kill rect',
+        description: 'Displays the kinds of doors (-newDoor): destructable and hitbox',
         cb: ({ cmd }, escaper) => {
             doorTypes.displayPaginatedForPlayer(escaper.getPlayer(), cmd)
             return true
@@ -417,14 +417,14 @@ export const initExecuteCommandMake_doors = () => {
         },
     })
 
-    //-setDoorKillRectDimensions(setdkrd) <doorLabel> <width> <height> | auto
+    //-setDoorHitboxSize(setdhs) <doorLabel> <width> <height> | auto
     registerCommand({
-        name: 'setDoorKillRectDimensions',
-        alias: ['setdkrd'],
+        name: 'setDoorHitboxSize',
+        alias: ['setdhs'],
         group,
         argDescription: '<doorLabel> <width> <height> | auto',
         description:
-            'Sets the kill rectangle dimensions of a kind of door (width along the door, height across it), or "auto": each door\'s kill rect is where it blocks the ground (its pathing)',
+            'Sets the hitbox size of a kind of door (width along the door, height across it), or "auto": each door\'s hitbox is where it blocks the ground (its pathing)',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
             const isAuto = nbParam === 2 && param2 === 'auto'
             if (nbParam !== 3 && !isAuto) {
@@ -437,23 +437,23 @@ export const initExecuteCommandMake_doors = () => {
             }
 
             if (isAuto) {
-                doorType.setKillRectDimensions(null, null)
+                doorType.setHitboxSize(null, null)
             } else {
                 const width = S2I(param2)
                 const height = S2I(param3)
                 if (width < 32 || height < 32) {
-                    Text.erP(escaper.getPlayer(), 'the kill rectangle dimensions have to be minimum 32x32')
+                    Text.erP(escaper.getPlayer(), 'the hitbox size has to be minimum 32x32')
                     return true
                 }
-                doorType.setKillRectDimensions(width, height)
+                doorType.setHitboxSize(width, height)
             }
 
             forAllLevels(level => level.keyAndDoors.refreshAllOfDoorType(doorType))
             Text.mkP(
                 escaper.getPlayer(),
                 isAuto
-                    ? "kill rectangle of this kind of door measured from each door's pathing"
-                    : 'kill rectangle dimensions changed for this kind of door'
+                    ? "hitbox of this kind of door measured from each door's pathing"
+                    : 'hitbox size changed for this kind of door'
             )
             return true
         },

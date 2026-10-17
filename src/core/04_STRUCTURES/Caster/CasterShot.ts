@@ -3,8 +3,8 @@ import { Timer } from 'w3ts'
 import { globals, registerSpawnedMonster, unregisterSpawnedMonster } from '../../../../globals'
 import type { ChunkEntry } from '../Monster/ContactChunks'
 import { forEachMonsterAround, forgetSpawnedUnitInChunks, registerSpawnedUnitInChunks } from '../Monster/ContactChunks'
+import { hitboxPushedPoint, pushOutOfHitbox } from '../Monster/HitboxGeometry'
 import { hitboxCenter } from '../Monster/HitboxOffset'
-import { killRectPushedPoint, pushOutOfKillRect } from '../Monster/KillRectGeometry'
 import { NewImmobileMonster } from '../Monster/Monster_functions'
 import { MonsterType } from '../Monster/MonsterType'
 import { getMonsterWidgetFacing, isMonsterWidgetStanding } from '../Monster/MonsterWidget'
@@ -171,7 +171,7 @@ export class CasterShot {
     }
 }
 
-/** The shape an obstacle has for a contact - its circle, its kill rect - the bouncing shot is taken out of */
+/** The shape an obstacle has for a contact - its circle, its hitbox - the bouncing shot is taken out of */
 const bounceOffObstacle = (entry: ChunkEntry) => {
     const shot = bouncing.shot
     // a temporarily disabled obstacle is out of the way, as it is for a hero
@@ -206,24 +206,24 @@ const bounceOffObstacle = (entry: ChunkEntry) => {
         shot.reboundTo(pushedOutOfRect.x, pushedOutOfRect.y)
     }
 
-    if (entry.killRectLength > 0) {
+    if (entry.hitboxLength > 0) {
         const center = hitboxCenter(unit, entry.offsetX, entry.offsetY)
         const centerX = center.x
         const centerY = center.y
 
         if (
-            pushOutOfKillRect(
+            pushOutOfHitbox(
                 centerX,
                 centerY,
                 getMonsterWidgetFacing(unit),
-                entry.killRectWidth,
-                entry.killRectLength,
+                entry.hitboxWidth,
+                entry.hitboxLength,
                 shot.x,
                 shot.y,
                 radius
             )
         ) {
-            shot.reboundTo(killRectPushedPoint.x, killRectPushedPoint.y)
+            shot.reboundTo(hitboxPushedPoint.x, hitboxPushedPoint.y)
         }
     }
 }

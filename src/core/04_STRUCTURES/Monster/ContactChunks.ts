@@ -2,8 +2,8 @@ import { createTimer } from 'Utils/mapUtils'
 import { getSpawnedMonsterId, globals, udg_monsters, udg_spawned_monsters } from '../../../../globals'
 import { Constants } from '../../01_libraries/Constants'
 import type { RectangleRegion } from '../Region/RectangleRegion'
+import { hitboxHalfDiagonal } from './HitboxGeometry'
 import { hitboxOffsetLength } from './HitboxOffset'
-import { killRectHalfDiagonal } from './KillRectGeometry'
 import type { Monster } from './Monster'
 import { isMonsterWidgetStanding } from './MonsterWidget'
 
@@ -88,7 +88,7 @@ export type ChunkEntry = {
     id: number
     /** A monster of a level, whose immolation can be taken away for a while. Absent for a spawned one. */
     monster?: Monster
-    /** Where the monster kills besides its reach, whatever its angle: the kill rect of an immobile monster */
+    /** Where the monster kills besides its reach, whatever its angle: the hitbox of an immobile monster */
     killRegion?: RectangleRegion
     /** A monster of an obstacle type: it kills nobody, a sliding hero glides along its shape (see SlideObstacles) */
     obstacle: boolean
@@ -96,11 +96,11 @@ export type ChunkEntry = {
     offsetX: number
     offsetY: number
     /**
-     * The kill rect a monster that moves carries, centred on its hitbox and turned with its facing: worked out at each
-     * check (see KillRectGeometry). 0, 0 for none - an immobile monster has its killRegion instead.
+     * The hitbox a monster that moves carries, centred on its hitbox and turned with its facing: worked out at each
+     * check (see HitboxGeometry). 0, 0 for none - an immobile monster has its killRegion instead.
      */
-    killRectWidth: number
-    killRectLength: number
+    hitboxWidth: number
+    hitboxLength: number
     membership: Membership
 }
 
@@ -397,8 +397,8 @@ const getEntry = (
     obstacle = false,
     offsetX = 0,
     offsetY = 0,
-    killRectWidth = 0,
-    killRectLength = 0
+    hitboxWidth = 0,
+    hitboxLength = 0
 ) => {
     const existing = membership.entry
 
@@ -412,8 +412,8 @@ const getEntry = (
         existing.obstacle = obstacle
         existing.offsetX = offsetX
         existing.offsetY = offsetY
-        existing.killRectWidth = killRectWidth
-        existing.killRectLength = killRectLength
+        existing.hitboxWidth = hitboxWidth
+        existing.hitboxLength = hitboxLength
 
         return existing
     }
@@ -428,8 +428,8 @@ const getEntry = (
         obstacle,
         offsetX,
         offsetY,
-        killRectWidth,
-        killRectLength,
+        hitboxWidth,
+        hitboxLength,
         membership,
     }
     membership.entry = entry
@@ -514,8 +514,8 @@ const joinChunks = (
     obstacle = false,
     offsetX = 0,
     offsetY = 0,
-    killRectWidth = 0,
-    killRectLength = 0
+    hitboxWidth = 0,
+    hitboxLength = 0
 ) => {
     if (shape.count === 0) {
         return false
@@ -539,8 +539,8 @@ const joinChunks = (
             obstacle,
             offsetX,
             offsetY,
-            killRectWidth,
-            killRectLength
+            hitboxWidth,
+            hitboxLength
         )
 
         for (let i = 0; i < collected.count; i++) {
@@ -568,12 +568,12 @@ export const forgetMonsterInChunks = (monster: Monster) => {
 }
 
 /**
- * How far around the places it can stand a monster can be touched: its reach or the half diagonal of the kill rect
+ * How far around the places it can stand a monster can be touched: its reach or the half diagonal of the hitbox
  * it carries, the larger, both centred off its unit by its hitbox offset
  */
-const paddingOf = (reach: number, offsetX: number, offsetY: number, killRectWidth: number, killRectLength: number) => {
-    const killRectReach = killRectWidth > 0 ? killRectHalfDiagonal(killRectWidth, killRectLength) : 0
-    return (reach > killRectReach ? reach : killRectReach) + hitboxOffsetLength(offsetX, offsetY)
+const paddingOf = (reach: number, offsetX: number, offsetY: number, hitboxWidth: number, hitboxLength: number) => {
+    const hitboxReach = hitboxWidth > 0 ? hitboxHalfDiagonal(hitboxWidth, hitboxLength) : 0
+    return (reach > hitboxReach ? reach : hitboxReach) + hitboxOffsetLength(offsetX, offsetY)
 }
 
 /**
@@ -592,11 +592,11 @@ export const registerMonsterInChunks = (monster: Monster) => {
     const monsterType = monster.getMonsterType()
     const reach = monsterType?.getImmolationRadius() ?? 0
     const killRegion = monster.getKillRegion()
-    // an immobile monster lays its kill rect once, as its killRegion; any other carries it
-    const movingKillRect = killRegion ? undefined : monsterType?.getKillRectDimensions()
+    // an immobile monster lays its hitbox once, as its killRegion; any other carries it
+    const movingHitbox = killRegion ? undefined : monsterType?.getHitboxSize()
 
-    if (reach <= 0 && !killRegion && !movingKillRect) {
-        // no immolation and no kill rect is no contact: the hero passes through it
+    if (reach <= 0 && !killRegion && !movingHitbox) {
+        // no immolation and no hitbox is no contact: the hero passes through it
         return
     }
 
@@ -604,9 +604,9 @@ export const registerMonsterInChunks = (monster: Monster) => {
     const offsetY = monsterType?.getHitboxOffsetY() ?? 0
 
     shape.count = 0
-    // its reach is centred off its unit, by as much as its offset whichever way it faces, and so is the kill rect it
+    // its reach is centred off its unit, by as much as its offset whichever way it faces, and so is the hitbox it
     // carries, which reaches as far as its half diagonal whichever way it turns
-    shape.padding = paddingOf(reach, offsetX, offsetY, movingKillRect?.width ?? 0, movingKillRect?.height ?? 0)
+    shape.padding = paddingOf(reach, offsetX, offsetY, movingHitbox?.width ?? 0, movingHitbox?.height ?? 0)
     monster.describeContactArea(areaBuilder)
 
     const membership = getMonsterMembership(monster.getId())
@@ -625,8 +625,8 @@ export const registerMonsterInChunks = (monster: Monster) => {
             obstacle,
             offsetX,
             offsetY,
-            movingKillRect?.width ?? 0,
-            movingKillRect?.height ?? 0
+            movingHitbox?.width ?? 0,
+            movingHitbox?.height ?? 0
         )
     ) {
         state.monsterCount++
@@ -658,9 +658,9 @@ export const registerSpawnedUnitInChunks = (
     }
 
     const monsterType = udg_spawned_monsters[handleId]
-    const killRect = monsterType?.getKillRectDimensions()
+    const hitbox = monsterType?.getHitboxSize()
 
-    if (!state.isInitialized || (reach <= 0 && !killRect)) {
+    if (!state.isInitialized || (reach <= 0 && !hitbox)) {
         return
     }
 
@@ -674,7 +674,7 @@ export const registerSpawnedUnitInChunks = (
     const offsetY = monsterType?.getHitboxOffsetY() ?? 0
 
     shape.count = 0
-    shape.padding = paddingOf(reach, offsetX, offsetY, killRect?.width ?? 0, killRect?.height ?? 0)
+    shape.padding = paddingOf(reach, offsetX, offsetY, hitbox?.width ?? 0, hitbox?.height ?? 0)
     areaBuilder.addSegment(x1, y1, x2, y2)
 
     // named by its registration number rather than its handle: a contact with it travels to every machine
@@ -694,8 +694,8 @@ export const registerSpawnedUnitInChunks = (
             obstacle,
             offsetX,
             offsetY,
-            killRect?.width ?? 0,
-            killRect?.height ?? 0
+            hitbox?.width ?? 0,
+            hitbox?.height ?? 0
         )
     ) {
         state.spawnedCount++
@@ -1038,7 +1038,7 @@ const repairSpawnedUnit = (membership: Membership) => {
     }
 
     shape.count = 0
-    shape.padding = paddingOf(entry.reach, entry.offsetX, entry.offsetY, entry.killRectWidth, entry.killRectLength)
+    shape.padding = paddingOf(entry.reach, entry.offsetX, entry.offsetY, entry.hitboxWidth, entry.hitboxLength)
     areaBuilder.addSegment(membership.spawnedX1, membership.spawnedY1, membership.spawnedX2, membership.spawnedY2)
     areaBuilder.addPoint(GetWidgetX(entry.widget), GetWidgetY(entry.widget))
 
@@ -1054,8 +1054,8 @@ const repairSpawnedUnit = (membership: Membership) => {
             entry.obstacle,
             entry.offsetX,
             entry.offsetY,
-            entry.killRectWidth,
-            entry.killRectLength
+            entry.hitboxWidth,
+            entry.hitboxLength
         )
     ) {
         state.spawnedCount++

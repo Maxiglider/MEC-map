@@ -5,8 +5,8 @@ import { ForceAngleBetween0And360 } from '../../01_libraries/Basic_functions'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { RectangleRegion } from '../Region/RectangleRegion'
 import { registerMonsterInChunks, type ContactAreaBuilder } from './ContactChunks'
+import { computeHitboxCorners } from './HitboxGeometry'
 import { hitboxCenterAt } from './HitboxOffset'
-import { computeKillRectCorners } from './KillRectGeometry'
 import { Monster } from './Monster'
 import { NewImmobileMonster } from './Monster_functions'
 import { MonsterType } from './MonsterType'
@@ -226,7 +226,7 @@ export class MonsterNoMove extends Monster {
     }
 
     /**
-     * The kill rect of the monster type, centred on the monster (moved by the hitbox offset of its type) and turned
+     * The hitbox of the monster type, centred on the monster (moved by the hitbox offset of its type) and turned
      * with it: its height along the angle of the monster, its width across. MEC's contact check kills a hero whose
      * collision circle touches it, on the way from one check to the next - a hero sliding as an effect included, which
      * has no unit to enter a rect.
@@ -234,7 +234,7 @@ export class MonsterNoMove extends Monster {
     applyKillRegion() {
         this.destroyKillRegion()
 
-        const dimensions = this.mt?.getKillRectDimensions()
+        const dimensions = this.mt?.getHitboxSize()
         if (!dimensions) {
             return
         }
@@ -245,10 +245,10 @@ export class MonsterNoMove extends Monster {
             this.mt?.getHitboxOffsetX() ?? 0,
             this.mt?.getHitboxOffsetY() ?? 0
         )
-        const corners = computeKillRectCorners(
+        const corners = computeHitboxCorners(
             center.x,
             center.y,
-            this.getKillRectAngle(),
+            this.getHitboxAngle(),
             dimensions.width,
             dimensions.height
         )
@@ -265,9 +265,9 @@ export class MonsterNoMove extends Monster {
         this.killRegion.setDefaultDebugLineColor('green')
         this.killRegion.setDefaultDebugLineWidth(1)
         // shown with the collision circles of -debugCollisions, and refreshed with them from now on
-        this.refreshKillRectLandmark()
+        this.refreshHitboxLandmark()
 
-        // the unit joined the contact chunks before its kill rect existed
+        // the unit joined the contact chunks before its hitbox existed
         registerMonsterInChunks(this)
     }
 
@@ -277,15 +277,15 @@ export class MonsterNoMove extends Monster {
     }
 
     /**
-     * Its kill rect laid where it stands, once: none while a circle carries it, which moves its unit - it then carries
-     * its kill rect as any monster that moves (ContactChunks), along with its unit
+     * Its hitbox laid where it stands, once: none while a circle carries it, which moves its unit - it then carries
+     * its hitbox as any monster that moves (ContactChunks), along with its unit
      */
     getKillRegion() {
         return this.circleMobParent ? undefined : this.killRegion
     }
 
-    /** The angle its kill rect is turned by: a monster made with a random angle has the one its unit was given */
-    getKillRectAngle = () => {
+    /** The angle its hitbox is turned by: a monster made with a random angle has the one its unit was given */
+    getHitboxAngle = () => {
         if (this.angle !== -1) {
             return this.angle
         }

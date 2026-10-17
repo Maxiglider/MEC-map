@@ -1,7 +1,7 @@
 /**
  * The hitbox a hero can be given instead of its collision circle (-setHeroBaseHitboxSize): a rectangle turned with
  * its facing, its height along where it looks and its width across. Everything the circle was asked is asked of it:
- * the contacts with the monsters (their circles, their kill rects), the power circles, the obstacles it glides along,
+ * the contacts with the monsters (their circles, their hitboxes), the power circles, the obstacles it glides along,
  * the mortars.
  *
  * A contact is checked along the step a hero made since the previous check: the step is covered by stretching the

@@ -28,9 +28,9 @@ import { PortalMob } from '../Monster_properties/PortalMob'
 import type { RectangleRegion } from '../Region/RectangleRegion'
 import type { ContactAreaBuilder } from './ContactChunks'
 import { forgetMonsterInChunks, registerMonsterInChunks, unregisterMonsterFromChunks } from './ContactChunks'
+import { computeHitboxCorners } from './HitboxGeometry'
 import { hitboxCenter } from './HitboxOffset'
 import { isImmolationSystemEnabled } from './Immolation_system'
-import { computeKillRectCorners } from './KillRectGeometry'
 import { onMonsterTypeUnitAppears } from './Monster_animation'
 import { MonsterType } from './MonsterType'
 import {
@@ -41,9 +41,9 @@ import {
 } from './MonsterWidget'
 import { monstersClickable } from './trig_Monsters_clickable_set_life'
 
-/** How a kill rect is drawn by -debugCollisions, as the ones of the immobile monsters and of the doors */
-const KILL_RECT_LINE_COLOR = 'green'
-const KILL_RECT_LINE_WIDTH = 1
+/** How a hitbox is drawn by -debugCollisions, as the ones of the immobile monsters and of the doors */
+const HITBOX_LINE_COLOR = 'green'
+const HITBOX_LINE_WIDTH = 1
 
 /** Some circle mob shapes reach well past their radius, so the circle is taken generously */
 const CIRCLE_MOB_REACH_FACTOR = 5
@@ -190,7 +190,7 @@ export abstract class Monster {
     }
 
     /**
-     * Carried by a circle or let go: an immobile monster then carries its kill rect, or lays it where it stands again
+     * Carried by a circle or let go: an immobile monster then carries its hitbox, or lays it where it stands again
      * (getKillRegion), and its landmarks are drawn again to match - the lines of the one laid taken off first
      */
     private changeCircleMobParent = (circleMobParent: CircleMob | undefined) => {
@@ -734,19 +734,19 @@ export abstract class Monster {
             this.landmarkX = NaN
         }
 
-        this.refreshKillRectLandmark()
+        this.refreshHitboxLandmark()
     }
 
     /**
-     * Its kill rect drawn in green while its collision circle is, by -debugCollisions. The lines are made on every
+     * Its hitbox drawn in green while its collision circle is, by -debugCollisions. The lines are made on every
      * machine as soon as one player shows the landmarks, a handle made on some machines only desyncing the game, and
      * seen only where they are shown.
      */
-    protected refreshKillRectLandmark = () => {
-        for (const line of this.movingKillRectLines) {
+    protected refreshHitboxLandmark = () => {
+        for (const line of this.movingHitboxLines) {
             DestroyLightning(line)
         }
-        this.movingKillRectLines = []
+        this.movingHitboxLines = []
 
         const widget = this.getWidget()
         const isShown =
@@ -756,7 +756,7 @@ export abstract class Monster {
             !this.isDeleted() &&
             isAnyoneDisplayingCollisionLandmarks()
 
-        // an immobile monster's kill rect, laid once: its region draws itself
+        // an immobile monster's hitbox, laid once: its region draws itself
         const killRegion = this.getKillRegion()
         if (killRegion) {
             killRegion.debugRects(false)
@@ -767,26 +767,26 @@ export abstract class Monster {
             return
         }
 
-        // the kill rect a monster that moves carries: four lines it takes along, moved where it is shown
-        const dimensions = this.getMonsterType()?.getKillRectDimensions()
+        // the hitbox a monster that moves carries: four lines it takes along, moved where it is shown
+        const dimensions = this.getMonsterType()?.getHitboxSize()
         if (!dimensions || !isShown) {
             return
         }
 
-        this.isMovingKillRectShownLocally = isLocallyDisplayingCollisionLandmarks()
+        this.isMovingHitboxShownLocally = isLocallyDisplayingCollisionLandmarks()
         for (let i = 0; i < 4; i++) {
-            const line = DrawLine(0, 0, 1, 1, KILL_RECT_LINE_COLOR, KILL_RECT_LINE_WIDTH)
-            line && this.movingKillRectLines.push(line)
+            const line = DrawLine(0, 0, 1, 1, HITBOX_LINE_COLOR, HITBOX_LINE_WIDTH)
+            line && this.movingHitboxLines.push(line)
         }
         this.applyLandmarkVisibility()
         // not placed yet: the next move places them whatever the landmark was
         this.landmarkX = NaN
     }
 
-    /** The lines of the kill rect it carries while it moves, made by refreshKillRectLandmark */
-    private movingKillRectLines: lightning[] = []
+    /** The lines of the hitbox it carries while it moves, made by refreshHitboxLandmark */
+    private movingHitboxLines: lightning[] = []
     /** Whether -debugCollisions shows them on this machine: a local value, which only says how they are drawn */
-    private isMovingKillRectShownLocally = false
+    private isMovingHitboxShownLocally = false
 
     /**
      * Whether its landmark is hidden on this machine, while -setMonsterHitboxOffset clicks shows another one under the
@@ -808,8 +808,8 @@ export abstract class Monster {
         this.collisionLandmarkEffect &&
             BlzSetSpecialEffectAlpha(this.collisionLandmarkEffect, this.isLandmarkHiddenLocally ? 0 : 255)
 
-        const linesAlpha = this.isMovingKillRectShownLocally && !this.isLandmarkHiddenLocally ? 1 : 0
-        for (const line of this.movingKillRectLines) {
+        const linesAlpha = this.isMovingHitboxShownLocally && !this.isLandmarkHiddenLocally ? 1 : 0
+        for (const line of this.movingHitboxLines) {
             setLineAlpha(line, linesAlpha)
         }
     }
@@ -842,7 +842,7 @@ export abstract class Monster {
     /** Local: run only where the landmarks are shown */
     moveCollisionLandmark = () => {
         const widget = this.getWidget()
-        if ((!this.collisionLandmarkEffect && this.movingKillRectLines.length === 0) || !widget) {
+        if ((!this.collisionLandmarkEffect && this.movingHitboxLines.length === 0) || !widget) {
             return
         }
 
@@ -852,8 +852,8 @@ export abstract class Monster {
         const x = center.x
         const y = center.y
         const flyHeight = this.u ? GetUnitFlyHeight(this.u) : this.destructableZ - GetLocZ(x, y)
-        // the kill rect it carries turns with it, standing still or not
-        const facing = this.movingKillRectLines.length > 0 ? getMonsterWidgetFacing(widget) : 0
+        // the hitbox it carries turns with it, standing still or not
+        const facing = this.movingHitboxLines.length > 0 ? getMonsterWidgetFacing(widget) : 0
         if (
             x === this.landmarkX &&
             y === this.landmarkY &&
@@ -875,13 +875,13 @@ export abstract class Monster {
                 GetLocZ(x, y) + flyHeight - this.landmarkZOffset
             )
 
-        const dimensions = this.movingKillRectLines.length > 0 && this.getMonsterType()?.getKillRectDimensions()
+        const dimensions = this.movingHitboxLines.length > 0 && this.getMonsterType()?.getHitboxSize()
         if (dimensions) {
-            const corners = computeKillRectCorners(x, y, facing, dimensions.width, dimensions.height)
-            for (let i = 0; i < this.movingKillRectLines.length; i++) {
+            const corners = computeHitboxCorners(x, y, facing, dimensions.width, dimensions.height)
+            for (let i = 0; i < this.movingHitboxLines.length; i++) {
                 const next = (i + 1) % 4
                 MoveLightning(
-                    this.movingKillRectLines[i],
+                    this.movingHitboxLines[i],
                     false,
                     corners.x[i],
                     corners.y[i],

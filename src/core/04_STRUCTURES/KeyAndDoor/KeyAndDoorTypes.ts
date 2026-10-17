@@ -10,47 +10,47 @@ const labelText = (label: string, alias: string) =>
 
 /**
  * A kind of door (-newDoor): the destructable it is, and the rect around it that kills a hero while it stands
- * closed, as a monster's killRectDimensions (width along the door, height across it). Without dimensions (null, "auto"),
- * each door's kill rect is where it blocks the ground (its pathing), measured where it stands.
+ * closed, as a monster's hitboxSize (width along the door, height across it). Without dimensions (null, "auto"),
+ * each door's hitbox is where it blocks the ground (its pathing), measured where it stands.
  */
 export class DoorType {
     label: string
     alias: string
     destructableTypeId: string
-    killRectWidth: number | null = null
-    killRectHeight: number | null = null
+    hitboxWidth: number | null = null
+    hitboxHeight: number | null = null
 
     constructor(
         label: string,
         alias: string,
         destructableTypeId: string,
-        killRectWidth: number | null = null,
-        killRectHeight: number | null = null
+        hitboxWidth: number | null = null,
+        hitboxHeight: number | null = null
     ) {
         this.label = label
         this.alias = alias
         this.destructableTypeId = destructableTypeId
-        this.setKillRectDimensions(killRectWidth, killRectHeight)
+        this.setHitboxSize(hitboxWidth, hitboxHeight)
     }
 
     /** null for dimensions measured by each door */
-    setKillRectDimensions = (width: number | null, height: number | null) => {
+    setHitboxSize = (width: number | null, height: number | null) => {
         const isAuto = width === null || height === null
-        this.killRectWidth = isAuto ? null : Round32(width)
-        this.killRectHeight = isAuto ? null : Round32(height)
+        this.hitboxWidth = isAuto ? null : Round32(width)
+        this.hitboxHeight = isAuto ? null : Round32(height)
     }
 
     toText = () =>
         labelText(this.label, this.alias) +
-        `destructable('${this.destructableTypeId}') killRect(${this.killRectWidth !== null ? `${this.killRectWidth} x ${this.killRectHeight}` : 'auto'})`
+        `destructable('${this.destructableTypeId}') hitbox(${this.hitboxWidth !== null ? `${this.hitboxWidth} x ${this.hitboxHeight}` : 'auto'})`
 
     toJson = () => {
         const output = MemoryHandler.getEmptyObject<any>()
         output['label'] = this.label
         output['alias'] = this.alias
         output['destructableTypeId'] = this.destructableTypeId
-        output['killRectWidth'] = this.killRectWidth
-        output['killRectHeight'] = this.killRectHeight
+        output['hitboxWidth'] = this.hitboxWidth
+        output['hitboxHeight'] = this.hitboxHeight
         return output
     }
 }
@@ -144,8 +144,9 @@ export const doorTypesFromJson = (json: { [x: string]: any }[]) => {
                 t.label,
                 t.alias ?? '',
                 t.destructableTypeId,
-                t.killRectWidth ?? null,
-                t.killRectHeight ?? null
+                // killRectWidth, killRectHeight: their names in the game data saved before they were the hitbox
+                t.hitboxWidth ?? t.killRectWidth ?? null,
+                t.hitboxHeight ?? t.killRectHeight ?? null
             )
         )
     }

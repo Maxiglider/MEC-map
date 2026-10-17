@@ -1112,7 +1112,7 @@ export const initExecuteCommandMake = () => {
         group,
         argDescription: '[off | <width> <height>]',
         description:
-            'Gives every hero a rectangle instead of its collision circle, turned with it: its width across where it looks, its height along it. Everything the circle was used for uses it: monsters and their kill rects, power circles, obstacles, mortars. off (the default) gives the circle back. Without an argument, tells the one in use. Saved by -smic',
+            'Gives every hero a rectangle instead of its collision circle, turned with it: its width across where it looks, its height along it. Everything the circle was used for uses it: monsters and their hitboxes, power circles, obstacles, mortars. off (the default) gives the circle back. Without an argument, tells the one in use. Saved by -smic',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             const p = escaper.getPlayer()
 
