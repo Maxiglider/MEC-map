@@ -486,7 +486,8 @@ export const initExecuteCommandMake_monsters = () => {
         alias: ['setmct'],
         group,
         argDescription: '<monsterLabel> <terrainLabel>',
-        description: 'Change the scale of a monster',
+        description:
+            'Use a monster type to change the terrain type at the position of its monsters. Obsolete, prefer the -saveTerrain feature.',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
                 return true
@@ -519,7 +520,8 @@ export const initExecuteCommandMake_monsters = () => {
         alias: ['setmc'],
         group,
         argDescription: '<monsterLabel> <boolean clickable>',
-        description: 'Sets if locust or not for this kind of monster',
+        description:
+            'Sets if monsters are clickable for this kind of monster. Does not apply to destructables, for them you have to set the value "Art - Selectable In Game" in the World Editor as needed',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
                 return true
@@ -532,6 +534,14 @@ export const initExecuteCommandMake_monsters = () => {
             //checkParam2
             if (!IsBoolString(param2)) {
                 Text.erP(escaper.getPlayer(), "wrong \"is clickable\" value ; should be 'true', 'false', '0' or '1'")
+                return true
+            }
+            // no native makes a destructable selectable or not: only its type in the object data does
+            if (getUdgMonsterTypes().getByLabel(param1)?.isDestructable()) {
+                Text.erP(
+                    escaper.getPlayer(),
+                    'this monster type is a destructable: set "Art - Selectable In Game" of its type in the World Editor instead'
+                )
                 return true
             }
             if (getUdgMonsterTypes().getByLabel(param1)?.setIsClickable(S2B(param2))) {
