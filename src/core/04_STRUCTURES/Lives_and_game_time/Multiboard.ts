@@ -528,10 +528,15 @@ export const initMultiboard = () => {
             GameTime.speedrun.updateGameTime()
         }
 
-        // read again for the progression column and the ditch effect, which use it each second
+        // read again for the progression column, the ditch effect and the cameras following the first, each second
         progressionUtils.updateAllPlayerLevelProgressions()
         updateGametime(true)
         handleDitchLogic()
+
+        // by id, the same order on every machine
+        for (let escaperId = 0; escaperId < Constants.NB_ESCAPERS; escaperId++) {
+            getUdgEscapers().get(escaperId)?.calcProgressionLockCamTarget(true)
+        }
     })
 
     type ITarget = { escaper: Escaper; progression: number }

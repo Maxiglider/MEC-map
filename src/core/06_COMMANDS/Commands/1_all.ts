@@ -1379,13 +1379,14 @@ export const initCommandAll = () => {
         },
     })
 
-    //-lockCam(lc)
+    //-lockCam(lc) [<player> | on | off | progression]
     registerCommand({
         name: 'lockCam',
         alias: ['lc', 'spectate'],
         group,
-        argDescription: '[<player> | on | off]',
-        description: 'Locks the camera',
+        argDescription: '[<player> | on | off | progression]',
+        description:
+            'Locks your camera on a hero, which it then follows. Without a value or with on: on your own hero. <player>: on the hero of that player. off: unlocks it. progression: on the hero the furthest in the progression of its own level.',
         cb: ({ noParam, nbParam, param1 }, escaper) => {
             let target: Escaper | null = null
 

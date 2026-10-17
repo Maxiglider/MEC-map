@@ -1238,6 +1238,8 @@ export class Escaper extends EscaperMake {
             ServiceManager.getService('Multiboard').increasePlayerScore(GetPlayerId(this.getPlayer()), 'deaths')
         }
 
+        progressionUtils.updateAllPlayerLevelProgressions()
+
         for (const [_, target] of pairs(getUdgEscapers().getAll())) {
             if (target.lockCamTarget === this) {
                 target.calcProgressionLockCamTarget()
@@ -2586,6 +2588,7 @@ export class Escaper extends EscaperMake {
         this.lockCamTargetMode = lockCamTargetMode
         this.resetCamera()
 
+        lockCamTargetMode === 'progression' && progressionUtils.updateAllPlayerLevelProgressions()
         this.calcProgressionLockCamTarget()
     }
 
@@ -2594,7 +2597,12 @@ export class Escaper extends EscaperMake {
         this.resetCamera()
     }
 
-    calcProgressionLockCamTarget = () => {
+    /**
+     * In the progression mode, locks the camera on the hero the furthest in the progression of its level, as last read
+     * (the caller reads it again first). By id, not with pairs: on a tie, the lowest id on every machine, since the
+     * target decides which camera reset runs later. Each second, the camera is only reset when the target changes.
+     */
+    calcProgressionLockCamTarget = (onlyIfChanged = false) => {
         if (this.lockCamTargetMode !== 'progression') {
             return
         }
@@ -2602,8 +2610,13 @@ export class Escaper extends EscaperMake {
         let highestProgression = 0
         let highestProgressionPlayer: Escaper | undefined = undefined
 
-        for (const [_, player] of pairs(getUdgEscapers().getAll())) {
-            progressionUtils.updatePlayerLevelProgression(player)
+        for (let escaperId = 0; escaperId < Constants.NB_ESCAPERS; escaperId++) {
+            const player = getUdgEscapers().get(escaperId)
+
+            if (!player) {
+                continue
+            }
+
             const targetProgression = progressionUtils.getPlayerCurrentLevelProgression(player)
 
             if (highestProgressionPlayer === undefined || targetProgression > highestProgression) {
@@ -2612,7 +2625,7 @@ export class Escaper extends EscaperMake {
             }
         }
 
-        if (highestProgressionPlayer) {
+        if (highestProgressionPlayer && (!onlyIfChanged || highestProgressionPlayer !== this.lockCamTarget)) {
             this.lockCamTarget = highestProgressionPlayer
             this.resetCamera()
         }
