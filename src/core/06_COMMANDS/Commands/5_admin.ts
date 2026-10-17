@@ -58,6 +58,7 @@ import {
     setRaceSkillShellSpeed,
 } from '../../04_STRUCTURES/RaceMode/RaceMode'
 import { HorizontalRegionDirection } from '../../04_STRUCTURES/Region/HorizontalRectangleRegion'
+import { resetMinimap } from '../../04_STRUCTURES/TerrainSave/TerrainSaveMinimaps'
 import { MakeMECRegionMode } from '../../05_MAKE_STRUCTURES/Make_create_region/MakeMECRegion'
 import { AUTO_SMIC_MIN_PERIOD, startAutoSmic, stopAutoSmic } from '../../07_TRIGGERS/Save_map_in_gamecache/AutoSmic'
 import { SaveMapInCache } from '../../07_TRIGGERS/Save_map_in_gamecache/SaveMapInCache'
@@ -486,11 +487,14 @@ export const initExecuteCommandMax = () => {
         alias: ['ritp'],
         group,
         argDescription: '',
-        description: 'Reinitializes the terrain on the map as it was at start of the game',
-        cb: ({ noParam }) => {
-            if (noParam) {
-                ReinitTerrainsPositions.ReinitTerrainsPosition()
+        description: 'Reinitializes the terrain on the map as it was at start of the game, and its minimap',
+        cb: ({ noParam }, escaper) => {
+            if (!noParam) {
+                return USAGE
             }
+            ReinitTerrainsPositions.ReinitTerrainsPosition()
+            resetMinimap()
+            Text.mkP(escaper.getPlayer(), 'terrain of the map back as it was at the start of the game')
             return true
         },
     })

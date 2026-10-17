@@ -7,6 +7,7 @@ import type { Level } from '../Level/Level'
 import { HorizontalRectangleRegion } from '../Region/HorizontalRectangleRegion'
 import { TerrainSave } from './TerrainSave'
 import type { TerrainSaveEvent } from './TerrainSaveEvent'
+import { terrainSaveMinimapPath } from './TerrainSaveMinimaps'
 
 export class TerrainSaveArray extends BaseArray<TerrainSave> {
     constructor() {
@@ -159,6 +160,13 @@ export class TerrainSaveArray extends BaseArray<TerrainSave> {
 
                     if (terrainSaveJson.events) {
                         terrainSave.loadEventsFromJson(terrainSaveJson.events)
+                    }
+
+                    // over the whole map, mec-smic-loader made a minimap of it
+                    if (zone === null) {
+                        terrainSave.setMinimapPath(
+                            terrainSaveMinimapPath(terrainSaveJson.label, level !== null ? level.getId() : null)
+                        )
                     }
                 },
                 e => {

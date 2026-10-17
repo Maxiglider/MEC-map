@@ -18,6 +18,7 @@ import type {
     TerrainSaveEventPeriodicInterval,
 } from './TerrainSaveEvent'
 import { TerrainSaveEventArray } from './TerrainSaveEventArray'
+import { onTerrainSaveApplied, onTerrainSaveRemoved, onTerrainSaveUnapplied } from './TerrainSaveMinimaps'
 
 type Bounds = { minX: number; maxX: number; minY: number; maxY: number }
 
@@ -36,6 +37,13 @@ export class TerrainSave {
     private applied = false
 
     private events: TerrainSaveEventArray = new TerrainSaveEventArray()
+
+    /**
+     * The minimap mec-smic-loader made for it, shown while it is applied over the whole map (see TerrainSaveMinimaps):
+     * named once, from the label it had when the game data was loaded - renamed, it keeps it; made in the game, it has
+     * none until it goes through mec-smic-loader
+     */
+    private minimapPath: string | undefined = undefined
 
     constructor(label: string, level: Level | null, zone: HorizontalRectangleRegion | null) {
         this.label = label
@@ -76,6 +84,12 @@ export class TerrainSave {
     isWholeMap = (): boolean => this.zone === null
 
     isApplied = (): boolean => this.applied
+
+    getMinimapPath = () => this.minimapPath
+
+    setMinimapPath = (minimapPath: string | undefined) => {
+        this.minimapPath = minimapPath
+    }
 
     getEvents = (): TerrainSaveEventArray => this.events
 
@@ -215,6 +229,7 @@ export class TerrainSave {
 
         this.applied = true
         refreshTerrainBurnsOfActiveLevels()
+        onTerrainSaveApplied(this)
         return true
     }
 
@@ -234,6 +249,7 @@ export class TerrainSave {
         this.applied = false
         this.previousTerrain = null
         refreshTerrainBurnsOfActiveLevels()
+        onTerrainSaveUnapplied(this)
         return true
     }
 
@@ -336,6 +352,7 @@ export class TerrainSave {
     }
 
     destroy = () => {
+        onTerrainSaveRemoved(this)
         this.zone?.destroy()
         this.events.destroy()
     }
