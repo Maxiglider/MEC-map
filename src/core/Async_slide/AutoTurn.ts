@@ -37,9 +37,10 @@ const AUTO_TURN_PERIOD = Constants.SLIDE_PERIOD
  *        late as the network is. No divergence between players,
  * async: the cursor comes from AsyncMouse: instant, but only known on the machine
  *        of the player pointing, so it differs from one machine to another,
- * asyncClicks: the hero slides async too, but only follows the cursor while the right button is held: it
- *        turns towards where the player right clicks, read on their own machine from the press on (see
- *        turnLocalSliderOnAsyncClick), a latency before the network hears of that click.
+ * asyncClicks: the hero slides async too, but only follows the cursor while the right or the left button is
+ *        held (the speed control speeds up and brakes with them): it turns towards where the player clicks,
+ *        read on their own machine from the press on (see turnLocalSliderOnAsyncClick), a latency before the
+ *        network hears of a right click.
  */
 export type AutoTurnMode = 'off' | 'sync' | 'async' | 'asyncClicks'
 
@@ -153,12 +154,12 @@ const turnSliderTowardsCursor = (escaperId: number) => {
 
 /**
  * The "asyncClicks" mode: the hero of this machine, sliding as the effect this machine moves alone, turns
- * towards where its player right clicks, from the press on and for as long as the button is held, following
- * the cursor meanwhile, turned again at each period as the "async" mode does. The order that click gives the
- * hero reaches every machine a latency later, and leaves its turn alone (see TurnOnSlide).
+ * towards where its player clicks, right or left, from the press on and for as long as the button is held,
+ * following the cursor meanwhile, turned again at each period as the "async" mode does. The order a right click
+ * gives the hero reaches every machine a latency later, and leaves its turn alone (see TurnOnSlide).
  */
 const turnLocalSliderOnAsyncClick = () => {
-    if (!BlzIsMouseButtonPressed(MOUSE_BUTTON_TYPE_RIGHT)) {
+    if (!BlzIsMouseButtonPressed(MOUSE_BUTTON_TYPE_RIGHT) && !BlzIsMouseButtonPressed(MOUSE_BUTTON_TYPE_LEFT)) {
         return
     }
 
