@@ -2232,6 +2232,8 @@ export const initCommandAll = () => {
 
             const formatPercent = (ratio: number) => string.format('%.1f%%', ratio * 100)
 
+            progressionUtils.updatePlayerLevelProgression(targetEscaper)
+
             Text.P(
                 escaper.getPlayer(),
                 `Current progression: ${formatPercent(

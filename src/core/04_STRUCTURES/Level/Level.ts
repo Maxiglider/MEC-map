@@ -28,7 +28,6 @@ import { RegionArray } from '../Region/RegionArray'
 import { LevelTerrainBurns } from '../TerrainType/TerrainBurn/LevelTerrainBurns'
 import { LevelTextTagArray } from '../TextTag/LevelTextTagArray'
 import { VisibilityTileArray } from '../Visibility/VisibilityTileArray'
-import { startPlayerLevelProgressionUpdates } from './Progression/PlayerLevelProgression'
 import { calculateProgressionLevelMap, clearProgressionLevelMap } from './Progression/ProgressionLevelMap'
 import { End, Start, TpForEnd } from './StartAndEnd'
 import { StaticSlideArray } from './StaticSlideArray'
@@ -159,7 +158,6 @@ export class Level {
 
             // once the start hooks loaded their terrain saves: the terrain is read as the level starts
             calculateProgressionLevelMap(this)
-            startPlayerLevelProgressionUpdates()
         } else {
             this.monsters.removeMonstersUnits()
             this.monsterSpawns.deactivate()

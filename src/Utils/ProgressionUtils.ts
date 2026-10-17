@@ -3,6 +3,8 @@ import {
     getPlayerCurrentLevelMaxProgression,
     getPlayerCurrentLevelProgression,
     resetPlayerCurrentLevelProgression,
+    updateAllPlayerLevelProgressions,
+    updatePlayerLevelProgression,
 } from 'core/04_STRUCTURES/Level/Progression/PlayerLevelProgression'
 import { recalculateProgressionOfActiveLevels } from 'core/04_STRUCTURES/Level/Progression/ProgressionLevelMap'
 
@@ -22,6 +24,8 @@ const initProgressionUtils = () => {
         getPlayerCurrentLevelProgression,
         getPlayerCurrentLevelMaxProgression,
         resetPlayerCurrentLevelProgression,
+        updatePlayerLevelProgression,
+        updateAllPlayerLevelProgressions,
     }
 }
 

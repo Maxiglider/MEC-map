@@ -1,18 +1,16 @@
-import { createTimer } from 'Utils/mapUtils'
 import { Constants } from 'core/01_libraries/Constants'
 import { getUdgEscapers, getUdgLevels } from '../../../../../globals'
 import type { Escaper } from '../../Escaper/Escaper'
 import { getProgressionLevelMap, getProgressionScoreAt } from './ProgressionLevelMap'
 
-/** How often the progression of the heroes is read: often enough for the highest one not to miss a short peak */
-const PROGRESSION_UPDATE_PERIOD = 0.1
-
 type PlayerLevelProgression = { levelId: number; current: number; max: number }
 
-/** By escaper id. Read from where every machine agrees the heroes are, on every machine: the same on all of them */
+/**
+ * By escaper id. Read from where every machine agrees the heroes are, on every machine: the same on all of them. Only
+ * read again where it is needed (the multiboard each second, the camera, the race skills, -progression), so the
+ * highest one is the highest of those reads.
+ */
 const playerProgressions: { [escaperId: number]: PlayerLevelProgression | undefined } = {}
-
-let updateTimerStarted = false
 
 /**
  * Reads where a hero is in the progression of its current level. A hero on a tile the level has no score for (off the
@@ -52,21 +50,12 @@ export const updatePlayerLevelProgression = (escaper: Escaper) => {
     }
 }
 
-/** Started with the first progression computed, rather than when the map loads */
-export const startPlayerLevelProgressionUpdates = () => {
-    if (updateTimerStarted) {
-        return
+/** Reads the progression of every hero, by id: the same order on every machine */
+export const updateAllPlayerLevelProgressions = () => {
+    for (let escaperId = 0; escaperId < Constants.NB_ESCAPERS; escaperId++) {
+        const escaper = getUdgEscapers().get(escaperId)
+        escaper && updatePlayerLevelProgression(escaper)
     }
-
-    updateTimerStarted = true
-
-    createTimer(PROGRESSION_UPDATE_PERIOD, true, () => {
-        // by id, the same order on every machine
-        for (let escaperId = 0; escaperId < Constants.NB_ESCAPERS; escaperId++) {
-            const escaper = getUdgEscapers().get(escaperId)
-            escaper && updatePlayerLevelProgression(escaper)
-        }
-    })
 }
 
 const getProgressionOfCurrentLevel = (escaper: Escaper) => {
@@ -81,7 +70,7 @@ const getProgressionOfCurrentLevel = (escaper: Escaper) => {
 export const getPlayerCurrentLevelProgression = (escaper: Escaper) =>
     getProgressionOfCurrentLevel(escaper)?.current ?? 0
 
-/** The farthest the hero went in its current level since it started it, or since the last checkpoint revive */
+/** The farthest the hero was read in its current level since it started it, or since the last checkpoint revive */
 export const getPlayerCurrentLevelMaxProgression = (escaper: Escaper) => getProgressionOfCurrentLevel(escaper)?.max ?? 0
 
 /** Back to the start of the level: the heroes revived there at the checkpoint */

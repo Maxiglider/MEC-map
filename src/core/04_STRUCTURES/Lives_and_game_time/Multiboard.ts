@@ -528,6 +528,8 @@ export const initMultiboard = () => {
             GameTime.speedrun.updateGameTime()
         }
 
+        // read again for the progression column and the ditch effect, which use it each second
+        progressionUtils.updateAllPlayerLevelProgressions()
         updateGametime(true)
         handleDitchLogic()
     })
