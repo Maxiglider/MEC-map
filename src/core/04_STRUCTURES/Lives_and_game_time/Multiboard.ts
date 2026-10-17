@@ -171,7 +171,16 @@ export const initMultiboard = () => {
     const getProgressionTenths = (escaper: Escaper) =>
         R2I(progressionUtils.getPlayerCurrentLevelProgression(escaper) * 1000 + 0.5)
 
-    const formatProgression = (escaper: Escaper) => string.format('%.1f%%', getProgressionTenths(escaper) / 10)
+    /** To the tenth, but 0% and 100% as they are rather than 0.0% and 100.0% */
+    const formatProgression = (escaper: Escaper) => {
+        const tenths = getProgressionTenths(escaper)
+
+        if (tenths === 0) {
+            return '0%'
+        }
+
+        return tenths === 1000 ? '100%' : string.format('%.1f%%', tenths / 10)
+    }
 
     const initMultiboard = () => {
         const cols = 4 + (pointsEnabled ? 1 : 0) + (progressionEnabled ? 1 : 0) + (levelEnabled ? 1 : 0)
