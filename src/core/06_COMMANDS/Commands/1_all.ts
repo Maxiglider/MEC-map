@@ -869,7 +869,8 @@ export const initCommandAll = () => {
         alias: ['gmi'],
         group,
         argDescription: '',
-        description: 'Click on a monster to get its info',
+        description:
+            'Click on a monster - right or left click - or drag the left button around it alone to get its info, until -stop',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
                 return USAGE
