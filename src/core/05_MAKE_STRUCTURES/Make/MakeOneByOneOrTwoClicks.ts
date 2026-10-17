@@ -48,6 +48,7 @@ export abstract class MakeOneByOneOrTwoClicks extends Make {
         this.landmarkForMake = new LandmarkForMake(this.escaper, x, y)
 
         this.escaper.destroyCancelledActions()
+        this.onLocSaved(x, y)
     }
 
     unsaveLoc = () => {
@@ -58,6 +59,7 @@ export abstract class MakeOneByOneOrTwoClicks extends Make {
         this.landmarkForMake && this.landmarkForMake.destroy()
         delete this.landmarkForMake
         this.lastLocSavedIsUsed = false
+        this.onLocUnsaved()
 
         return true
     }
@@ -85,10 +87,20 @@ export abstract class MakeOneByOneOrTwoClicks extends Make {
         return this.mode
     }
 
+    /** A location saved by a click, for the next one: told to the kinds of making that show it */
+    protected onLocSaved(_x: number, _y: number) {}
+
+    /** The location saved given up, or used */
+    protected onLocUnsaved() {}
+
+    /** The making stopped: what the kinds of making show goes */
+    protected onDestroy() {}
+
     destroy = () => {
         super.destroy()
 
         this.landmarkForMake && this.landmarkForMake.destroy()
         delete this.landmarkForMake
+        this.onDestroy()
     }
 }

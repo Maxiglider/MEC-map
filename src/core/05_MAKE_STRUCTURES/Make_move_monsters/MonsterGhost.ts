@@ -1,6 +1,7 @@
 import { GetLocZ } from '../../../Utils/LocationUtils'
 import { DrawLine, setLineAlpha } from '../../01_libraries/Draw_lines'
 import { Monster } from '../../04_STRUCTURES/Monster/Monster'
+import type { MonsterType } from '../../04_STRUCTURES/Monster/MonsterType'
 import { getMonsterWidgetFacing } from '../../04_STRUCTURES/Monster/MonsterWidget'
 import { turned, turnPointAround } from '../../04_STRUCTURES/Monster/TurnAround'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
@@ -33,14 +34,42 @@ export const getMonsterWidgetPlace = (monster: Monster) => {
 }
 
 /**
- * A ghost of a monster (-moveMonster), seen only by the maker and through. It is made and moved on
- * every machine alike - only its transparency is told apart, which nothing of the game reads:
+ * What a ghost looks like: a monster of the map (-moveMonster), its unit copied, or a monster type, for a monster about
+ * to be made (-createMonster...)
+ */
+export type GhostModel = {
+    mt: MonsterType | undefined
+    /** The unit of the monster, copied: its type, skin, colour and flying height */
+    unit: unit | undefined
+    isDestructable: boolean
+    destructableVariation: number
+}
+
+export const ghostModelOfMonster = (monster: Monster): GhostModel => ({
+    mt: monster.getMonsterType(),
+    unit: monster.u,
+    isDestructable: !monster.u && !!monster.d,
+    destructableVariation: monster.getDestructableVariation(),
+})
+
+/** A monster of that type as it will be made: its first variation for a destructable, drawn at random then */
+export const ghostModelOfMonsterType = (mt: MonsterType): GhostModel => ({
+    mt,
+    unit: undefined,
+    isDestructable: mt.isDestructable(),
+    destructableVariation: 0,
+})
+
+/**
+ * A ghost of a monster (-moveMonster), or of one about to be made (-createMonster...), seen only by the maker and
+ * through. It is made and moved on every machine alike - only its transparency is told apart, which nothing of the game
+ * reads:
  * - for a monster standing as a unit, a unit of the same type and skin, facing the same way;
  * - for one standing as a destructable, a destructable of the same type, variation, scale and height. A destructable
  *   can neither move nor turn: it is made again each time the ghost goes elsewhere or turns.
  */
 export class MonsterGhost {
-    private monster: Monster
+    private model: GhostModel
     private makerOwner: player
     private u: unit | null = null
     private d: destructable | null = null
@@ -48,17 +77,17 @@ export class MonsterGhost {
     private y: number
     private facing: number
 
-    constructor(monster: Monster, x: number, y: number, facing: number, makerOwner: player) {
-        this.monster = monster
+    constructor(model: GhostModel, x: number, y: number, facing: number, makerOwner: player) {
+        this.model = model
         this.makerOwner = makerOwner
         this.x = x
         this.y = y
         this.facing = facing
 
-        if (monster.u) {
-            this.u = this.createUnit(monster.u)
-        } else if (monster.d) {
+        if (model.isDestructable) {
             this.d = this.createDestructable()
+        } else if (model.unit || model.mt) {
+            this.u = this.createUnit()
         }
     }
 
@@ -90,31 +119,41 @@ export class MonsterGhost {
 
     private alpha = () => (GetLocalPlayer() === this.makerOwner ? GHOST_ALPHA : 0)
 
-    private createUnit = (u: unit) => {
+    private createUnit = () => {
+        const { mt, unit: u } = this.model
         const ghost = Natives.UCreateUnit(
             Natives.UPlayer(PLAYER_NEUTRAL_PASSIVE),
-            GetUnitTypeId(u),
+            u ? GetUnitTypeId(u) : mt!.getUnitTypeId(),
             this.x,
             this.y,
             this.facing
         )
-        // a switch of skin takes its shadow from the unit, as from a monster without one: through a skin of another
-        // model first, the one of the monster then. Before its scale, which a switch of skin gives back to its model's.
-        const skin = BlzGetUnitSkin(u)
-        BlzSetUnitSkin(ghost, skin === FourCC('hpea') ? FourCC('hfoo') : FourCC('hpea'))
-        BlzSetUnitSkin(ghost, skin)
-        SetUnitColor(ghost, GetPlayerColor(GetOwningPlayer(u)))
+        if (u) {
+            // a switch of skin takes its shadow from the unit, as from a monster without one: through a skin of
+            // another model first, the one of the monster then. Before its scale, which a switch of skin gives back to
+            // its model's.
+            const skin = BlzGetUnitSkin(u)
+            BlzSetUnitSkin(ghost, skin === FourCC('hpea') ? FourCC('hfoo') : FourCC('hpea'))
+            BlzSetUnitSkin(ghost, skin)
+            SetUnitColor(ghost, GetPlayerColor(GetOwningPlayer(u)))
+        } else if (mt && mt.getBaseColorId() >= 0) {
+            // the colour of its type, which the monster will wear
+            SetUnitColor(
+                ghost,
+                mt.getBaseColorId() === 0 ? PLAYER_COLOR_RED : Natives.UConvertPlayerColor(mt.getBaseColorId())
+            )
+        }
         UnitAddAbility(ghost, ABILITY_LOCUST)
         SetUnitPathing(ghost, false)
         SetUnitInvulnerable(ghost, true)
         PauseUnit(ghost, true)
 
-        const scale = this.monster.getMonsterType()?.getScale() ?? -1
+        const scale = mt?.getScale() ?? -1
         if (scale !== -1) {
             SetUnitScale(ghost, scale, scale, scale)
         }
 
-        const flyHeight = GetUnitFlyHeight(u)
+        const flyHeight = u ? GetUnitFlyHeight(u) : mt && mt.getHeight() !== -1 ? mt.getHeight() : 0
         if (flyHeight > 0) {
             UnitAddAbility(ghost, ABILITY_FORME_CORBEAU)
             SetUnitFlyHeight(ghost, flyHeight, 0)
@@ -127,14 +166,14 @@ export class MonsterGhost {
 
     /** As Monster.createDestructable makes the one of the monster */
     private createDestructable = () => {
-        const mt = this.monster.getMonsterType()
+        const mt = this.model.mt
         if (!mt) {
             return null
         }
 
         const scale = mt.getScale() === -1 ? 1 : mt.getScale()
         const height = mt.getHeight() === -1 ? 0 : mt.getHeight()
-        const variation = this.monster.getDestructableVariation()
+        const variation = this.model.destructableVariation
         const facing = this.facing === -1 ? 0 : this.facing
         const d =
             height === 0

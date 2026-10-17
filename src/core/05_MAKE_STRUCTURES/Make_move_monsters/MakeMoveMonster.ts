@@ -8,7 +8,7 @@ import { isCtrlHeld, isShiftHeld } from '../../Keyboard_shortcuts/ModifierKeys'
 import { MakeSelectMonsters } from '../Make/MakeSelectMonsters'
 import { MakeMonstersAction } from '../MakeLastActions/MakeMonstersAction'
 import { MakeMoveMonstersAction, MovedMonster } from '../MakeLastActions/MakeMoveMonstersAction'
-import { getMonsterWidgetPlace, GhostPatrolLines, MonsterGhost } from './MonsterGhost'
+import { getMonsterWidgetPlace, ghostModelOfMonster, GhostPatrolLines, MonsterGhost } from './MonsterGhost'
 
 /** The angles the monsters held are turned by stay multiples of it, in degrees */
 const TURN_STEP = 5
@@ -168,7 +168,7 @@ export class MakeMoveMonster extends MakeSelectMonsters {
                 facing,
                 offsetX,
                 offsetY,
-                ghost: new MonsterGhost(monster, x, y, facing, this.makerOwner),
+                ghost: new MonsterGhost(ghostModelOfMonster(monster), x, y, facing, this.makerOwner),
                 patrolLines: new GhostPatrolLines(monster, this.makerOwner),
             })
         }

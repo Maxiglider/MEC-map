@@ -1,14 +1,15 @@
-import { MakeMonsterAction } from '../MakeLastActions/MakeMonsterAction'
 import {
     HIDE,
-    MonsterTeleport,
     MONSTER_TELEPORT_PERIOD_MAX,
     MONSTER_TELEPORT_PERIOD_MIN,
+    MonsterTeleport,
     WAIT,
 } from '../../04_STRUCTURES/Monster/MonsterTeleport'
 import { MonsterType } from '../../04_STRUCTURES/Monster/MonsterType'
-import { Make } from '../Make/Make'
 import { LandmarkForMake } from '../Make/LandmarkForMake'
+import { Make } from '../Make/Make'
+import { MakeMonsterAction } from '../MakeLastActions/MakeMonsterAction'
+import { MonsterCreationGhost } from './MonsterCreationGhost'
 
 export class MakeMonsterTeleport extends Make {
     private mt: MonsterType
@@ -20,6 +21,8 @@ export class MakeMonsterTeleport extends Make {
     private lastLocId: number
     private locPointeur: number
     private landmarkForMake?: LandmarkForMake
+    /** The ghost of the monster the first click would make, under the mouse: none while one is being made */
+    private ghost: MonsterCreationGhost
     private monster?: MonsterTeleport
 
     constructor(maker: unit, mode: string, mt: MonsterType, period: number, angle: number) {
@@ -39,6 +42,12 @@ export class MakeMonsterTeleport extends Make {
         this.angle = angle
         this.lastLocId = -1
         this.locPointeur = -1
+        this.ghost = new MonsterCreationGhost(this.escaper, mt)
+    }
+
+    /** Made at the first click: no ghost while it stands on the map */
+    private refreshGhost = () => {
+        this.locPointeur >= 0 ? this.ghost.hide() : this.ghost.follow()
     }
 
     getMonsterType = (): MonsterType => {
@@ -71,6 +80,8 @@ export class MakeMonsterTeleport extends Make {
             this.escaper.newAction(new MakeMonsterAction(this.escaper.getMakingLevel(), this.monster))
             delete this.monster
         }
+
+        this.refreshGhost()
     }
 
     addWaitPeriod = (): boolean => {
@@ -120,6 +131,7 @@ export class MakeMonsterTeleport extends Make {
             this.setUnitLastClicPosition(x, y)
         }
         this.escaper.destroyCancelledActions()
+        this.refreshGhost()
         return true
     }
 
@@ -152,6 +164,7 @@ export class MakeMonsterTeleport extends Make {
             this.landmarkForMake && this.landmarkForMake.destroy()
             delete this.landmarkForMake
         }
+        this.refreshGhost()
         return true
     }
 
@@ -171,6 +184,7 @@ export class MakeMonsterTeleport extends Make {
             this.locPointeur = this.locPointeur + 1
             this.monster && this.monster.addNewLoc(this.lastX[this.locPointeur], this.lastY[this.locPointeur])
             this.setUnitLastClicPosition(this.lastX[this.locPointeur], this.lastY[this.locPointeur])
+            this.refreshGhost()
             return true
         }
         return false
@@ -183,6 +197,7 @@ export class MakeMonsterTeleport extends Make {
 
         this.landmarkForMake && this.landmarkForMake.destroy()
         delete this.landmarkForMake
+        this.ghost.destroy()
 
         super.destroy()
     }

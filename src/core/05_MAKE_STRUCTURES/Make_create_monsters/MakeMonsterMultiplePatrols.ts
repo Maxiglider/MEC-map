@@ -1,9 +1,10 @@
 import { Text } from 'core/01_libraries/Text'
-import { MakeMonsterAction } from '../MakeLastActions/MakeMonsterAction'
 import { MonsterMultiplePatrols } from '../../04_STRUCTURES/Monster/MonsterMultiplePatrols'
 import { MonsterType } from '../../04_STRUCTURES/Monster/MonsterType'
-import { Make } from '../Make/Make'
 import { LandmarkForMake } from '../Make/LandmarkForMake'
+import { Make } from '../Make/Make'
+import { MakeMonsterAction } from '../MakeLastActions/MakeMonsterAction'
+import { MonsterCreationGhost } from './MonsterCreationGhost'
 
 export class MakeMonsterMultiplePatrols extends Make {
     private mt: MonsterType
@@ -13,6 +14,8 @@ export class MakeMonsterMultiplePatrols extends Make {
     private lastLocId: number
     private locPointeur: number
     private landmarkForMake?: LandmarkForMake
+    /** The ghost of the monster the first click would make, under the mouse: none while one is being made */
+    private ghost: MonsterCreationGhost
     private monster?: MonsterMultiplePatrols
 
     constructor(maker: unit, mode: string, mt: MonsterType) {
@@ -26,6 +29,12 @@ export class MakeMonsterMultiplePatrols extends Make {
         this.mode = mode
         this.lastLocId = -1
         this.locPointeur = -1
+        this.ghost = new MonsterCreationGhost(this.escaper, mt)
+    }
+
+    /** Made at the first click: no ghost while it stands on the map */
+    private refreshGhost = () => {
+        this.locPointeur >= 0 ? this.ghost.hide() : this.ghost.follow()
     }
 
     getMonsterType = (): MonsterType => {
@@ -51,6 +60,8 @@ export class MakeMonsterMultiplePatrols extends Make {
             this.escaper.newAction(new MakeMonsterAction(this.escaper.getMakingLevel(), this.monster))
             delete this.monster
         }
+
+        this.refreshGhost()
     }
 
     getLocPointeur = (): number => {
@@ -72,6 +83,7 @@ export class MakeMonsterMultiplePatrols extends Make {
         this.lastLocId = this.locPointeur
         this.setUnitLastClicPosition(x, y)
         this.escaper.destroyCancelledActions()
+        this.refreshGhost()
     }
 
     unsaveLoc = (): boolean => {
@@ -89,6 +101,7 @@ export class MakeMonsterMultiplePatrols extends Make {
             delete this.landmarkForMake
             this.monster && this.monster.removeUnit()
         }
+        this.refreshGhost()
         return true
     }
 
@@ -108,6 +121,7 @@ export class MakeMonsterMultiplePatrols extends Make {
             this.locPointeur = this.locPointeur + 1
             this.monster && this.monster.addNewLoc(this.lastX[this.locPointeur], this.lastY[this.locPointeur])
             this.setUnitLastClicPosition(this.lastX[this.locPointeur], this.lastY[this.locPointeur])
+            this.refreshGhost()
             return true
         }
         return false
@@ -120,6 +134,7 @@ export class MakeMonsterMultiplePatrols extends Make {
 
         this.landmarkForMake && this.landmarkForMake.destroy()
         delete this.landmarkForMake
+        this.ghost.destroy()
 
         super.destroy()
     }
