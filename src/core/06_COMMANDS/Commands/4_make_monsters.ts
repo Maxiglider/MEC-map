@@ -1198,7 +1198,8 @@ export const initExecuteCommandMake_monsters = () => {
             'Touching a monster of this type no longer kills: it multiplies the slide speed of the hero by <ratio> for <duration> seconds. ' +
             `ratio: from 0 to ${MAX_SLIDE_SPEED_ALTER_RATIO}, but not 1, which would change nothing. ` +
             `duration: over 0 and up to ${MAX_SLIDE_SPEED_ALTER_DURATION} seconds, 2 by default; touched again meanwhile, it starts again. ` +
-            'monsterEffect: an effect over the head of its units. heroEffect: an effect over the head of the hero while it lasts.',
+            'monsterEffect: an effect over the head of its units. heroEffect: an effect over the head of the hero while it lasts. ' +
+            'An obstacle (-setMonsterObstacle) still blocks, and the hero gliding along it is touched all the same.',
         cb: ({ cmd, nbParam, param1, param2 }, escaper) => {
             if (nbParam < 1) {
                 return USAGE

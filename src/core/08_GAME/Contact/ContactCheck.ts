@@ -1,6 +1,6 @@
 import { ServiceManager } from 'Services'
 import { createEvent, createTimer } from 'Utils/mapUtils'
-import { getUdgEscapers } from '../../../../globals'
+import { getUdgEscapers, udg_spawned_monsters } from '../../../../globals'
 import { Constants } from '../../01_libraries/Constants'
 import { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
 import type { HeroHitboxSize, OrientedBox } from '../../04_STRUCTURES/Escaper/HeroHitbox'
@@ -350,25 +350,53 @@ const touchesMovingHitbox = (context: ContactContext, entry: ChunkEntry) => {
  */
 const queried = { context: undefined as ContactContext | undefined }
 
-const testChunkEntry = (entry: ChunkEntry) => {
-    // a temporarily disabled monster had its immolation taken away: it burns nobody either. An obstacle touches
-    // nobody: the slide makes the hero glide along it (SlideObstacles)
-    if (queried.context === undefined || entry.obstacle || entry.monster?.isDisabled()) {
-        return
-    }
+/**
+ * How much further than its edge an obstacle altering the slide speed is touched: the slide leaves the hero gliding
+ * right on that edge (SlideObstacles), which a contact found at the edge itself would miss half of the time
+ */
+const OBSTACLE_TOUCH_MARGIN = 8
 
+/** An obstacle the hero glides along, and touches all the same to have its slide speed altered (-setmass) */
+const isSlideSpeedAlteringObstacle = (entry: ChunkEntry) =>
+    (entry.monster?.getMonsterType() ?? udg_spawned_monsters[GetHandleId(entry.widget)])?.altersSlideSpeed() ?? false
+
+const testEntryContact = (context: ContactContext, entry: ChunkEntry) => {
     // touched by its hitbox, the monster is not asked about its reach as well: it would count twice
-    if (entry.killRegion !== undefined && touchesKillRegion(queried.context, entry.killRegion)) {
-        addTouchedIfThere(queried.context, entry.widget, entry.kind, entry.id)
+    if (entry.killRegion !== undefined && touchesKillRegion(context, entry.killRegion)) {
+        addTouchedIfThere(context, entry.widget, entry.kind, entry.id)
         return
     }
 
-    if (entry.hitboxLength > 0 && touchesMovingHitbox(queried.context, entry)) {
-        addTouchedIfThere(queried.context, entry.widget, entry.kind, entry.id)
+    if (entry.hitboxLength > 0 && touchesMovingHitbox(context, entry)) {
+        addTouchedIfThere(context, entry.widget, entry.kind, entry.id)
         return
     }
 
-    testCandidate(queried.context, entry.widget, entry.reach, entry.kind, entry.id, entry.offsetX, entry.offsetY)
+    testCandidate(context, entry.widget, entry.reach, entry.kind, entry.id, entry.offsetX, entry.offsetY)
+}
+
+const testChunkEntry = (entry: ChunkEntry) => {
+    const context = queried.context
+
+    // a temporarily disabled monster had its immolation taken away: it burns nobody either
+    if (context === undefined || entry.monster?.isDisabled()) {
+        return
+    }
+
+    if (!entry.obstacle) {
+        testEntryContact(context, entry)
+        return
+    }
+
+    // An obstacle touches nobody: the slide makes the hero glide along it (SlideObstacles). But for one altering the
+    // slide speed, touched a little past the edge the hero glides on - its circle only: a hitbox of the hero is
+    // tested as it stands.
+    if (isSlideSpeedAlteringObstacle(entry)) {
+        const heroRadius = context.heroRadius
+        context.heroRadius = heroRadius + OBSTACLE_TOUCH_MARGIN
+        testEntryContact(context, entry)
+        context.heroRadius = heroRadius
+    }
 }
 
 /**
