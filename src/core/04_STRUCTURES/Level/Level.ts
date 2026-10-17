@@ -189,6 +189,11 @@ export class Level {
 
         this.isActivatedB = activ
 
+        // the hints under the start zone of the first level are only shown while it is played
+        if (this.id === 0) {
+            refreshStartZoneHints()
+        }
+
         // once its monsters stand on the map, which "on_monsters" draws the paths of
         if (activ) {
             this.setDebugRegionsVisible(Level.debugRegionsMode)
