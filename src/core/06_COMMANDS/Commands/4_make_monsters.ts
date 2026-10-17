@@ -8,7 +8,7 @@ import {
 } from '../../../../globals'
 import { ServiceManager } from '../../../Services'
 import { String2Ascii } from '../../01_libraries/Ascii'
-import { convertTextToAngle, IsBoolString, S2B } from '../../01_libraries/Basic_functions'
+import { convertTextToAngle, formatReal, IsBoolString, S2B } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
 import { IsPositiveInteger } from '../../01_libraries/Functions_on_numbers'
 import { Text } from '../../01_libraries/Text'
@@ -33,9 +33,12 @@ import {
     MAX_ANIMATION_SPEED_RATIO,
     MAX_DESTRUCTABLE_VARIATIONS,
     MAX_MONSTER_SIGHT,
+    MAX_SLIDE_SPEED_ALTER_DURATION,
+    MAX_SLIDE_SPEED_ALTER_RATIO,
     MIN_ANIMATION_PERIOD,
     MonsterType,
     noMonsterAnimation,
+    SlideSpeedAlteration,
 } from '../../04_STRUCTURES/Monster/MonsterType'
 import { CLEAR_MOB_MAX_DURATION, FRONT_MONTANT_DURATION } from '../../04_STRUCTURES/Monster_properties/ClearMob'
 import { getRaceSkillBananaMonster, getRaceSkillShellMonster } from '../../04_STRUCTURES/RaceMode/RaceMode'
@@ -1180,6 +1183,130 @@ export const initExecuteCommandMake_monsters = () => {
                 return true
             }
             Text.mkP(escaper.getPlayer(), 'monster type now ' + (shadow ? 'with' : 'without') + ' shadow')
+            return true
+        },
+    })
+
+    //-setMonsterAlterSlideSpeed(setmass) <monsterLabel> [on|off] [ratio=<ratio>] [duration=<duration>] [monsterEffect=<model>] [heroEffect=<model>]
+    registerCommand({
+        name: 'setMonsterAlterSlideSpeed',
+        alias: ['setmass'],
+        group,
+        argDescription:
+            '<monsterLabel> [on|off] [ratio=<ratio>] [duration=<duration>] [monsterEffect=<model>] [heroEffect=<model>]',
+        description:
+            'Touching a monster of this type no longer kills: it multiplies the slide speed of the hero by <ratio> for <duration> seconds. ' +
+            `ratio: from 0 to ${MAX_SLIDE_SPEED_ALTER_RATIO}, but not 1, which would change nothing. ` +
+            `duration: over 0 and up to ${MAX_SLIDE_SPEED_ALTER_DURATION} seconds, 2 by default; touched again meanwhile, it starts again. ` +
+            'monsterEffect: an effect over the head of its units. heroEffect: an effect over the head of the hero while it lasts.',
+        cb: ({ cmd, nbParam, param1, param2 }, escaper) => {
+            if (nbParam < 1) {
+                return USAGE
+            }
+            const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (!monsterType) {
+                Text.erP(escaper.getPlayer(), 'unknown monster type "' + param1 + '"')
+                return true
+            }
+
+            const describe = (alteration: SlideSpeedAlteration) =>
+                alteration.ratio === undefined
+                    ? 'none'
+                    : (alteration.enabled ? 'on' : 'off') +
+                      ', speed x' +
+                      formatReal(alteration.ratio) +
+                      ' for ' +
+                      formatReal(alteration.duration) +
+                      's' +
+                      (alteration.monsterEffect ? ', monster effect ' + alteration.monsterEffect : '') +
+                      (alteration.heroEffect ? ', hero effect ' + alteration.heroEffect : '')
+
+            if (nbParam === 1) {
+                Text.mkP(
+                    escaper.getPlayer(),
+                    'slide speed alteration of this monster type: ' + describe(monsterType.getSlideSpeedAlteration())
+                )
+                return true
+            }
+
+            const error = (message: string) => {
+                Text.erP(escaper.getPlayer(), message)
+                return true as const
+            }
+
+            // on or off before the settings, as a word of its own
+            let enabled = true
+            let skippedParams = 1
+            if (param2.indexOf('=') === -1) {
+                if (!IsBoolString(param2)) {
+                    return USAGE
+                }
+                enabled = S2B(param2)
+                skippedParams = 2
+            }
+
+            const params = nbParam > skippedParams ? parseNamedParamsAfterParams(cmd, skippedParams) : {}
+            if (!params) {
+                return USAGE
+            }
+
+            // in an order of their own: the order pairs walks a table of strings in may differ from a machine to another
+            const keys = ['ratio', 'duration', 'monstereffect', 'heroeffect']
+            for (const [key] of pairs(params)) {
+                if (typeof key !== 'string' || !keys.includes(key)) {
+                    return error(`unknown parameter "${key}": ratio, duration, monsterEffect or heroEffect`)
+                }
+            }
+
+            const after: SlideSpeedAlteration = { ...monsterType.getSlideSpeedAlteration(), enabled }
+
+            for (const key of keys) {
+                const value = params[key]
+                if (value === undefined) {
+                    continue
+                }
+                if (key === 'ratio' || key === 'duration') {
+                    const n = tonumber(value)
+                    if (n === undefined) {
+                        return error(`${key} must be a number`)
+                    }
+                    if (key === 'ratio') {
+                        if (n < 0 || n > MAX_SLIDE_SPEED_ALTER_RATIO || n === 1) {
+                            return error(
+                                `the ratio must be from 0 to ${MAX_SLIDE_SPEED_ALTER_RATIO}, but not 1, which changes nothing`
+                            )
+                        }
+                        after.ratio = n
+                    } else {
+                        if (n <= 0 || n > MAX_SLIDE_SPEED_ALTER_DURATION) {
+                            return error(
+                                `the duration must be over 0 and up to ${MAX_SLIDE_SPEED_ALTER_DURATION} seconds`
+                            )
+                        }
+                        after.duration = n
+                    }
+                } else {
+                    const model = value.toLowerCase() === 'none' ? undefined : value
+                    if (key === 'monstereffect') {
+                        after.monsterEffect = model
+                    } else {
+                        after.heroEffect = model
+                    }
+                }
+            }
+
+            if (after.enabled && after.ratio === undefined) {
+                return error('give it a ratio=<ratio> to turn it on')
+            }
+
+            if (!monsterType.setSlideSpeedAlteration(after)) {
+                return error('wrong slide speed alteration values')
+            }
+
+            Text.mkP(
+                escaper.getPlayer(),
+                'slide speed alteration of this monster type: ' + describe(monsterType.getSlideSpeedAlteration())
+            )
             return true
         },
     })

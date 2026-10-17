@@ -24,6 +24,7 @@ import {
     udg_spawned_monsters,
 } from '../../../../globals'
 import type { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
+import { startSlideSpeedAlteration } from '../../04_STRUCTURES/Escaper/SlideSpeedAlteration'
 import type { ToggleEvent } from '../../04_STRUCTURES/Events/ToggleEvent'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { cancelKillingEffectPreview, getKillingEffectIndex, rememberKillingEffectOfDeath } from './AsyncKillingEffects'
@@ -38,6 +39,12 @@ const isPowerCircle = (touched: widget) =>
 /** The monster of a level it is: by its destructable, or by the user data of its unit */
 const getTouchedMonster = (touched: widget) =>
     getMonsterOfDestructable(touched) ?? (udg_monsters[GetUnitUserData(touched as unit)] as Monster | undefined)
+
+/** Whether touching that unit alters the slide speed of the hero, rather than killing it: of a monster or spawned */
+const getTouchedSlideSpeedAlteringType = (touched: widget) => {
+    const monsterType = getTouchedMonster(touched)?.getMonsterType() ?? udg_spawned_monsters[GetHandleId(touched)]
+    return monsterType?.altersSlideSpeed() ? monsterType : undefined
+}
 
 const InitTrig_InvisUnit_is_getting_damage = () => {
     let TAILLE_UNITE = 100
@@ -169,6 +176,10 @@ const InitTrig_InvisUnit_is_getting_damage = () => {
             return false
         }
 
+        if (getTouchedSlideSpeedAlteringType(touchedUnit)) {
+            return false
+        }
+
         const monster = getTouchedMonster(touchedUnit)
 
         return !(
@@ -291,6 +302,13 @@ const touchMonster = (escaper: Escaper, killingUnit: widget, damage: number): bo
             }
             return false
         }
+    }
+
+    // it alters the slide speed for a while rather than killing, god mode or not
+    const slideSpeedAlteringType = getTouchedSlideSpeedAlteringType(killingUnit)
+    if (slideSpeedAlteringType) {
+        startSlideSpeedAlteration(escaper, slideSpeedAlteringType.getSlideSpeedAlteration())
+        return false
     }
 
     if (escaper.isGodModeOn()) {

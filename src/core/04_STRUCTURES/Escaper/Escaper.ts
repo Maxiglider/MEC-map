@@ -87,6 +87,7 @@ import { EscaperStartCommands } from './Escaper_StartCommands'
 import { EscaperFirstPerson } from './Escaper_firstPerson'
 import { ColorInfo, GetMirrorEscaper } from './Escaper_functions'
 import { heroHitboxReach, setHeroBoxAt, squaredDistanceHeroBoxToPoint } from './HeroHitbox'
+import { endSlideSpeedAlteration } from './SlideSpeedAlteration'
 
 const SHOW_REVIVE_EFFECTS = false
 
@@ -281,6 +282,11 @@ export class Escaper extends EscaperMake {
     private slideSpeedControlState = SLIDE_SPEED_CONTROL.none
     /** The slide speed as a ratio of its base, the pace of the walk animation while speeding up */
     private slideSpeedControlRatio = 1
+    /**
+     * What a monster altering the slide speed multiplies it by for a while (see SlideSpeedAlteration), on top of the
+     * speed control: 1 otherwise. Set and given back on every machine on the same turn, as the contact is handled.
+     */
+    private slideSpeedAlterRatio = 1
     private rotationSpeed: number
     /** How much inertia the hero turns with while sliding, as a factor of the normal one (see SLIDE_INERTIA_FACTOR) */
     private slideInertia: number
@@ -1358,13 +1364,19 @@ export class Escaper extends EscaperMake {
     getSyncedHeroAheadX = () =>
         this.isHeroEffectActive
             ? this.syncedHeroPos.x +
-              this.syncedHeroPos.slideSpeed * this.syncedHeroPos.packetDelay * CosBJ(this.syncedHeroPos.facing)
+              this.syncedHeroPos.slideSpeed *
+                  this.slideSpeedAlterRatio *
+                  this.syncedHeroPos.packetDelay *
+                  CosBJ(this.syncedHeroPos.facing)
             : this.getSyncedHeroX()
 
     getSyncedHeroAheadY = () =>
         this.isHeroEffectActive
             ? this.syncedHeroPos.y +
-              this.syncedHeroPos.slideSpeed * this.syncedHeroPos.packetDelay * SinBJ(this.syncedHeroPos.facing)
+              this.syncedHeroPos.slideSpeed *
+                  this.slideSpeedAlterRatio *
+                  this.syncedHeroPos.packetDelay *
+                  SinBJ(this.syncedHeroPos.facing)
             : this.getSyncedHeroY()
 
     getSyncedHeroFacing = () =>
@@ -1422,7 +1434,8 @@ export class Escaper extends EscaperMake {
         const allowTurning =
             this.slidingMode == 'max' && synced.rotationSpeed != 0 && (synced.flyHeight < 1 || globals.CAN_TURN_IN_AIR)
         const maxTurnPerPeriod = synced.rotationSpeed * Constants.SLIDE_PERIOD * 360
-        const movePerPeriod = this.tempSlideSpeedPerPeriod || synced.slideSpeed * Constants.SLIDE_PERIOD
+        const movePerPeriod =
+            this.tempSlideSpeedPerPeriod || synced.slideSpeed * Constants.SLIDE_PERIOD * this.slideSpeedAlterRatio
 
         for (let step = 0; step < SYNCED_UNIT_STEPS_PER_TICK; step++) {
             // moved along the facing it had before this period's turn, as the slide moves it
@@ -1577,6 +1590,8 @@ export class Escaper extends EscaperMake {
                 setDeathOriginIfUnknown(this.escaperId, 'killed from')
 
                 KillUnit(this.hero)
+                // a monster's alteration of its slide speed ends with it, rather than on the hero revived
+                endSlideSpeedAlteration(this)
 
                 for (const hook of hooks.hooks_onEscaperDeath.getHooks()) {
                     hook.execute(this)
@@ -1876,8 +1891,15 @@ export class Escaper extends EscaperMake {
         this.remainingDegreesToTurn = remainingDegreesToTurn
     }
 
+    /** A speed forced for a while (a static slide) is not altered */
     getSlideMovePerPeriod = () => {
-        return this.tempSlideSpeedPerPeriod || this.slideMovePerPeriod
+        return this.tempSlideSpeedPerPeriod || this.slideMovePerPeriod * this.slideSpeedAlterRatio
+    }
+
+    getSlideSpeedAlterRatio = () => this.slideSpeedAlterRatio
+
+    setSlideSpeedAlterRatio = (ratio: number) => {
+        this.slideSpeedAlterRatio = ratio
     }
 
     getMaxSlideTurnPerPeriod = () => {
@@ -2781,14 +2803,16 @@ export class Escaper extends EscaperMake {
      * hero sliding async on another machine, as the last packet of its own machine said: only that one knows its
      * base. Read to be shown only, so it may differ from one machine to another.
      */
+    /** The alteration of a monster included (-setMonsterAlterSlideSpeed): the speed the hero really goes at */
     getSlideSpeedRatio = () => {
+        // from the packets, which the machine of the hero filled with this very ratio
         if (this.isHeroEffectActive && GetLocalPlayer() !== this.p) {
             return this.slideSpeedControlRatio
         }
 
         const baseValue = RAbsBJ(this.slideSpeedBase)
 
-        return baseValue > 0 ? RAbsBJ(this.slideSpeed) / baseValue : 1
+        return (baseValue > 0 ? RAbsBJ(this.slideSpeed) / baseValue : 1) * this.slideSpeedAlterRatio
     }
 
     getTextTag = () => this.textTag

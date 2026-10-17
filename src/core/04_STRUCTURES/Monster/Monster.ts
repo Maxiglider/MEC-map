@@ -39,6 +39,7 @@ import {
     registerMonsterDestructable,
     unregisterMonsterDestructable,
 } from './MonsterWidget'
+import { detachSlideSpeedAlterEffect } from './SlideSpeedAlterEffects'
 import { monstersClickable } from './trig_Monsters_clickable_set_life'
 
 /** How a hitbox is drawn by -debugCollisions, as the ones of the immobile monsters and of the doors */
@@ -318,6 +319,7 @@ export abstract class Monster {
 
     removeUnit() {
         if (this.d) {
+            detachSlideSpeedAlterEffect(this.d)
             unregisterMonsterFromChunks(this)
             unregisterMonsterDestructable(this.d)
             RemoveDestructable(this.d)
@@ -326,6 +328,7 @@ export abstract class Monster {
         }
 
         if (this.u) {
+            detachSlideSpeedAlterEffect(this.u)
             removeMortarSensor(this)
             unregisterMonsterFromChunks(this)
             GroupRemoveUnit(monstersClickable, this.u)
