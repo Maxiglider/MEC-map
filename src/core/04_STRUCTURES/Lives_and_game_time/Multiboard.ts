@@ -8,7 +8,7 @@ import { Constants } from 'core/01_libraries/Constants'
 import { udg_colorCode } from 'core/01_libraries/Init_colorCodes'
 import { AfkMode } from 'core/08_GAME/Afk_mode/Afk_mode'
 import { getUdgEscapers, getUdgLevels, globals } from '../../../../globals'
-import { playerId2colorId, rawPlayerNames } from '../../06_COMMANDS/Helpers/Command_functions'
+import { playerId2colorId } from '../../06_COMMANDS/Helpers/Command_functions'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { Escaper } from '../Escaper/Escaper'
 import { sameLevelProgression } from '../Level/LevelProgression'
@@ -19,16 +19,30 @@ import { GameTime } from './Time_of_game_trigger'
 
 // Column and row start at index 1
 
+const PLAYER_NAME_HEADER = 'Player name'
+/** The widths are in percent of the screen width: about what a character takes, and the gap after a column */
+const CHAR_WIDTH = 0.55
+const COLUMN_GAP_WIDTH = 1
+const STAT_COLUMN_WIDTH = 4
+/** Prog and Level: a short header, and 100% or a level number under it */
+const SHORT_COLUMN_WIDTH = 3.5
+/** The lives and the game time, written in the first column of the two top rows */
+const TOP_ROWS_MIN_WIDTH = 15
+
+/**
+ * From the names shown, the battle tag left out (getDisplayName), of the players in the game only: the names of every
+ * slot with their tags made the column far wider than any name in it
+ */
 const getLongestNameWidth = () => {
-    let nameWidth = 5
+    let nameLength = PLAYER_NAME_HEADER.length
 
-    for (const playerName of rawPlayerNames) {
-        if (playerName.length > nameWidth) {
-            nameWidth = playerName.length
+    getUdgEscapers().forMainEscapers(escaper => {
+        if (escaper.getDisplayName().length > nameLength) {
+            nameLength = escaper.getDisplayName().length
         }
-    }
+    })
 
-    return nameWidth / 2 + 3
+    return nameLength * CHAR_WIDTH + COLUMN_GAP_WIDTH
 }
 
 type IBoardMode = 'multiboard' | 'leaderboard'
@@ -159,7 +173,22 @@ export const initMultiboard = () => {
         const cols = 4 + (pointsEnabled ? 1 : 0) + (progressionEnabled ? 1 : 0) + (levelEnabled ? 1 : 0)
         const rows = 3 + getUdgEscapers().countMain()
 
-        const nameWidth = getLongestNameWidth()
+        const getColumnWidth = (col: number) =>
+            (progressionEnabled && col === getProgressionCol()) || (levelEnabled && col === getLevelCol())
+                ? SHORT_COLUMN_WIDTH
+                : STAT_COLUMN_WIDTH
+
+        let otherColumnsWidth = 0
+
+        for (let col = 2; col <= cols; col++) {
+            otherColumnsWidth += getColumnWidth(col)
+        }
+
+        // A row is as wide as its items, one after the other, and the board as its widest row: the two top rows, their
+        // first item wider than a name, left the rows of the players short of the right side. They are given the width
+        // of a player row in their first item alone, the name column taking what the lives and the game time need more.
+        const nameWidth = RMaxBJ(getLongestNameWidth(), TOP_ROWS_MIN_WIDTH - otherColumnsWidth)
+        const rowWidth = nameWidth + otherColumnsWidth
 
         mb = Natives.UCreateMultiboardBJ(cols, rows, `${globals.scoreboardLabel} - Global`)
 
@@ -167,23 +196,16 @@ export const initMultiboard = () => {
             for (let row = 1; row <= rows; row++) {
                 MultiboardSetItemStyleBJ(mb, col, row, true, false)
 
-                if (col === 1) {
-                    if (row <= 2) {
-                        // Header
-                        MultiboardSetItemWidthBJ(mb, col, row, 15)
-                    } else {
-                        // Players
-                        MultiboardSetItemWidthBJ(mb, col, row, nameWidth)
-                    }
-                } else if (progressionEnabled && col === getProgressionCol()) {
-                    MultiboardSetItemWidthBJ(mb, col, row, 5)
+                if (row <= 2) {
+                    // the lives and the game time
+                    MultiboardSetItemWidthBJ(mb, col, row, col === 1 ? rowWidth : 0)
                 } else {
-                    MultiboardSetItemWidthBJ(mb, col, row, 4)
+                    MultiboardSetItemWidthBJ(mb, col, row, col === 1 ? nameWidth : getColumnWidth(col))
                 }
             }
         }
 
-        MultiboardSetItemValueBJ(mb, 1, 3, 'Player Name')
+        MultiboardSetItemValueBJ(mb, 1, 3, PLAYER_NAME_HEADER)
         MultiboardSetItemValueBJ(mb, 2, 3, 'Score')
         MultiboardSetItemValueBJ(mb, 3, 3, getSavesOrKillsHeader())
         MultiboardSetItemValueBJ(mb, 4, 3, 'Deaths')
