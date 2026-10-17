@@ -10,6 +10,8 @@ export class MakeMonstersAction extends MakeAction {
     constructor(level: Level, monsters: Monster[]) {
         super(level)
         this.monsters = monsters
+        // made: their paths at once among those -debugRegions draws
+        level.refreshMonstersDebugLines()
     }
 
     destroy = () => {
