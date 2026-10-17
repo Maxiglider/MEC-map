@@ -2603,7 +2603,7 @@ export class Escaper extends EscaperMake {
         let highestProgressionPlayer: Escaper | undefined = undefined
 
         for (const [_, player] of pairs(getUdgEscapers().getAll())) {
-            const targetProgression = progressionUtils.getLegacyPlayerProgression(player)
+            const targetProgression = progressionUtils.getPlayerCurrentLevelProgression(player)
 
             if (highestProgressionPlayer === undefined || targetProgression > highestProgression) {
                 highestProgression = targetProgression

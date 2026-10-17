@@ -1,7 +1,6 @@
 import { Constants } from 'core/01_libraries/Constants'
 import { getGameClockTime } from 'Utils/GameClock'
 import { createEvent, createTimer } from 'Utils/mapUtils'
-import { progressionUtils } from 'Utils/ProgressionUtils'
 import { Timer } from 'w3ts'
 import {
     getUdgEscapers,
@@ -13,6 +12,10 @@ import {
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { CasterShot } from '../Caster/CasterShot'
 import type { Escaper } from '../Escaper/Escaper'
+import {
+    getPlayerCurrentLevelProgression,
+    updatePlayerLevelProgression,
+} from '../Level/Progression/PlayerLevelProgression'
 import type { ChunkEntry } from '../Monster/ContactChunks'
 import { forEachMonsterAround, forgetSpawnedUnitInChunks, registerSpawnedUnitInChunks } from '../Monster/ContactChunks'
 import { hitboxCenter } from '../Monster/HitboxOffset'
@@ -354,8 +357,8 @@ const throwBanana = (
 const getHeroJustAhead = (thrower: Escaper): Escaper | undefined => {
     const levelId = getUdgLevels().getCurrentLevel(thrower).getId()
 
-    progressionUtils.calcDisplayedPlayerProgression(thrower)
-    const throwerProgression = progressionUtils.getLegacyPlayerProgression(thrower)
+    updatePlayerLevelProgression(thrower)
+    const throwerProgression = getPlayerCurrentLevelProgression(thrower)
 
     let justAhead: Escaper | undefined
     let justAheadProgression = 0
@@ -373,8 +376,8 @@ const getHeroJustAhead = (thrower: Escaper): Escaper | undefined => {
             continue
         }
 
-        progressionUtils.calcDisplayedPlayerProgression(escaper)
-        const progression = progressionUtils.getLegacyPlayerProgression(escaper)
+        updatePlayerLevelProgression(escaper)
+        const progression = getPlayerCurrentLevelProgression(escaper)
 
         if (progression > throwerProgression && (!justAhead || progression < justAheadProgression)) {
             justAhead = escaper

@@ -595,7 +595,7 @@ export const initMultiboard = () => {
 
             const target = MemoryHandler.getEmptyObject<ITarget>()
             target.escaper = escaper
-            target.progression = progressionUtils.getLegacyPlayerProgression(escaper)
+            target.progression = progressionUtils.getPlayerCurrentLevelProgression(escaper)
             arrayPush(sortedTargets, target)
         }
 
