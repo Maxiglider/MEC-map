@@ -667,8 +667,10 @@ export const initMultiboard = () => {
 
     // Not really multiboard but w/e
     const handleDitchLogic = () => {
-        // no ditch effect in solo: the ones left from before go (they used to stay over the heroes for good)
-        if (getUdgLevels().getLevelProgression() === 'solo') {
+        // The "!" tells a hero to go back and save the dead behind it: only in coop, and not in the race mode, where
+        // nobody is saved. Elsewhere, and in solo, the ones left from before go (they used to stay over the heroes
+        // for good).
+        if (!globals.coopModeActive || raceMode.enabled || getUdgLevels().getLevelProgression() === 'solo') {
             removeDitchEffectsExcept()
             return
         }
