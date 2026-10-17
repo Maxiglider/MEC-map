@@ -77,22 +77,22 @@ const raceAutorevive = (hero: unit, n: number) => {
                 return
             }
 
-            // back where it was last on the ground of a slide or walk terrain; for want of one, out of the death
-            // terrain it died on, if it did
+            // Dead on the edge of a death terrain, pushed out of it as the coop revive does, well inside the ground
+            // beyond. Only where that ground is near: a body that flew or slid deep into the terrain comes back where
+            // it was last on the ground of a slide or walk terrain, which is its edge.
             const lastSafeGround = escaper.getLastSafeGround()
-            if (lastSafeGround) {
-                // Out of the static slide its body was carried along first, without the speed a lane gives back as it
-                // lets a hero go: that place is before its entry, which takes the hero again once it slides. Left in
-                // it, the coop revive keeping it there, the hero came back outside the lane while still in it, and
-                // the lane killed it as one leaving it sideways, or took it on at the speed of the ground beneath.
-                escaper.getStaticSliding()?.forgetHero(escaper)
-                escaper.moveHero(lastSafeGround.x, lastSafeGround.y)
-            } else {
-                const terrainTypeUnderHero = getUdgTerrainTypes().getTerrainType(escaper.getHeroX(), escaper.getHeroY())
+            const isPushedOut = DeplacementHeroHorsDeathPath.DeplacementHeroHorsDeathPath(hero2)
 
-                if (terrainTypeUnderHero && isDeathTerrain(terrainTypeUnderHero)) {
-                    DeplacementHeroHorsDeathPath.DeplacementHeroHorsDeathPath(hero2)
-                }
+            if (isPushedOut || lastSafeGround) {
+                // Out of the static slide its body was carried along first, without the speed a lane gives back as
+                // it lets a hero go: that place is before its entry, which takes the hero again once it slides. Left
+                // in it, the coop revive keeping it there, the hero came back outside the lane while still in it,
+                // and the lane killed it as one leaving it sideways, or took it on at the speed of the ground beneath.
+                escaper.getStaticSliding()?.forgetHero(escaper)
+            }
+
+            if (!isPushedOut && lastSafeGround) {
+                escaper.moveHero(lastSafeGround.x, lastSafeGround.y)
             }
 
             escaper.coopReviveHero()

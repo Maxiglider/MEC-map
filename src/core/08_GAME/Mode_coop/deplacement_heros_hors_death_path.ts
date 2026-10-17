@@ -6,7 +6,8 @@ const initDeplacementHeroHorsDeathPath = () => {
     const GRADUATION_ANGLE = 5
     const VALEUR_DECALAGE = 60
 
-    const DeplacementHeroHorsDeathPath = (hero: unit) => {
+    /** Whether the hero was moved: on a death terrain with another terrain within VALEUR_DECALAGE */
+    const DeplacementHeroHorsDeathPath = (hero: unit): boolean => {
         let angle: number
         let angleIdeal: number
         let x: number
@@ -28,7 +29,7 @@ const initDeplacementHeroHorsDeathPath = () => {
         const terrainTypeUnderHero = getUdgTerrainTypes().getTerrainType(xHero, yHero)
 
         if (!terrainTypeUnderHero || !isDeathTerrain(terrainTypeUnderHero)) {
-            return
+            return false
         }
 
         //parcours des angles pour voir où se situent les terrains non death
@@ -74,7 +75,7 @@ const initDeplacementHeroHorsDeathPath = () => {
         if (deuxiemePremierAngleNonDeath === 0) {
             //cas aucun angle non death trouvé
             if (dernierAngleNonDeath === 0) {
-                return
+                return false
             }
             angleIdeal = (dernierAngleNonDeath + premierAngleNonDeath) / 2
         } else {
@@ -96,6 +97,7 @@ const initDeplacementHeroHorsDeathPath = () => {
         xDecal = xHero + VALEUR_DECALAGE * CosBJ(angleIdeal)
         yDecal = yHero + VALEUR_DECALAGE * SinBJ(angleIdeal)
         SetUnitPosition(hero, xDecal, yDecal)
+        return true
     }
 
     return { DeplacementHeroHorsDeathPath }
