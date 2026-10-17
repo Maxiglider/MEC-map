@@ -5,13 +5,21 @@
  */
 const onKillHandlers: { [handleId: number]: (() => void) | undefined } = {}
 
+/** The escaper id of the hero that threw a unit of a race skill, for the kills of the multiboard */
+const throwers: { [handleId: number]: number | undefined } = {}
+
 export const setOnKillHandler = (u: unit, onKill: () => void) => {
     onKillHandlers[GetHandleId(u)] = onKill
 }
 
-/** Before the unit goes: its handle id will be given to another unit */
+export const setSkillThrower = (u: unit, escaperId: number) => {
+    throwers[GetHandleId(u)] = escaperId
+}
+
+/** Before the unit goes, or once it is dead and kills no more: its handle id will be given to another unit */
 export const clearOnKillHandler = (u: unit) => {
     onKillHandlers[GetHandleId(u)] = undefined
+    throwers[GetHandleId(u)] = undefined
 }
 
 /**
@@ -28,7 +36,12 @@ export const setThrowerImmunity = (u: unit, escaperId: number | undefined) => {
 /** Whether that unit cannot touch that hero yet, its own thrower */
 export const isThrowerImmune = (u: widget, escaperId: number) => immuneThrowers[GetHandleId(u)] === escaperId
 
-/** Called on every machine, as the death of a hero by contact is */
-export const onUnitKilledHero = (u: unit) => {
+/**
+ * Called on every machine, as the death of a hero by contact is. Tells the escaper id of the thrower of that unit,
+ * read before the unit forgets it: undefined for any other unit.
+ */
+export const onUnitKilledHero = (u: unit): number | undefined => {
+    const throwerId = throwers[GetHandleId(u)]
     onKillHandlers[GetHandleId(u)]?.()
+    return throwerId
 }

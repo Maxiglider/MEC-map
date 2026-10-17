@@ -36,7 +36,7 @@ import {
     getRaceSkillShellSpeed,
     isRaceModeActive,
 } from './RaceMode'
-import { clearOnKillHandler, setOnKillHandler, setThrowerImmunity } from './RaceSkillKills'
+import { clearOnKillHandler, setOnKillHandler, setSkillThrower, setThrowerImmunity } from './RaceSkillKills'
 import { playRaceSound } from './RaceSounds'
 
 /**
@@ -338,6 +338,7 @@ const throwBanana = (
     }
 
     setOnKillHandler(banana, hit)
+    setSkillThrower(banana, escaper.getId())
 
     // one that killed nobody goes at the end of its life time
     lifeTimer = createTimer(getRaceSkillBananaLifeTime(), false, destroy)
@@ -480,6 +481,7 @@ const launchImprovedShell = (
     }
 
     setOnKillHandler(improvedShellUnit, hit)
+    setSkillThrower(improvedShellUnit, thrower.getId())
 
     addObject(
         levelId,
@@ -561,6 +563,8 @@ const throwShell = (
     if (!getRaceSkillShellCanPierce()) {
         setOnKillHandler(shellUnit, hit)
     }
+
+    setSkillThrower(shellUnit, escaper.getId())
 
     const shellRadius = RMaxBJ(monsterType.getImmolationRadius(), MIN_MEETING_RADIUS)
 

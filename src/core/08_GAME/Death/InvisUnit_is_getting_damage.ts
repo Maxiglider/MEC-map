@@ -335,8 +335,19 @@ const touchMonster = (escaper: Escaper, killingUnit: widget, damage: number): bo
 
             setDeathCause(escaper.getId(), describeContactDeath(escaper, killingUnit, monster))
             escaper.kill()
-            // a banana or a shell of the race mode goes once it has killed
-            onUnitKilledHero(killingUnit as unit)
+            // a banana or a shell of the race mode goes once it has killed, and counts as a kill of its thrower: the
+            // hero of another player only, a main one, as the deaths are
+            const throwerId = onUnitKilledHero(killingUnit as unit)
+            const thrower = throwerId !== undefined ? getUdgEscapers().get(throwerId) : undefined
+
+            if (
+                thrower &&
+                !thrower.isEscaperSecondary() &&
+                !escaper.isEscaperSecondary() &&
+                GetPlayerId(thrower.getPlayer()) !== GetPlayerId(escaper.getPlayer())
+            ) {
+                ServiceManager.getService('Multiboard').increasePlayerScore(GetPlayerId(thrower.getPlayer()), 'kills')
+            }
         }
 
         //effet de tuation du héros par le monstre, suivant le type du monstre

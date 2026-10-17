@@ -12,6 +12,7 @@ import { playerId2colorId, rawPlayerNames } from '../../06_COMMANDS/Helpers/Comm
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { Escaper } from '../Escaper/Escaper'
 import { sameLevelProgression } from '../Level/LevelProgression'
+import { raceMode } from '../RaceMode/RaceMode'
 import { TerrainTypeSlide } from '../TerrainType/TerrainTypeSlide'
 import { LIVES_PLAYER } from './Lives_and_game_time'
 import { GameTime } from './Time_of_game_trigger'
@@ -45,8 +46,9 @@ export const initMultiboard = () => {
         [x: number]: {
             stats: {
                 [K in IStatsMode]: {
-                    score: number
                     saves: number
+                    /** The heroes of other players its bananas and shells killed, shown in the race mode */
+                    kills: number
                     deaths: number
                     points: number
                 }
@@ -70,9 +72,9 @@ export const initMultiboard = () => {
     forRange(Constants.NB_ESCAPERS, i => {
         playerScores[i] = {
             stats: {
-                global: { score: 0, saves: 0, deaths: 0, points: 0 },
-                current: { score: 0, saves: 0, deaths: 0, points: 0 },
-                speedrun: { score: 0, saves: 0, deaths: 0, points: 0 },
+                global: { saves: 0, kills: 0, deaths: 0, points: 0 },
+                current: { saves: 0, kills: 0, deaths: 0, points: 0 },
+                speedrun: { saves: 0, kills: 0, deaths: 0, points: 0 },
             },
             mode: 'multiboard',
             statsMode: 'global',
@@ -82,8 +84,8 @@ export const initMultiboard = () => {
 
     const resetRoundScores = () => {
         forRange(Constants.NB_ESCAPERS, i => {
-            playerScores[i].stats.current.score = 0
             playerScores[i].stats.current.saves = 0
+            playerScores[i].stats.current.kills = 0
             playerScores[i].stats.current.deaths = 0
             playerScores[i].stats.current.points = 0
         })
@@ -94,6 +96,17 @@ export const initMultiboard = () => {
         reinitBoards()
         amountOfEscapers = getUdgEscapers().countMain()
     }
+
+    // the race mode shows the kills of the bananas and shells where the saves stand: written again when it changes
+    let isRaceModeShown = false
+    const getSavesOrKillsHeader = () => (isRaceModeShown ? 'Kills' : 'Saves')
+
+    /**
+     * The saves less the deaths, the kills less the deaths in the race mode, where no hero is saved: worked out from
+     * what the board shows, so that it follows the race mode turned on or off
+     */
+    const getScore = (stats: { saves: number; kills: number; deaths: number }) =>
+        (isRaceModeShown ? stats.kills : stats.saves) - stats.deaths
 
     // the progression (see ProgressionLevelMap), then the level
     const getProgressionCol = () => (pointsEnabled ? 6 : 5)
@@ -133,7 +146,7 @@ export const initMultiboard = () => {
 
         MultiboardSetItemValueBJ(mb, 1, 3, 'Player Name')
         MultiboardSetItemValueBJ(mb, 2, 3, 'Score')
-        MultiboardSetItemValueBJ(mb, 3, 3, 'Saves')
+        MultiboardSetItemValueBJ(mb, 3, 3, getSavesOrKillsHeader())
         MultiboardSetItemValueBJ(mb, 4, 3, 'Deaths')
         pointsEnabled && MultiboardSetItemValueBJ(mb, 5, 3, 'Points')
         progressionEnabled && MultiboardSetItemValueBJ(mb, getProgressionCol(), 3, 'Prog')
@@ -273,20 +286,22 @@ export const initMultiboard = () => {
         }
     }
 
-    const playerSortGlobal = (a: Escaper, b: Escaper) => {
-        const scoreA = playerScores[GetPlayerId(a.getPlayer())].stats.global.score
-        const scoreB = playerScores[GetPlayerId(b.getPlayer())].stats.global.score
+    /** The rows in the stats mode of the board sorted: the progression shown first (when it is), then the score */
+    let sortedStatsMode: IStatsMode = 'global'
 
-        if (scoreA === scoreB) {
-            return GetPlayerId(a.getPlayer()) < GetPlayerId(b.getPlayer())
-        } else {
-            return scoreA > scoreB
+    const playerSort = (a: Escaper, b: Escaper) => {
+        if (progressionEnabled) {
+            // as the column shows it, so that two players showing the same percentage are sorted by their score
+            const progressionA = R2I(progressionUtils.getPlayerCurrentLevelProgression(a) * 100)
+            const progressionB = R2I(progressionUtils.getPlayerCurrentLevelProgression(b) * 100)
+
+            if (progressionA !== progressionB) {
+                return progressionA > progressionB
+            }
         }
-    }
 
-    const playerSortCurrent = (a: Escaper, b: Escaper) => {
-        const scoreA = playerScores[GetPlayerId(a.getPlayer())].stats.current.score
-        const scoreB = playerScores[GetPlayerId(b.getPlayer())].stats.current.score
+        const scoreA = getScore(playerScores[GetPlayerId(a.getPlayer())].stats[sortedStatsMode])
+        const scoreB = getScore(playerScores[GetPlayerId(b.getPlayer())].stats[sortedStatsMode])
 
         if (scoreA === scoreB) {
             return GetPlayerId(a.getPlayer()) < GetPlayerId(b.getPlayer())
@@ -310,11 +325,8 @@ export const initMultiboard = () => {
             if (GetLocalPlayer() === Natives.UPlayer(i)) {
                 const statsMode = playerScores[i].statsMode
 
-                if (statsMode === 'current') {
-                    table.sort(sortedArray, playerSortCurrent)
-                } else if (statsMode === 'global') {
-                    table.sort(sortedArray, playerSortGlobal)
-                }
+                sortedStatsMode = statsMode
+                table.sort(sortedArray, playerSort)
 
                 for (const escaper of sortedArray) {
                     if (escaper.isEscaperSecondary()) {
@@ -328,8 +340,13 @@ export const initMultiboard = () => {
                     const playerScore = playerScores[playerId].stats[statsMode]
 
                     MultiboardSetItemValueBJ(mb, 1, 4 + rowIndex, colorCode + playerName)
-                    MultiboardSetItemValueBJ(mb, 2, 4 + rowIndex, colorCode + playerScore.score)
-                    MultiboardSetItemValueBJ(mb, 3, 4 + rowIndex, colorCode + playerScore.saves)
+                    MultiboardSetItemValueBJ(mb, 2, 4 + rowIndex, colorCode + getScore(playerScore))
+                    MultiboardSetItemValueBJ(
+                        mb,
+                        3,
+                        4 + rowIndex,
+                        colorCode + (isRaceModeShown ? playerScore.kills : playerScore.saves)
+                    )
                     MultiboardSetItemValueBJ(mb, 4, 4 + rowIndex, colorCode + playerScore.deaths)
                     pointsEnabled && MultiboardSetItemValueBJ(mb, 5, 4 + rowIndex, colorCode + playerScore.points)
 
@@ -402,11 +419,9 @@ export const initMultiboard = () => {
         setVisibility(escaper, true)
     }
 
-    const increasePlayerScore = (playerId: number, score: 'saves' | 'deaths') => {
+    const increasePlayerScore = (playerId: number, score: 'saves' | 'kills' | 'deaths') => {
         for (const statsMode of statsModes) {
             playerScores[playerId].stats[statsMode][score]++
-            playerScores[playerId].stats[statsMode].score =
-                playerScores[playerId].stats[statsMode].saves - playerScores[playerId].stats[statsMode].deaths
         }
 
         updatePlayers()
@@ -530,6 +545,18 @@ export const initMultiboard = () => {
 
         // read again for the progression column, the ditch effect and the cameras following the first, each second
         progressionUtils.updateAllPlayerLevelProgressions()
+
+        const hasRaceModeChanged = isRaceModeShown !== raceMode.enabled
+
+        if (hasRaceModeChanged) {
+            isRaceModeShown = raceMode.enabled
+            mb && MultiboardSetItemValueBJ(mb, 3, 3, getSavesOrKillsHeader())
+        }
+
+        // the rows sorted again by the progression just read, or the saves and the kills swapped
+        if (progressionEnabled || hasRaceModeChanged) {
+            updatePlayers()
+        }
         updateGametime(true)
         handleDitchLogic()
 
