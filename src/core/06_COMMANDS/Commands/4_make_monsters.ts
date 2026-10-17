@@ -891,10 +891,7 @@ export const initExecuteCommandMake_monsters = () => {
             }
 
             escaper.makeMoveMonster()
-            Text.mkP(
-                escaper.getPlayer(),
-                'monster moving on: left click a monster, or left drag or two right clicks for a rectangle'
-            )
+            Text.mkP(escaper.getPlayer(), 'Move monster mode on')
             return true
         },
     })

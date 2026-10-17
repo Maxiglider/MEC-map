@@ -189,15 +189,8 @@ export class MakeMoveMonster extends MakeSelectMonsters {
             actions: [() => this.followMouse()],
         })
 
-        Text.mkP(
-            this.makerOwner,
-            movable.length === 1
-                ? 'click where the monster goes (with ctrl: a copy), hold shift and move the mouse to turn it, End for a mirror half-turn, -cancel to let it go'
-                : I2S(movable.length) +
-                      ' monsters held' +
-                      (nbLeft > 0 ? ' (' + I2S(nbLeft) + ' turning around another one left out)' : '') +
-                      ': click where their centre goes (with ctrl: copies), hold shift and move the mouse to turn them, End for a mirror, -cancel to let them go'
-        )
+        // the ghosts show what is held: only what was left out is told
+        nbLeft > 0 && Text.erP(this.makerOwner, I2S(nbLeft) + ' turning around another one left out')
     }
 
     private isSingle = () => this.held.length === 1
