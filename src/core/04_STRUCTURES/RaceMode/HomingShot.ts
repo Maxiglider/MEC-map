@@ -120,6 +120,8 @@ export class HomingShot {
         this.target = undefined
 
         if (this.targetEffect) {
+            // hidden first: an effect does not visually disappear the instant it is destroyed
+            BlzSetSpecialEffectScale(this.targetEffect, 0)
             DestroyEffect(this.targetEffect)
             this.targetEffect = undefined
         }
