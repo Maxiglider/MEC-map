@@ -3,11 +3,19 @@ import { MonsterType } from '../../04_STRUCTURES/Monster/MonsterType'
 import { Make } from '../Make/Make'
 import { MakeDeleteMonstersAction } from '../MakeLastActions/MakeDeleteMonstersAction'
 import { MakeMonsterAction } from '../MakeLastActions/MakeMonsterAction'
-import { GHOST_DEFAULT_FACING, MonsterCreationGhost } from './MonsterCreationGhost'
+import { MonsterCreationGhost } from './MonsterCreationGhost'
 
+/**
+ * -createMonsterImmobile (crmi): a monster where the maker clicks, facing the angle asked, or a way drawn at random for
+ * each one - drawn before the click, so that the ghost faces it and the monster keeps it. With shift held, the ghost
+ * faces the cursor: that way is the one of every monster made next, none drawn at random any more.
+ */
 export class MakeMonsterNoMove extends Make {
     private mt: MonsterType
+    /** -1: a way drawn at random for each monster */
     private facingAngle: number
+    /** The way the next monster will face: facingAngle, or the one drawn at random for it, on every machine alike */
+    private nextFacing: number
     /** The ghost of the monster a click would make, under the mouse */
     private ghost: MonsterCreationGhost
 
@@ -16,13 +24,19 @@ export class MakeMonsterNoMove extends Make {
 
         this.mt = mt
         this.facingAngle = facingAngle
-        // facing a way drawn at random when made: the default one meanwhile
-        this.ghost = new MonsterCreationGhost(this.escaper, mt, (x, y) => ({
-            x,
-            y,
-            facing: facingAngle === -1 ? GHOST_DEFAULT_FACING : facingAngle,
-        }))
+        this.nextFacing = this.drawNextFacing()
+        this.ghost = new MonsterCreationGhost(
+            this.escaper,
+            mt,
+            (x, y) => ({ x, y, facing: this.nextFacing }),
+            facing => {
+                this.facingAngle = facing
+                this.nextFacing = facing
+            }
+        )
     }
+
+    private drawNextFacing = () => (this.facingAngle === -1 ? GetRandomDirectionDeg() : this.facingAngle)
 
     destroy() {
         super.destroy()
@@ -53,9 +67,13 @@ export class MakeMonsterNoMove extends Make {
                 }
             }
 
-            const monster = new MonsterNoMove(this.getMonsterType(), this.orderX, this.orderY, this.getFacingAngle())
+            const monster = new MonsterNoMove(this.getMonsterType(), this.orderX, this.orderY, this.nextFacing)
             this.escaper.getMakingLevel().monsters.new(monster, true)
             this.escaper.newAction(new MakeMonsterAction(this.escaper.getMakingLevel(), monster))
+
+            // the next one's, which its ghost faces at once
+            this.nextFacing = this.drawNextFacing()
+            this.ghost.setFacing(this.nextFacing)
         }
     }
 

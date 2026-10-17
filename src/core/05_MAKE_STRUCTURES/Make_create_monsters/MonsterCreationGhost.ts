@@ -1,10 +1,16 @@
 import { createEvent } from '../../../Utils/mapUtils'
 import type { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
 import type { MonsterType } from '../../04_STRUCTURES/Monster/MonsterType'
+import { turnFacing } from '../../04_STRUCTURES/Monster/TurnAround'
+import { isShiftHeld } from '../../Keyboard_shortcuts/ModifierKeys'
 import { ghostModelOfMonsterType, MonsterGhost } from '../Make_move_monsters/MonsterGhost'
 
 /** The way a ghost faces while the way its monster will face is not known yet: the one the game gives a unit */
 export const GHOST_DEFAULT_FACING = 270
+/** The ways a ghost is turned to with shift stay multiples of it, in degrees, as with -moveMonster */
+const AIM_STEP = 5
+/** Closer to the ghost, the cursor gives no clear way for it to face */
+const AIM_MIN_DISTANCE = 32
 
 /** Where the monster would stand for a click there, and the way it would face: undefined where none would be made */
 export type GhostPlacer = (x: number, y: number) => { x: number; y: number; facing: number } | undefined
@@ -22,14 +28,22 @@ export class MonsterCreationGhost {
     private escaper: Escaper
     private mt: MonsterType
     private placer: GhostPlacer
+    /**
+     * With shift held, the ghost stops following the mouse and faces the cursor, as with -moveMonster: the way it faces
+     * is told here, for the monster to be made facing it. Undefined for a making that cannot turn its monster.
+     */
+    private onAim: ((facing: number) => void) | undefined
     private ghost: MonsterGhost | null = null
+    private ghostX = 0
+    private ghostY = 0
     private tMouseMove: trigger | null
     private isFollowing = true
 
-    constructor(escaper: Escaper, mt: MonsterType, placer?: GhostPlacer) {
+    constructor(escaper: Escaper, mt: MonsterType, placer?: GhostPlacer, onAim?: (facing: number) => void) {
         this.escaper = escaper
         this.mt = mt
         this.placer = placer ?? ((x, y) => ({ x, y, facing: GHOST_DEFAULT_FACING }))
+        this.onAim = onAim
 
         this.tMouseMove = createEvent({
             events: [t => TriggerRegisterPlayerEvent(t, escaper.getPlayer(), EVENT_PLAYER_MOUSE_MOVE)],
@@ -50,6 +64,11 @@ export class MonsterCreationGhost {
             return
         }
 
+        if (this.onAim && this.ghost && isShiftHeld(this.escaper.getPlayer())) {
+            this.aimAt(x, y)
+            return
+        }
+
         // as Make.doBaseActions rounds a click
         const grid = this.escaper.roundToGrid
         if (grid) {
@@ -61,7 +80,28 @@ export class MonsterCreationGhost {
         place ? this.show(place.x, place.y, place.facing) : this.hideGhost()
     }
 
+    /** The ghost turned to face the cursor, by whole steps, where it stands */
+    private aimAt = (x: number, y: number) => {
+        const dx = x - this.ghostX
+        const dy = y - this.ghostY
+        if (dx * dx + dy * dy < AIM_MIN_DISTANCE * AIM_MIN_DISTANCE) {
+            return
+        }
+
+        const facing = turnFacing(Math.round((bj_RADTODEG * Atan2(dy, dx)) / AIM_STEP) * AIM_STEP, 0)
+        this.onAim?.(facing)
+        this.show(this.ghostX, this.ghostY, facing)
+    }
+
+    /** The way the monster will face changed (a new one drawn at random): the ghost turned to it where it stands */
+    setFacing = (facing: number) => {
+        this.ghost?.place(this.ghostX, this.ghostY, facing)
+    }
+
     private show = (x: number, y: number, facing: number) => {
+        this.ghostX = x
+        this.ghostY = y
+
         if (this.ghost) {
             this.ghost.place(x, y, facing)
         } else {
