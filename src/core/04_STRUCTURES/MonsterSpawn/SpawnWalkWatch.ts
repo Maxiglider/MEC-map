@@ -47,6 +47,12 @@ export class SpawnWalkWatch implements PlannedCheck {
     /** The direction it walks in, of length 1 */
     private dirX = 0
     private dirY = 0
+    /**
+     * The hitbox offset of its monster type: where its model is from its unit, which is what crosses the regions (the
+     * line and its end are the ones of the model)
+     */
+    private offsetX = 0
+    private offsetY = 0
     /** The parts of its walk, walked each at its own speed: as long as each other, from its start */
     private speedPartLength = 0
     private nbSpeedParts = 1
@@ -77,11 +83,15 @@ export class SpawnWalkWatch implements PlannedCheck {
         speedPartLength: number,
         nbSpeedParts: number,
         spawnZone: MECRegion | undefined,
-        hideRegions: MECRegion[]
+        hideRegions: MECRegion[],
+        offsetX = 0,
+        offsetY = 0
     ) {
         this.unit = u
-        this.startX = GetUnitX(u)
-        this.startY = GetUnitY(u)
+        this.offsetX = offsetX
+        this.offsetY = offsetY
+        this.startX = GetUnitX(u) + offsetX
+        this.startY = GetUnitY(u) + offsetY
         this.endX = endX
         this.endY = endY
         this.speedPartLength = speedPartLength
@@ -115,8 +125,8 @@ export class SpawnWalkWatch implements PlannedCheck {
         this.nextEvent = 0
 
         // the regions are crossed from where it stands, their crossings told from its start
-        const x = GetUnitX(u)
-        const y = GetUnitY(u)
+        const x = GetUnitX(u) + this.offsetX
+        const y = GetUnitY(u) + this.offsetY
         const progress = this.progressOf(x, y)
         const deltaX = this.endX - x
         const deltaY = this.endY - y
@@ -180,7 +190,7 @@ export class SpawnWalkWatch implements PlannedCheck {
             return
         }
 
-        this.checkFrom(this.progressOf(GetUnitX(u), GetUnitY(u)))
+        this.checkFrom(this.progressOf(GetUnitX(u) + this.offsetX, GetUnitY(u) + this.offsetY))
     }
 
     private checkFrom(progress: number) {

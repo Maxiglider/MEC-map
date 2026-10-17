@@ -72,7 +72,11 @@ const MonsterSpawn_Actions = errorHandler(() => {
 
         const startAndEndPoints = mecRegion.generateStartAndEndPoints(monsterSpawn)
 
+        // The points of the spawn are where its monsters are seen, their model, and so their hitbox: their unit stands
+        // back by the hitbox offset of their type (-setMonsterHitboxOffset), at its start as at its end
         const mobUnit = monsterSpawn.createMob(startAndEndPoints)
+        const offsetX = monsterSpawn.getMonsterType().getHitboxOffsetX()
+        const offsetY = monsterSpawn.getMonsterType().getHitboxOffsetY()
 
         if (mobUnit) {
             // Everywhere it can be touched, told once: it never leaves the line it is about to walk
@@ -87,10 +91,10 @@ const MonsterSpawn_Actions = errorHandler(() => {
             registerSpawnedUnitInChunks(
                 mobUnit,
                 monsterSpawn.getMonsterType().getImmolationRadius(),
-                startAndEndPoints.startX,
-                startAndEndPoints.startY,
-                walkEnd.x,
-                walkEnd.y
+                startAndEndPoints.startX - offsetX,
+                startAndEndPoints.startY - offsetY,
+                walkEnd.x - offsetX,
+                walkEnd.y - offsetY
             )
 
             // the speed of its first part, and where it goes through the others: to the end of the zone, or as far
@@ -107,8 +111,8 @@ const MonsterSpawn_Actions = errorHandler(() => {
             // Make the unit move
             const moveOrder = IssueMoveOrderForLongDistance(
                 mobUnit,
-                startAndEndPoints.endX,
-                startAndEndPoints.endY,
+                startAndEndPoints.endX - offsetX,
+                startAndEndPoints.endY - offsetY,
                 false
             )
             if (moveOrder instanceof LongDistanceMoveOrder) {
@@ -502,11 +506,20 @@ export class MonsterSpawn implements SpawnWalkOwner {
             if (forceUnitTypeId > 0) {
                 Monster.forceUnitTypeIdForNextMonster = forceUnitTypeId
             }
-            monster = NewImmobileMonster(this.mt, startAndEndPoints.startX, startAndEndPoints.startY, spawnAngle)
+            monster = NewImmobileMonster(
+                this.mt,
+                startAndEndPoints.startX - this.mt.getHitboxOffsetX(),
+                startAndEndPoints.startY - this.mt.getHitboxOffsetY(),
+                spawnAngle
+            )
         } else {
             // todo the forceUnitTypeId should be taken into account and change the unit type of the existing unit without recreating it
             BlzSetUnitFacingEx(monster, spawnAngle)
-            SetUnitPosition(monster, startAndEndPoints.startX, startAndEndPoints.startY)
+            SetUnitPosition(
+                monster,
+                startAndEndPoints.startX - this.mt.getHitboxOffsetX(),
+                startAndEndPoints.startY - this.mt.getHitboxOffsetY()
+            )
             UnitAddAbility(monster, FourCC('Aloc'))
         }
 
@@ -585,7 +598,9 @@ export class MonsterSpawn implements SpawnWalkOwner {
             walkLength / nbSpeedParts,
             nbSpeedParts,
             this.getWatchedSpawnZone(),
-            this.getHideRegionList()
+            this.getHideRegionList(),
+            this.mt.getHitboxOffsetX(),
+            this.mt.getHitboxOffsetY()
         )
     }
 
