@@ -64,7 +64,10 @@ export const initMultiboard = () => {
     let amountOfEscapers = 0
     let pointsEnabled = false
     let progressionEnabled = false
+    /** Whether the Level column is shown: asked for by the level progression, or the players on several levels */
     let levelEnabled = false
+    /** The level progression asks for it: each player playing levels of their own */
+    let isLevelColumnAsked = false
     let pointsEarnedOnLevelCompletion = 0
     let pointsEarnedOnMeteorCompletion = 0
     let pointsEarnedOnMeteorCompletionMaxPerLevel = 0
@@ -110,7 +113,43 @@ export const initMultiboard = () => {
 
     // the progression (see ProgressionLevelMap), then the level
     const getProgressionCol = () => (pointsEnabled ? 6 : 5)
-    const getLevelCol = () => getProgressionCol() + 1
+    const getLevelCol = () => getProgressionCol() + (progressionEnabled ? 1 : 0)
+
+    /** By id, the levels agreed on by every machine: the same answer on all of them, which make the board alike */
+    const arePlayersOnSeveralLevels = () => {
+        let levelId: number | undefined
+
+        for (let escaperId = 0; escaperId < Constants.NB_ESCAPERS; escaperId++) {
+            const escaper = getUdgEscapers().get(escaperId)
+
+            if (!escaper || escaper.isEscaperSecondary()) {
+                continue
+            }
+
+            const escaperLevelId = getUdgLevels().getCurrentLevel(escaper).getId()
+
+            if (levelId === undefined) {
+                levelId = escaperLevelId
+            } else if (levelId !== escaperLevelId) {
+                return true
+            }
+        }
+
+        return false
+    }
+
+    /** Whether the Level column changed and the board was made again with or without it */
+    const refreshLevelColumn = () => {
+        const isShown = isLevelColumnAsked || arePlayersOnSeveralLevels()
+
+        if (isShown === levelEnabled) {
+            return false
+        }
+
+        levelEnabled = isShown
+        reinitBoards()
+        return true
+    }
 
     /** The progression in the current level, in percent */
     const formatProgression = (escaper: Escaper) =>
@@ -276,6 +315,7 @@ export const initMultiboard = () => {
                     )
 
                 mb &&
+                    levelEnabled &&
                     MultiboardSetItemValueBJ(
                         mb,
                         getLevelCol(),
@@ -286,10 +326,22 @@ export const initMultiboard = () => {
         }
     }
 
-    /** The rows in the stats mode of the board sorted: the progression shown first (when it is), then the score */
+    /**
+     * The rows in the stats mode of the board sorted: the level first and the progression in it (when they are
+     * shown), then the score
+     */
     let sortedStatsMode: IStatsMode = 'global'
 
     const playerSort = (a: Escaper, b: Escaper) => {
+        if (levelEnabled) {
+            const levelA = getUdgLevels().getCurrentLevel(a).getId()
+            const levelB = getUdgLevels().getCurrentLevel(b).getId()
+
+            if (levelA !== levelB) {
+                return levelA > levelB
+            }
+        }
+
         if (progressionEnabled) {
             // as the column shows it, so that two players showing the same percentage are sorted by their score
             const progressionA = R2I(progressionUtils.getPlayerCurrentLevelProgression(a) * 100)
@@ -358,7 +410,7 @@ export const initMultiboard = () => {
                             colorCode + formatProgression(escaper)
                         )
 
-                    mb &&
+                    levelEnabled &&
                         MultiboardSetItemValueBJ(
                             mb,
                             getLevelCol(),
@@ -441,11 +493,10 @@ export const initMultiboard = () => {
         }
     }
 
+    /** Asked for by the level progression; shown anyway while the players are on several levels */
     const setLevelEnabled = (enabled: boolean) => {
-        if (levelEnabled !== enabled) {
-            levelEnabled = progressionEnabled && enabled
-            reinitBoards()
-        }
+        isLevelColumnAsked = enabled
+        refreshLevelColumn()
     }
 
     const onPlayerLevelCompleted = (player: Escaper) => {
@@ -553,8 +604,11 @@ export const initMultiboard = () => {
             mb && MultiboardSetItemValueBJ(mb, 3, 3, getSavesOrKillsHeader())
         }
 
-        // the rows sorted again by the progression just read, or the saves and the kills swapped
-        if (progressionEnabled || hasRaceModeChanged) {
+        // the board made again with or without the Level column, which writes every row
+        const hasLevelColumnChanged = refreshLevelColumn()
+
+        // the rows sorted again by the progression and the levels just read, or the saves and the kills swapped
+        if (!hasLevelColumnChanged && (progressionEnabled || levelEnabled || hasRaceModeChanged)) {
             updatePlayers()
         }
         updateGametime(true)
