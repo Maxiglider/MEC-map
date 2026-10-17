@@ -35,7 +35,15 @@ export class MakeMonsterSimplePatrol extends MakeOneByOneOrTwoClicks {
         this.ghost = new MonsterCreationGhost(
             this.escaper,
             mt,
-            mode === 'auto' ? (x, y) => this.placeAutoGhost(x, y) : undefined
+            mode === 'auto' ? (x, y) => this.placeAutoGhost(x, y) : undefined,
+            undefined,
+            mode === 'auto'
+                ? (x, y) => {
+                      const patrol = this.getAutoPatrol(x, y)
+                      return patrol && [patrol.x1, patrol.y1, patrol.x2, patrol.y2]
+                  }
+                : // from the start a click set to the mouse, where the next click would make it go
+                  (x, y) => (this.isLastLocSavedUsed() ? [this.lastX, this.lastY, x, y] : undefined)
         )
     }
 
@@ -61,16 +69,16 @@ export class MakeMonsterSimplePatrol extends MakeOneByOneOrTwoClicks {
     /** The ghost of the monster about to be made: under the mouse, at its start once a click set it */
     private ghost: MonsterCreationGhost
 
-    /** The last place the ghost of the "auto" mode was worked out for, by steps of AUTO_GHOST_STEP, and what it gave */
+    /** The last place the patrol of the "auto" mode was worked out for, by steps of AUTO_GHOST_STEP, and what it gave */
     private autoGhostCellX: number | undefined = undefined
     private autoGhostCellY: number | undefined = undefined
-    private autoGhostPlace: { x: number; y: number; facing: number } | undefined = undefined
+    private autoGhostPatrol: { x1: number; y1: number; x2: number; y2: number } | undefined = undefined
 
     /**
-     * Where the "auto" mode would make the monster start for a click there: worked out again only once the mouse went
-     * to another step of AUTO_GHOST_STEP - looking for the death terrains around asks the terrain thousands of times
+     * The patrol the "auto" mode would make for a click there: worked out again only once the mouse went to another
+     * step of AUTO_GHOST_STEP - looking for the death terrains around asks the terrain thousands of times
      */
-    private placeAutoGhost = (x: number, y: number) => {
+    private getAutoPatrol = (x: number, y: number) => {
         const cellX = Math.floor(x / MakeMonsterSimplePatrol.AUTO_GHOST_STEP)
         const cellY = Math.floor(y / MakeMonsterSimplePatrol.AUTO_GHOST_STEP)
 
@@ -78,26 +86,33 @@ export class MakeMonsterSimplePatrol extends MakeOneByOneOrTwoClicks {
             this.autoGhostCellX = cellX
             this.autoGhostCellY = cellY
             const patrol = this.findAutoPatrol(x, y)
-            this.autoGhostPlace =
-                typeof patrol === 'string'
-                    ? undefined
-                    : {
-                          x: patrol.x1,
-                          y: patrol.y1,
-                          // as NewPatrolMonster turns its unit
-                          facing: bj_RADTODEG * Atan2(patrol.y1 - patrol.y2, patrol.x1 - patrol.x2),
-                      }
+            this.autoGhostPatrol = typeof patrol === 'string' ? undefined : patrol
         }
 
-        return this.autoGhostPlace
+        return this.autoGhostPatrol
+    }
+
+    /** Where the "auto" mode would make the monster start for a click there, facing as NewPatrolMonster turns it */
+    private placeAutoGhost = (x: number, y: number) => {
+        const patrol = this.getAutoPatrol(x, y)
+
+        return (
+            patrol && {
+                x: patrol.x1,
+                y: patrol.y1,
+                facing: bj_RADTODEG * Atan2(patrol.y1 - patrol.y2, patrol.x1 - patrol.x2),
+            }
+        )
     }
 
     protected onLocSaved(x: number, y: number) {
         this.ghost.freezeAt(x, y)
+        this.ghost.refreshPatrolPreview()
     }
 
     protected onLocUnsaved() {
         this.ghost.follow()
+        this.ghost.refreshPatrolPreview()
     }
 
     protected onDestroy() {

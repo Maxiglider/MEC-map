@@ -11,8 +11,8 @@ const GHOST_ALPHA = 102
 const ABILITY_LOCUST = FourCC('Aloc')
 const ABILITY_FORME_CORBEAU = FourCC('Amrf')
 /** The copy of its patrol under the mouse: as the red lines of -debugRegions, in yellow */
-const PATROL_LINE_COLOR = 'yellow'
-const PATROL_LINE_WIDTH = 2
+export const PATROL_LINE_COLOR = 'yellow'
+export const PATROL_LINE_WIDTH = 2
 
 /**
  * Where a monster stands on the map, its unit or its destructable: undefined when it has neither. A destructable is

@@ -29,12 +29,39 @@ export class MakeMonsterMultiplePatrols extends Make {
         this.mode = mode
         this.lastLocId = -1
         this.locPointeur = -1
-        this.ghost = new MonsterCreationGhost(this.escaper, mt)
+        this.ghost = new MonsterCreationGhost(this.escaper, mt, undefined, undefined, (x, y) =>
+            this.previewPatrol(x, y)
+        )
     }
 
-    /** Made at the first click: no ghost while it stands on the map */
+    /** Made at the first click: no ghost while it stands on the map, its patrol drawn as the next click would make it */
     private refreshGhost = () => {
         this.locPointeur >= 0 ? this.ghost.hide() : this.ghost.follow()
+        this.ghost.refreshPatrolPreview()
+    }
+
+    /**
+     * The patrol of the monster being made with a next location where the mouse is: its legs one after the other, back
+     * from the last one to the first in the normal mode, as it walks them (see MonsterMultiplePatrols)
+     */
+    private previewPatrol = (x: number, y: number) => {
+        const monster = this.monster
+        if (!monster || this.locPointeur < 0) {
+            return undefined
+        }
+
+        const xs = monster.x
+        const ys = monster.y
+        const segments: number[] = []
+        for (let i = 1; i < xs.length; i++) {
+            segments.push(xs[i - 1], ys[i - 1], xs[i], ys[i])
+        }
+        const last = xs.length - 1
+        segments.push(xs[last], ys[last], x, y)
+        if (this.mode === 'normal' && xs.length >= 2) {
+            segments.push(x, y, xs[0], ys[0])
+        }
+        return segments
     }
 
     getMonsterType = (): MonsterType => {
@@ -110,6 +137,7 @@ export class MakeMonsterMultiplePatrols extends Make {
             this.monster.destroy()
         }
         this.monster = monster
+        this.ghost.refreshPatrolPreview()
     }
 
     cancelLastAction = () => {
