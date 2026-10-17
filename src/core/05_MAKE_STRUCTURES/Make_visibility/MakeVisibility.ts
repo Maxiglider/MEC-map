@@ -60,7 +60,7 @@ export class MakeVisibility extends MakeOneByOneOrTwoClicks {
                     I2S(level.getId())
             )
         } else {
-            Text.mkP(this.makerOwner, 'those tiles already are what you painted')
+            Text.erP(this.makerOwner, 'those tiles already are what you painted')
         }
 
         MemoryHandler.destroyArray(changes)

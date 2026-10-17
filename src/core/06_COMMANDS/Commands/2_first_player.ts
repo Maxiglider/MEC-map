@@ -376,12 +376,12 @@ export const initExecuteCommandRed = () => {
             }
 
             if (param1 !== 'fullskill' && param1 !== 'murloc' && param1 !== 'rkr') {
-                Text.P(escaper.getPlayer(), 'Invalid theme: ' + ['fullskill', 'murloc', 'rkr'].join(', '))
+                Text.erP(escaper.getPlayer(), 'Invalid theme: ' + ['fullskill', 'murloc', 'rkr'].join(', '))
                 return true
             }
 
             if (param2 !== 'units' && param2 !== 'rocks' && param2 !== 'terrain' && param2 !== 'all') {
-                Text.P(escaper.getPlayer(), 'Invalid target: must be units, rocks, terrain, or all')
+                Text.erP(escaper.getPlayer(), 'Invalid target: must be units, rocks, terrain, or all')
                 return true
             }
 
@@ -464,7 +464,7 @@ export const initExecuteCommandRed = () => {
                 const walkTerrain = tt.getByCode(availableThemes[theme].walkTerrain)
 
                 if (!slideTerrain || !deathTerrain || !walkTerrain) {
-                    Text.P(escaper.getPlayer(), 'Failed to create terrain types')
+                    Text.erP(escaper.getPlayer(), 'Failed to create terrain types')
                     return true
                 }
 
@@ -583,7 +583,7 @@ export const initExecuteCommandRed = () => {
             const cmd = ServiceManager.getService('Cmd').findTargetCommandSingle(param2, escaper)
 
             if (!cmd) {
-                Text.P(escaper.getPlayer(), 'You need access to this command to be able to override it')
+                Text.erP(escaper.getPlayer(), 'You need access to this command to be able to override it')
                 return true
             }
 
@@ -629,7 +629,7 @@ export const initExecuteCommandRed = () => {
                 }
 
                 default: {
-                    Text.P(escaper.getPlayer(), 'Invalid mode')
+                    Text.erP(escaper.getPlayer(), 'Invalid mode')
                     break
                 }
             }

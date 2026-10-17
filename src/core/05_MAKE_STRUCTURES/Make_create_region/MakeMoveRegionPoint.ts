@@ -54,7 +54,7 @@ export class MakeMoveRegionPoint extends Make {
                 }
 
                 if (!closestRegion) {
-                    Text.mkP(this.makerOwner, 'no region clicked')
+                    Text.erP(this.makerOwner, 'no region clicked')
                     return
                 }
 

@@ -1033,7 +1033,7 @@ export const initCommandAll = () => {
                     x = TurnOnSlide.udg_drunk[k]
                     Text.P(escaper.getPlayer(), 'drunk mode to ' + R2S(x))
                 } else {
-                    Text.P(escaper.getPlayer(), 'drunk mode already on, at ' + R2S(TurnOnSlide.udg_drunk[k]))
+                    Text.erP(escaper.getPlayer(), 'drunk mode already on, at ' + R2S(TurnOnSlide.udg_drunk[k]))
                     return true
                 }
             } else {
@@ -1631,7 +1631,7 @@ export const initCommandAll = () => {
         description: 'Pan camera on revive, default width = 2048; height = 1536',
         cb: ({ param1, param2, param3 }, escaper) => {
             if (param1 !== 'coop' && param1 !== 'all' && param1 !== 'none') {
-                Text.mkP(escaper.getPlayer(), `param1 must be: coop | all | none`)
+                Text.erP(escaper.getPlayer(), `param1 must be: coop | all | none`)
                 return true
             }
 
@@ -1664,7 +1664,7 @@ export const initCommandAll = () => {
         description: 'Pan camera on portal',
         cb: ({ param1 }, escaper) => {
             if (!IsBoolString(param1)) {
-                Text.mkP(escaper.getPlayer(), 'Invalid boolean')
+                Text.erP(escaper.getPlayer(), 'Invalid boolean')
                 return true
             }
 
@@ -2340,7 +2340,7 @@ export const initCommandAll = () => {
             }
 
             if (results.length === 0) {
-                Text.P(escaper.getPlayer(), `No monsters found matching: "${param1}"`)
+                Text.erP(escaper.getPlayer(), `No monsters found matching: "${param1}"`)
             } else {
                 Text.P(
                     escaper.getPlayer(),
