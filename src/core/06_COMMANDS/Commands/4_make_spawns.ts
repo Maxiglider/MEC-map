@@ -101,7 +101,7 @@ export const initExecuteCommandMake_spawns = () => {
         description: 'Change the label of an existing monster spawn',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             if (escaper.getMakingLevel().monsterSpawns.changeLabel(param1, param2)) {
                 Text.mkP(escaper.getPlayer(), 'label changed')
@@ -121,7 +121,7 @@ export const initExecuteCommandMake_spawns = () => {
         description: 'Change which monster type a monster spawn will create',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
 
             const monsterSpawn = escaper.getMakingLevel().monsterSpawns.getByLabel(param1)
@@ -196,7 +196,7 @@ export const initExecuteCommandMake_spawns = () => {
         description: 'Set how often monsters spawn (frequency between 0.01 and 30)',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
 
             const monsterSpawn = escaper.getMakingLevel().monsterSpawns.getByLabel(param1)
@@ -685,7 +685,7 @@ export const initExecuteCommandMake_spawns = () => {
         description: '',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             if (escaper.getMakingLevel().monsterSpawns.clearMonsterSpawn(param1)) {
                 Text.mkP(escaper.getPlayer(), 'monster spawn deleted')

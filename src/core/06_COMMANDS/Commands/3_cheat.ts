@@ -52,7 +52,7 @@ export const initExecuteCommandCheat = () => {
         description: 'Changes the slide speed of your hero, ignoring terrains',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!IsInteger(param1)) {
-                return true
+                return USAGE
             }
             const speed = S2R(param1)
             if (nbParam === 1) {
@@ -61,7 +61,7 @@ export const initExecuteCommandCheat = () => {
                 return true
             }
             if (!(nbParam == 2 && escaper.isMaximaxou())) {
-                return true
+                return USAGE
             }
             if (param2 === 'all' || param2 === 'a') {
                 let i = 0
@@ -99,7 +99,7 @@ export const initExecuteCommandCheat = () => {
                 return true
             }
             if (!(nbParam == 1 && escaper.isMaximaxou())) {
-                return true
+                return USAGE
             }
             if (param1 === 'all' || param1 === 'a') {
                 let i = 0
@@ -142,7 +142,7 @@ export const initExecuteCommandCheat = () => {
                 return true
             }
             if (!(nbParam == 2 && escaper.isMaximaxou())) {
-                return true
+                return USAGE
             }
             if (param2 === 'all' || param2 === 'a') {
                 let i = 0
@@ -180,7 +180,7 @@ export const initExecuteCommandCheat = () => {
                 return true
             }
             if (!(nbParam == 1 && escaper.isMaximaxou())) {
-                return true
+                return USAGE
             }
             if (param1 === 'all' || param1 === 'a') {
                 let i = 0
@@ -224,7 +224,7 @@ export const initExecuteCommandCheat = () => {
                 return true
             }
             if (!(nbParam == 2 && escaper.isMaximaxou())) {
-                return true
+                return USAGE
             }
             if (param2 === 'all' || param2 === 'a') {
                 let i = 0
@@ -262,7 +262,7 @@ export const initExecuteCommandCheat = () => {
                 return true
             }
             if (!(nbParam == 1 && escaper.isMaximaxou())) {
-                return true
+                return USAGE
             }
             if (param1 === 'all' || param1 === 'a') {
                 let i = 0
@@ -365,7 +365,7 @@ export const initExecuteCommandCheat = () => {
         description: 'Changes the walk speed of your hero, ignoring terrains',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!IsInteger(param1)) {
-                return true
+                return USAGE
             }
             const speed = S2R(param1)
             if (nbParam === 1) {
@@ -374,7 +374,7 @@ export const initExecuteCommandCheat = () => {
                 return true
             }
             if (!(nbParam == 2 && escaper.isMaximaxou())) {
-                return true
+                return USAGE
             }
             if (param2 === 'all' || param2 === 'a') {
                 let i = 0
@@ -412,7 +412,7 @@ export const initExecuteCommandCheat = () => {
                 return true
             }
             if (!(nbParam == 1 && escaper.isMaximaxou())) {
-                return true
+                return USAGE
             }
             if (param1 === 'all' || param1 === 'a') {
                 let i = 0
@@ -476,7 +476,7 @@ export const initExecuteCommandCheat = () => {
             }
 
             if (!(nbParam == 1 && escaper.isMaximaxou())) {
-                return true
+                return USAGE
             }
 
             resolvePlayerIds(param1, reviveCb)
@@ -498,7 +498,7 @@ export const initExecuteCommandCheat = () => {
             }
 
             if (!(nbParam == 1 && escaper.isMaximaxou())) {
-                return true
+                return USAGE
             }
 
             resolvePlayerIds(param1, revivePositionCb)
@@ -515,7 +515,7 @@ export const initExecuteCommandCheat = () => {
         description: 'Change your slider unit',
         cb: ({ param1, param2 }, escaper) => {
             if (param1.length === 0) {
-                return true
+                return USAGE
             }
 
             if (param2.length === 0) {
@@ -524,7 +524,7 @@ export const initExecuteCommandCheat = () => {
             }
 
             if (!escaper.isMaximaxou()) {
-                return true
+                return USAGE
             }
 
             resolvePlayerIds(param2, targetEscaper => skinCb(targetEscaper, param1))
@@ -541,7 +541,7 @@ export const initExecuteCommandCheat = () => {
         description: 'Add ability to your unit',
         cb: ({ param1, param2 }, escaper) => {
             if (param1.length === 0) {
-                return true
+                return USAGE
             }
 
             if (param2.length === 0) {
@@ -550,7 +550,7 @@ export const initExecuteCommandCheat = () => {
             }
 
             if (!escaper.isMaximaxou()) {
-                return true
+                return USAGE
             }
 
             resolvePlayerIds(param2, targetEscaper => abilityCb(targetEscaper, param1))
@@ -567,7 +567,7 @@ export const initExecuteCommandCheat = () => {
         description: 'Change your slider unit scale',
         cb: ({ param1, param2 }, escaper) => {
             if (param1.length === 0) {
-                return true
+                return USAGE
             }
 
             if (param2.length === 0) {
@@ -576,7 +576,7 @@ export const initExecuteCommandCheat = () => {
             }
 
             if (!escaper.isMaximaxou()) {
-                return true
+                return USAGE
             }
 
             resolvePlayerIds(param2, targetEscaper => scaleCb(targetEscaper, param1))
@@ -617,12 +617,14 @@ export const initExecuteCommandCheat = () => {
         description: 'Revives your hero to an other hero, with the same facing angle',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1 && isPlayerId(param1))) {
-                return true
+                return USAGE
             }
 
             const n = resolvePlayerId(param1)
 
             if (getUdgEscapers().get(n) == null) {
+                Text.erP(escaper.getPlayer(), 'unknown player')
+
                 return true
             }
 
@@ -631,6 +633,8 @@ export const initExecuteCommandCheat = () => {
             const hero = escaper.getHero()
 
             if (!targetEscaper || !targetHero || !hero) {
+                Text.erP(escaper.getPlayer(), 'you and that player both need a hero')
+
                 return true
             }
 
@@ -665,12 +669,14 @@ export const initExecuteCommandCheat = () => {
         description: 'Revives another hero to yours, with the same facing angle',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1 && isPlayerId(param1))) {
-                return true
+                return USAGE
             }
 
             const n = resolvePlayerId(param1)
 
             if (getUdgEscapers().get(n) == null) {
+                Text.erP(escaper.getPlayer(), 'unknown player')
+
                 return true
             }
 
@@ -679,6 +685,8 @@ export const initExecuteCommandCheat = () => {
             const hero = escaper.getHero()
 
             if (!targetEscaper || !targetHero || !hero) {
+                Text.erP(escaper.getPlayer(), 'you and that player both need a hero')
+
                 return true
             }
 
@@ -775,7 +783,7 @@ export const initExecuteCommandCheat = () => {
         description: 'Go to the specified level',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam !== 1) {
-                return true
+                return USAGE
             }
 
             if (!IsPositiveInteger(param1)) {
@@ -980,7 +988,7 @@ export const initExecuteCommandCheat = () => {
         description: 'Set the gravity of the game',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1) || (S2R(param1) === 0 && param1 !== '0')) {
-                return true
+                return USAGE
             }
             Gravity.SetGravity(S2R(param1))
             Text.P(escaper.getPlayer(), 'gravity changed')
@@ -1261,7 +1269,7 @@ export const initExecuteCommandCheat = () => {
         description: 'Set the height of the game',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam !== 1 || (S2R(param1) <= 0 && param1 !== '0')) {
-                return true
+                return USAGE
             }
 
             const h1 = escaper.getHero()
@@ -1283,7 +1291,7 @@ export const initExecuteCommandCheat = () => {
         description: 'Set the size of the units',
         cb: ({ nbParam, param1 }) => {
             if (nbParam !== 1 || (S2R(param1) <= 0 && param1 !== '0')) {
-                return true
+                return USAGE
             }
             ServiceManager.getService('InvisUnit_is_getting_damage').Trig_InvisUnit_is_getting_damage.setTailleUnite(
                 S2R(param1)

@@ -28,7 +28,7 @@ export const initExecuteCommandRed = () => {
         description: 'Kills a hero',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam !== 1) {
-                return true
+                return USAGE
             }
             if (escaper.isTrueMaximaxou()) {
                 if (isPlayerId(param1)) {
@@ -66,7 +66,7 @@ export const initExecuteCommandRed = () => {
         description: 'Kicks a player',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam !== 1) {
-                return true
+                return USAGE
             }
             if (escaper.isTrueMaximaxou()) {
                 if (isPlayerId(param1)) {
@@ -180,9 +180,10 @@ export const initExecuteCommandRed = () => {
                 }
 
                 getUdgLevels().setIsNoobEdit(S2B(param1))
+                return true
             }
 
-            return true
+            return nbParam === 2 && IsBoolString(param1) ? true : USAGE
         },
     })
 
@@ -222,9 +223,10 @@ export const initExecuteCommandRed = () => {
                 })
 
                 getUdgLevels().setIsSpeedEdit(S2B(param1))
+                return true
             }
 
-            return true
+            return USAGE
         },
     })
 
@@ -256,7 +258,7 @@ export const initExecuteCommandRed = () => {
         description: '',
         cb: ({ param1 }, escaper) => {
             if (!IsBoolString(param1)) {
-                return true
+                return USAGE
             }
 
             const enabled = S2B(param1)
@@ -575,7 +577,7 @@ export const initExecuteCommandRed = () => {
         description: 'Override command access',
         cb: ({ param1, param2, param3 }, escaper) => {
             if (param1 !== 'view' && param1 !== 'grant' && param1 !== 'revoke') {
-                return true
+                return USAGE
             }
 
             const cmd = ServiceManager.getService('Cmd').findTargetCommandSingle(param2, escaper)

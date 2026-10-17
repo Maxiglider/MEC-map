@@ -451,7 +451,7 @@ export const initExecuteCommandMake_visibility = () => {
             'Remove everything the current level says about visibility: its painted tiles, and the old visibility rectangles if it still has any',
         cb: ({ noParam, nbParam, param1 }, escaper) => {
             if (!(noParam || nbParam === 1)) {
-                return true
+                return USAGE
             }
 
             let level: Level | null = null

@@ -429,14 +429,17 @@ export const resolvePlayerIdsArray = (arg: string) => {
     return escapers
 }
 
-export const resolvePlayerIds = (arg: string, cb: (targetPlayer: Escaper) => void) => {
+/** Whether any player was found: none for a name, colour or number no player answers to */
+export const resolvePlayerIds = (arg: string, cb: (targetPlayer: Escaper) => void): boolean => {
     const escapers = resolvePlayerIdsArray(arg)
+    const isFound = escapers.length > 0
 
     for (const escaper of escapers) {
         cb(escaper)
     }
 
     escapers.__destroy()
+    return isFound
 }
 
 export const reviveCb = (escaper: Escaper) => escaper.reviveAtStart()

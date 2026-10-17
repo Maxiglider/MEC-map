@@ -28,6 +28,7 @@ import { ChangeAllTerrains } from '../../07_TRIGGERS/Triggers_to_modify_terrains
 import { ChangeOneTerrain } from '../../07_TRIGGERS/Triggers_to_modify_terrains/Change_one_terrain'
 import { ExchangeTerrains } from '../../07_TRIGGERS/Triggers_to_modify_terrains/Exchange_terrains'
 import { RandomizeTerrains } from '../../07_TRIGGERS/Triggers_to_modify_terrains/Randomize_terrains'
+import { USAGE } from '../Helpers/Command_functions'
 
 export const initExecuteCommandMake_terrain = () => {
     const { registerCommand } = ServiceManager.getService('Cmd')
@@ -42,7 +43,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Add a new kind of walk terrain',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
             if (nbParam < 2 || nbParam > 3) {
-                return true
+                return USAGE
             }
 
             let speed = 0
@@ -74,7 +75,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Add a new kind of death terrain',
         cb: ({ nbParam, param1, param2, param3, param4 }, escaper) => {
             if (nbParam < 2 || nbParam > 4) {
-                return true
+                return USAGE
             }
 
             let str = ''
@@ -87,7 +88,7 @@ export const initExecuteCommandMake_terrain = () => {
             }
             if (nbParam === 4) {
                 if (param4 !== '0' && S2R(param4) === 0) {
-                    return true
+                    return USAGE
                 }
                 x = S2R(param4)
             } else {
@@ -117,7 +118,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Add a new kind of slide terrain',
         cb: ({ nbParam, param1, param2, param3, param4 }, escaper) => {
             if (nbParam < 2 || nbParam > 4) {
-                return true
+                return USAGE
             }
 
             let speed = 0
@@ -186,7 +187,7 @@ export const initExecuteCommandMake_terrain = () => {
             'Add a new kind of burn terrain: a death terrain spreading to the slide tiles next to it, in the level it touches. propagationTime is in seconds (default 1), the other durations in propagation times. burningTime: how long a reached tile burns before becoming slide again, 0 for good (default 3). burningEffect: shown on the reached tiles, none by default. burningEffectTime: how long that effect lasts, 0 for as long as the tile burns (default 0). timeToBurnAgain: how long a tile back to slide cannot burn again (default 3). Killing effect, delay and tolerance are set as for a death terrain',
         cb: ({ nbParam, param1, param2, param3, param4, param5, param6, param7 }, escaper) => {
             if (nbParam < 2 || nbParam > 7) {
-                return true
+                return USAGE
             }
 
             let propagationTime = BURN_DEFAULT_PROPAGATION_TIME
@@ -263,7 +264,7 @@ export const initExecuteCommandMake_terrain = () => {
             'Add a new kind of teleport terrain: a hero touching it is taken back to the last place it was on a walk terrain, then cannot move for the freeze time',
         cb: ({ nbParam, param1, param2, param3, param4, param5 }, escaper) => {
             if (nbParam < 2 || nbParam > 5) {
-                return true
+                return USAGE
             }
 
             const teleportEffect = nbParam >= 3 ? param3 : ''
@@ -310,7 +311,7 @@ export const initExecuteCommandMake_terrain = () => {
             'Special effect on a hero from the moment it touches the teleport terrain to the end of its freeze',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam !== 2) {
-                return true
+                return USAGE
             }
             const terrainType = getUdgTerrainTypes().getByLabel(param1)
             if (!terrainType) {
@@ -336,7 +337,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Time a hero waits on the teleport terrain before being teleported',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam !== 2) {
-                return true
+                return USAGE
             }
             const terrainType = getUdgTerrainTypes().getByLabel(param1)
             if (!terrainType) {
@@ -365,7 +366,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Time a hero cannot move right after being teleported',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam !== 2) {
-                return true
+                return USAGE
             }
             const terrainType = getUdgTerrainTypes().getByLabel(param1)
             if (!terrainType) {
@@ -395,7 +396,7 @@ export const initExecuteCommandMake_terrain = () => {
             'Light or put out the fires of the burn terrains in the levels being played. Put out, every tile they reached becomes slide again. For this game only: not saved by -smic',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam !== 1 || !IsBoolString(param1)) {
-                return true
+                return USAGE
             }
             const enabled = S2B(param1)
             if (enabled === isTerrainBurnEnabled()) {
@@ -422,7 +423,7 @@ export const initExecuteCommandMake_terrain = () => {
             'Seconds the fire of a burn terrain takes to reach the next tile. Applies from the next level start',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam !== 2) {
-                return true
+                return USAGE
             }
             const terrainType = getBurnTerrainType(param1, escaper)
             if (!terrainType) {
@@ -451,7 +452,7 @@ export const initExecuteCommandMake_terrain = () => {
             'Number of propagation times a tile reached by the fire burns before becoming slide again, 0 for good',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam !== 2) {
-                return true
+                return USAGE
             }
             const terrainType = getBurnTerrainType(param1, escaper)
             if (!terrainType) {
@@ -476,7 +477,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Special effect shown on the tiles the fire reaches, none for no effect',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam !== 2) {
-                return true
+                return USAGE
             }
             const terrainType = getBurnTerrainType(param1, escaper)
             if (!terrainType) {
@@ -497,7 +498,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Number of propagation times the burning effect of a tile lasts, 0 for as long as the tile burns',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam !== 2) {
-                return true
+                return USAGE
             }
             const terrainType = getBurnTerrainType(param1, escaper)
             if (!terrainType) {
@@ -522,7 +523,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Number of propagation times a tile back to slide cannot burn again',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam !== 2) {
-                return true
+                return USAGE
             }
             const terrainType = getBurnTerrainType(param1, escaper)
             if (!terrainType) {
@@ -547,7 +548,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Change the label of a terrain type',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             let b = !!getUdgTerrainTypes().getByLabel(param1)
             if (b) {
@@ -572,7 +573,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'An alias is a shortcut which can be used like a label',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             let b = !!getUdgTerrainTypes().getByLabel(param1)
             if (b) {
@@ -597,7 +598,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Max walk speed : 522',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             const terrainType = getUdgTerrainTypes().getByLabel(param1)
             if (!terrainType) {
@@ -627,7 +628,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Special effect appearing when a hero touch the death terrain',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             const terrainType = getUdgTerrainTypes().getByLabel(param1)
             if (!terrainType) {
@@ -653,7 +654,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Time before which the hero dies when he touch the death terrain',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             const terrainType = getUdgTerrainTypes().getByLabel(param1)
             if (!terrainType) {
@@ -683,7 +684,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: "max distance to the closest non death terrain, where heroes won't die",
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             const terrainType = getUdgTerrainTypes().getByLabel(param1)
             if (!terrainType) {
@@ -716,7 +717,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Max slide speed : 522',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             const terrainType = getUdgTerrainTypes().getByLabel(param1)
             if (!terrainType) {
@@ -747,7 +748,7 @@ export const initExecuteCommandMake_terrain = () => {
             'You have to specify rounds per second. Example : 1.3. Normal speed is 1; You can specify "default" | "d".',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             const terrainType = getUdgTerrainTypes().getByLabel(param1)
             if (!terrainType) {
@@ -785,7 +786,7 @@ export const initExecuteCommandMake_terrain = () => {
             'How much inertia the heroes turn with on this slide terrain, as a factor: 1 is normal, 2 takes twice as long to speed their turns up and to brake them, 0.5 half as long. You can specify "default" | "d".',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             const terrainType = getUdgTerrainTypes().getByLabel(param1)
             if (!terrainType) {
@@ -822,7 +823,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: '',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2) || (S2R(param2) === 0 && param2 !== '0')) {
-                return true
+                return USAGE
             }
 
             const terrainType = getUdgTerrainTypes().getByLabel(param1)
@@ -847,7 +848,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Can the fire of a burn terrain reach this slide terrain. canBurn is a boolean, true by default',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam !== 2) {
-                return true
+                return USAGE
             }
             const terrainType = getUdgTerrainTypes().getByLabel(param1)
             if (!terrainType) {
@@ -887,7 +888,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Can the hero turn when he slide on the terrain',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             const terrainType = getUdgTerrainTypes().getByLabel(param1)
             if (!terrainType) {
@@ -928,7 +929,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: "change the terrain type of a terrain, examples of terrain types : 'Nice', 46",
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             Text.DisplayLineToPlayer(escaper.getPlayer())
             const str = ChangeOneTerrain.ChangeOneTerrain(param1, param2)
@@ -981,14 +982,11 @@ export const initExecuteCommandMake_terrain = () => {
         argDescription: '<boolean change>',
         description: 'Change all terrains to a random terrain type',
         cb: ({ nbParam, param1 }, escaper) => {
-            if (
-                nbParam === 1 &&
-                IsBoolString(param1) &&
-                S2B(param1) !== ChangeAllTerrains.udg_changeAllTerrainsAtRevive
-            ) {
-                ChangeAllTerrains.udg_changeAllTerrainsAtRevive = S2B(param1)
-                Text.mkP(escaper.getPlayer(), 'change all terrains at revive ' + StringCase(param1, true))
+            if (nbParam !== 1 || !IsBoolString(param1)) {
+                return USAGE
             }
+            ChangeAllTerrains.udg_changeAllTerrainsAtRevive = S2B(param1)
+            Text.mkP(escaper.getPlayer(), 'change all terrains at revive ' + StringCase(param1, true))
             return true
         },
     })
@@ -1007,7 +1005,7 @@ export const initExecuteCommandMake_terrain = () => {
                 return true
             }
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             if (ExchangeTerrains(param1, param2)) {
                 Text.mkP(escaper.getPlayer(), 'terrains exchanged')
@@ -1043,7 +1041,7 @@ export const initExecuteCommandMake_terrain = () => {
             'Create the terrain on the map, by clicking: two clicks for a rectangle, or holding a click with a brush size. With fill, a right click fills the clicked tile and every tile of the same terrain linked to it',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
             if (nbParam < 1 || nbParam > 3) {
-                return true
+                return USAGE
             }
 
             const terrainType = getUdgTerrainTypes().getByLabel(param1)
@@ -1085,7 +1083,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Sets the brush size',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam != 1) {
-                return true
+                return USAGE
             }
 
             const brushSize = S2I(param1)
@@ -1109,7 +1107,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Sets the gum terrain',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam != 1) {
-                return true
+                return USAGE
             }
 
             const terrainType = getUdgTerrainTypes().getByLabel(param1)
@@ -1133,7 +1131,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Set the gum brush size',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam != 1) {
-                return true
+                return USAGE
             }
 
             const brushSize = S2I(param1)
@@ -1205,7 +1203,7 @@ export const initExecuteCommandMake_terrain = () => {
         description: 'Apply a terrain height at chosen places ; default radius 100, default height 100',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam <= 2)) {
-                return true
+                return USAGE
             }
 
             let x = 0

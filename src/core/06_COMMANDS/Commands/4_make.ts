@@ -65,7 +65,7 @@ export const initExecuteCommandMake = () => {
         description: 'Move a region point',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             escaper.makeMoveRegionPoint()
             Text.mkP(escaper.getPlayer(), 'region point moving on')
@@ -95,7 +95,7 @@ export const initExecuteCommandMake = () => {
         description: '',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             escaper.makeGetRegionAtPoint()
             Text.mkP(escaper.getPlayer(), 'Getting region at point enabled')
@@ -112,7 +112,7 @@ export const initExecuteCommandMake = () => {
         description: '',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             if (escaper.getMakingLevel().regions.clearRegion(param1)) {
                 Text.mkP(escaper.getPlayer(), 'region deleted')
@@ -132,7 +132,7 @@ export const initExecuteCommandMake = () => {
         description: '',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
             if (!(nbParam === 3)) {
-                return true
+                return USAGE
             }
 
             const targetRegion = getUdgLevels().getCurrentLevel(escaper).regions.getByLabel(param1)
@@ -390,7 +390,7 @@ export const initExecuteCommandMake = () => {
         description: 'Create the end (a rectangle formed with two clicks) of the current level',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             escaper.makeCreateEnd()
             Text.mkP(escaper.getPlayer(), 'end making on')
@@ -408,7 +408,7 @@ export const initExecuteCommandMake = () => {
             'Create the (facultative) TP for end (a rectangle formed with two clicks) of the current level => the hero will teleported to center of end rect',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             escaper.makeCreateTpForEnd()
             Text.mkP(escaper.getPlayer(), 'TP for end making on')
@@ -425,7 +425,7 @@ export const initExecuteCommandMake = () => {
         description: 'Displays the id of the level the player is creating (the first one is id 0)',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
 
             let str = ''
@@ -452,7 +452,7 @@ export const initExecuteCommandMake = () => {
         description: 'Sets the level the players chose to continue creating',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             if (IsPositiveInteger(param1)) {
                 const n = S2I(param1)
@@ -581,7 +581,7 @@ export const initExecuteCommandMake = () => {
         description: 'The number of lives earned at the specified level',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam >= 1 && nbParam <= 2)) {
-                return true
+                return USAGE
             }
             //check param1
             if (!IsPositiveInteger(param1)) {
@@ -751,7 +751,7 @@ export const initExecuteCommandMake = () => {
         description: '',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             escaper.makeDeleteStaticSlide()
             Text.mkP(escaper.getPlayer(), 'static slide deletion on')
@@ -768,7 +768,7 @@ export const initExecuteCommandMake = () => {
         description: '',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             escaper.makeStaticSlideInfo()
             Text.mkP(escaper.getPlayer(), 'Click on a static slide')
@@ -878,7 +878,7 @@ export const initExecuteCommandMake = () => {
             'Create a portal mob: click its trigger mob, then pick its target mob - left click, left drag or two right clicks for a rectangle',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
             if (!(nbParam === 1 || nbParam === 2 || nbParam === 3)) {
-                return true
+                return USAGE
             }
             const x = S2R(param1)
             if (x !== 0 && (x > PORTAL_MOB_MAX_FREEZE_DURATION || x < 0)) {
@@ -914,7 +914,7 @@ export const initExecuteCommandMake = () => {
         description: 'Delete the portal mob',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             escaper.makeDeletePortalMobs()
             Text.mkP(escaper.getPlayer(), 'portal mobs deleting on')
@@ -931,7 +931,7 @@ export const initExecuteCommandMake = () => {
         description: 'Set the freeze duration of the portal mob',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             const x = S2R(param1)
             if (x !== 0 && (x > PORTAL_MOB_MAX_FREEZE_DURATION || x < 0)) {
@@ -959,7 +959,7 @@ export const initExecuteCommandMake = () => {
         description: 'Set the portal effect of the portal mob',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
 
             escaper.makeSetPortalMobPortalEffect(param1)
@@ -999,7 +999,7 @@ export const initExecuteCommandMake = () => {
             'Set whether the portal mob is one-way: heroes only go from its trigger mob to its target mob, and touching its target mob does nothing',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam !== 1 || !IsBoolString(param1)) {
-                return true
+                return USAGE
             }
 
             escaper.makeSetPortalMobOneWay(S2B(param1))
@@ -1017,13 +1017,15 @@ export const initExecuteCommandMake = () => {
         description: 'Get the cliff class of the terrain',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam !== 1) {
-                return true
+                return USAGE
             }
 
             //checkParam 1
             const terrainType = getUdgTerrainTypes().getByLabel(param1)
 
             if (!terrainType) {
+                Text.erP(escaper.getPlayer(), 'unknown terrain')
+
                 return true
             }
 
@@ -1044,7 +1046,7 @@ export const initExecuteCommandMake = () => {
         description: 'Get the main tileset',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             if (getUdgTerrainTypes().getMainTileset() == 'auto') {
                 Text.mkP(escaper.getPlayer(), 'main tile: auto')
@@ -1251,9 +1253,10 @@ export const initExecuteCommandMake = () => {
                 getUdgLevels().reloadAllLevels()
 
                 Text.mkP(escaper.getPlayer(), `Snapped all monsters to: '${roundToGrid}'`)
+                return true
             }
 
-            return true
+            return USAGE
         },
     })
 

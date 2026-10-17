@@ -98,12 +98,13 @@ export const initCommandAll = () => {
             if (noParam || nbParam === 1) {
                 if (nbParam === 1) {
                     if (!(isPlayerId(param1) && escaper.isTrueMaximaxou())) {
-                        return true
+                        return USAGE
                     }
 
                     const targetEscaper = getUdgEscapers().get(resolvePlayerId(param1))
 
                     if (!targetEscaper) {
+                        Text.erP(escaper.getPlayer(), 'unknown player')
                         return true
                     }
 
@@ -114,7 +115,7 @@ export const initCommandAll = () => {
                 escaper.setVcBlue(GetRandomPercentageBJ())
             } else {
                 if (!(nbParam === 3 || nbParam === 4)) {
-                    return true
+                    return USAGE
                 }
                 if (!escaper.setVcRed(I2R(PercentageStringOrX2Integer(param1)))) {
                     Text.P(
@@ -162,7 +163,7 @@ export const initCommandAll = () => {
                 return true
             }
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             if (!escaper.setVcRed(I2R(PercentageStringOrX2Integer(param1)))) {
                 Text.P(
@@ -190,7 +191,7 @@ export const initCommandAll = () => {
                 return true
             }
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             if (!escaper.setVcGreen(I2R(PercentageStringOrX2Integer(param1)))) {
                 Text.P(
@@ -218,7 +219,7 @@ export const initCommandAll = () => {
                 return true
             }
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             if (!escaper.setVcBlue(I2R(PercentageStringOrX2Integer(param1)))) {
                 Text.P(
@@ -246,7 +247,7 @@ export const initCommandAll = () => {
                 return true
             }
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             if (!escaper.setVcTransparency(I2R(PercentageStringOrX2Integer(param1)))) {
                 Text.P(
@@ -269,16 +270,17 @@ export const initCommandAll = () => {
         description: 'Put normal vertex color : RGB(100, 100, 100) with 0 transparency',
         cb: ({ noParam, nbParam, param1 }, escaper) => {
             if (!(noParam || nbParam === 1)) {
-                return true
+                return USAGE
             }
             if (nbParam === 1) {
                 if (!(escaper.isTrueMaximaxou() && isPlayerId(param1))) {
-                    return true
+                    return USAGE
                 }
 
                 const targetEscaper = getUdgEscapers().get(resolvePlayerId(param1))
 
                 if (!targetEscaper) {
+                    Text.erP(escaper.getPlayer(), 'unknown player')
                     return true
                 }
 
@@ -307,10 +309,12 @@ export const initCommandAll = () => {
             }
             if (nbParam === 1 && isPlayerId(param1)) {
                 const targetEscaper = getUdgEscapers().get(resolvePlayerId(param1))
-                targetEscaper && ColorInfo(targetEscaper, escaper.getPlayer())
+                targetEscaper
+                    ? ColorInfo(targetEscaper, escaper.getPlayer())
+                    : Text.erP(escaper.getPlayer(), 'unknown player')
                 return true
             }
-            return true
+            return USAGE
         },
     })
 
@@ -323,19 +327,20 @@ export const initCommandAll = () => {
         description: 'Adds an effect on each hand of the hero',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!EscaperEffectFunctions.IsEffectStr(param1)) {
-                return true
+                return USAGE
             }
             if (nbParam == 2 && escaper.isTrueMaximaxou() && isPlayerId(param2)) {
                 const targetEscaper = getUdgEscapers().get(resolvePlayerId(param2))
 
                 if (!targetEscaper) {
+                    Text.erP(escaper.getPlayer(), 'unknown player')
                     return true
                 }
 
                 escaper = targetEscaper
             } else {
                 if (nbParam !== 1) {
-                    return true
+                    return USAGE
                 }
             }
             const str = EscaperEffectFunctions.String2EffectStr(param1)
@@ -358,10 +363,10 @@ export const initCommandAll = () => {
         description: 'Adds an effect on a body part of the hero',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam !== 2) {
-                return true
+                return USAGE
             }
             if (!(EscaperEffectFunctions.IsEffectStr(param1) && EscaperEffectFunctions.IsBodyPartStr(param2))) {
-                return true
+                return USAGE
             }
             const str = EscaperEffectFunctions.String2EffectStr(param1)
 
@@ -386,19 +391,20 @@ export const initCommandAll = () => {
         description: 'Adds the same effect to each body part of the hero',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!EscaperEffectFunctions.IsEffectStr(param1)) {
-                return true
+                return USAGE
             }
             if (nbParam == 2 && escaper.isTrueMaximaxou() && isPlayerId(param2)) {
                 const targetEscaper = getUdgEscapers().get(resolvePlayerId(param2))
 
                 if (!targetEscaper) {
+                    Text.erP(escaper.getPlayer(), 'unknown player')
                     return true
                 }
 
                 escaper = targetEscaper
             } else {
                 if (nbParam !== 1) {
-                    return true
+                    return USAGE
                 }
             }
 
@@ -426,7 +432,7 @@ export const initCommandAll = () => {
         description: 'Delete a specified effect of the hero or all effects if not specified',
         cb: ({ noParam, nbParam, param1 }, escaper) => {
             if (!(noParam || nbParam === 1)) {
-                return true
+                return USAGE
             }
 
             let n = 0
@@ -435,16 +441,21 @@ export const initCommandAll = () => {
                 if (S2I(param1) !== 0) {
                     n = S2I(param1)
                     if (n < 1 || n > Constants.LIMIT_NB_HERO_EFFECTS) {
+                        Text.erP(
+                            escaper.getPlayer(),
+                            'the number must be between 1 and ' + I2S(Constants.LIMIT_NB_HERO_EFFECTS)
+                        )
                         return true
                     }
                 } else if (isPlayerId(param1)) {
                     if (!escaper.isTrueMaximaxou()) {
-                        return true
+                        return USAGE
                     }
 
                     const targetEscaper = getUdgEscapers().get(resolvePlayerId(param1))
 
                     if (!targetEscaper) {
+                        Text.erP(escaper.getPlayer(), 'unknown player')
                         return true
                     }
 
@@ -470,7 +481,7 @@ export const initCommandAll = () => {
         description: 'Changes the camera field (height), default is 2500',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!((nbParam === 1 || nbParam === 2) && IsInteger(param1))) {
-                return true
+                return USAGE
             }
 
             if (nbParam === 2) {
@@ -610,7 +621,7 @@ export const initCommandAll = () => {
         description: 'Put the camera back like chosen field',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             escaper.resetCamera()
             return true
@@ -626,7 +637,7 @@ export const initCommandAll = () => {
         description: 'Changes the camera field back to its default value (2500)',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             escaper.setCameraField(Constants.DEFAULT_CAMERA_FIELD)
             return true
@@ -643,7 +654,7 @@ export const initCommandAll = () => {
             'Makes your hero doing an animation, by its name or its index. "Between double quotes" if it has spaces: -an "attack slam"',
         cb: ({ cmd, noParam, param1 }, escaper) => {
             if (noParam || !escaper.isAlive()) {
-                return true
+                return USAGE
             }
 
             const hero = escaper.getHero()
@@ -677,7 +688,7 @@ export const initCommandAll = () => {
         description: '"moving" is the default value',
         cb: ({ noParam, nbParam, param1 }, escaper) => {
             if (!(noParam || nbParam === 1)) {
-                return true
+                return USAGE
             }
 
             let n = 0
@@ -715,7 +726,7 @@ export const initCommandAll = () => {
         description: '"moving" is the default value',
         cb: ({ noParam, nbParam, param1 }, escaper) => {
             if (!(noParam || nbParam === 1)) {
-                return true
+                return USAGE
             }
 
             let n = 0
@@ -816,6 +827,8 @@ export const initCommandAll = () => {
                 n = TerrainTypeFromString.TerrainTypeString2TerrainTypeId(param1)
                 if (n !== 0) {
                     DisplayTerrainDataToPlayer(escaper.getPlayer(), n)
+                } else {
+                    Text.erP(escaper.getPlayer(), 'unknown terrain')
                 }
                 return true
             }
@@ -835,9 +848,10 @@ export const initCommandAll = () => {
                             DisplayTerrainDataToPlayer(escaper.getPlayer(), i)
                             i = i + 1
                         }
+                        return true
                     }
                 }
-                return true
+                return USAGE
             }
             //mode recherche
             //param = cmd_param(cmd, 0)
@@ -845,7 +859,7 @@ export const initCommandAll = () => {
             //if (SubStringBJ(param, 1, 1) == "\"" && SubStringBJ(param, n, n) == "\"") then
             //    call DisplayTerrainDataSearchToPlayer(TP, SubStringBJ(param, 2, n-1))
             //endif
-            return true
+            return USAGE
         },
     })
 
@@ -858,7 +872,7 @@ export const initCommandAll = () => {
         description: 'Click on a monster to get its info',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             escaper.makeGetMonsterInfo()
             Text.mkP(escaper.getPlayer(), 'Get monster info mode enabled')
@@ -875,7 +889,7 @@ export const initCommandAll = () => {
         description: 'Click on a key, or near a door, to get the info of the door and its key',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             escaper.makeGetDoorAndKeyInfo()
             Text.mkP(escaper.getPlayer(), 'Get door and key info mode enabled')
@@ -892,7 +906,7 @@ export const initCommandAll = () => {
         description: 'Stop creating monsters or terrain or stop getTerrainInfoMode or getMonsterInfoMode',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             if (escaper.destroyMake()) {
                 Text.mkP(escaper.getPlayer(), 'stop')
@@ -921,6 +935,7 @@ export const initCommandAll = () => {
                     if (IsInteger(param1)) {
                         n = S2I(param1)
                         if (n < 1 || n > 30) {
+                            Text.erP(escaper.getPlayer(), 'the number must be between 1 and 30')
                             return true
                         }
                     } else {
@@ -1018,6 +1033,7 @@ export const initCommandAll = () => {
                     x = TurnOnSlide.udg_drunk[k]
                     Text.P(escaper.getPlayer(), 'drunk mode to ' + R2S(x))
                 } else {
+                    Text.P(escaper.getPlayer(), 'drunk mode already on, at ' + R2S(TurnOnSlide.udg_drunk[k]))
                     return true
                 }
             } else {
@@ -1026,7 +1042,7 @@ export const initCommandAll = () => {
                     TurnOnSlide.udg_isDrunk[k] = true
                     TurnOnSlide.udg_drunk[k] = x
                 } else {
-                    return true
+                    return USAGE
                 }
             }
             if (x < 10) {
@@ -1099,15 +1115,11 @@ export const initCommandAll = () => {
                         AutoContinueAfterSliding.udg_autoContinueAfterSliding[k + Constants.NB_PLAYERS_MAX] =
                             S2B(param1)
                     }
-
-                    if (S2B(param1)) {
-                        Text.P(escaper.getPlayer(), 'auto continue after sliding on')
-                    } else {
-                        Text.P(escaper.getPlayer(), 'auto continue after sliding off')
-                    }
                 }
+                Text.P(escaper.getPlayer(), 'auto continue after sliding ' + (S2B(param1) ? 'on' : 'off'))
+                return true
             }
-            return true
+            return USAGE
         },
     })
 
@@ -1125,6 +1137,8 @@ export const initCommandAll = () => {
             } else {
                 if (nbParam === 1 && (param1 === 'all' || param1 === 'a')) {
                     Apm.DisplayApmAll(k)
+                } else {
+                    return USAGE
                 }
             }
             return true
@@ -1145,6 +1159,8 @@ export const initCommandAll = () => {
             } else {
                 if (nbParam === 1 && (param1 === 'all' || param1 === 'a')) {
                     Cpm.DisplayCpmAll(k)
+                } else {
+                    return USAGE
                 }
             }
             return true
@@ -1168,7 +1184,7 @@ export const initCommandAll = () => {
             }
 
             if (nbParam <= 1) {
-                return true
+                return USAGE
             }
 
             const stringAssignedFromCommand = GetStringAssignedFromCommand(cmd)
@@ -1193,7 +1209,7 @@ export const initCommandAll = () => {
             'Removes the command put into a key. "mouseWheelClick" stops the click of the mouse wheel moving the monster clicked (-moveMonster); -assign mouseWheelClick gives it back',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
 
             if (param1.toLowerCase() === MOUSE_WHEEL_CLICK) {
@@ -1236,7 +1252,7 @@ export const initCommandAll = () => {
         description: 'Save a command into a name of your choice',
         cb: ({ cmd, nbParam, param1 }, escaper) => {
             if (!(nbParam > 1)) {
-                return true
+                return USAGE
             }
             newCmd(escaper, param1, '-' + GetStringAssignedFromCommand(cmd))
             Text.P(escaper.getPlayer(), 'new command "' + param1 + '" added')
@@ -1253,7 +1269,7 @@ export const initCommandAll = () => {
         description: 'Execute a command you saved with "saveCommand"',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             if (!execute(escaper, param1)) {
                 Text.erP(escaper.getPlayer(), 'unknown command name')
@@ -1304,7 +1320,7 @@ export const initCommandAll = () => {
         description: 'Displays the number of the current level (first one is number 0)',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam > 1) {
-                return true
+                return USAGE
             }
 
             const targetEscaper = nbParam === 1 ? getUdgEscapers().get(resolvePlayerId(param1)) || escaper : escaper
@@ -1373,9 +1389,10 @@ export const initCommandAll = () => {
             if (nbParam === 1 && IsBoolString(param1)) {
                 escaper.getFirstPersonHandle().toggleFirstPerson(S2B(param1))
                 Text.mkP(escaper.getPlayer(), `First person cam ${S2B(param1) ? 'enabled' : 'disabled'}`)
+                return true
             }
 
-            return true
+            return USAGE
         },
     })
 
@@ -1430,9 +1447,10 @@ export const initCommandAll = () => {
                 escaper.setLockCamTarget(S2B(param1) ? escaper : null)
                 escaper.toggleLockCamRotation(S2B(param1))
                 Text.mkP(escaper.getPlayer(), `Camera rotation ${S2B(param1) ? 'locked' : 'unlocked'}`)
+                return true
             }
 
-            return true
+            return USAGE
         },
     })
 
@@ -1448,9 +1466,10 @@ export const initCommandAll = () => {
                 escaper.resetCamera()
                 escaper.toggleLockCamHeight(S2B(param1))
                 Text.mkP(escaper.getPlayer(), `Camera height ${S2B(param1) ? 'locked' : 'unlocked'}`)
+                return true
             }
 
-            return true
+            return USAGE
         },
     })
 
@@ -1489,7 +1508,7 @@ export const initCommandAll = () => {
                 flag = !escaper.getSimpleFollowMouse()
             } else if (nbParam === 1) {
                 if (!IsBoolString(param1)) {
-                    return true
+                    return USAGE
                 }
                 flag = S2B(param1)
             } else {
@@ -1520,7 +1539,7 @@ export const initCommandAll = () => {
         description: 'Follows the mouse',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam != 1 && nbParam != 2) {
-                return true
+                return USAGE
             }
 
             const neverDisable = param2 == 'neverDisable' || param2 == 'nd'
@@ -1551,11 +1570,11 @@ export const initCommandAll = () => {
         description: 'Mirrors the camera',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam != 1) {
-                return true
+                return USAGE
             }
 
             if (!IsBoolString(param1)) {
-                return true
+                return USAGE
             }
 
             if (!(escaper.getLastTerrainType() instanceof TerrainTypeWalk)) {
@@ -1584,11 +1603,11 @@ export const initCommandAll = () => {
         description: 'Ignores death messages',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam != 1) {
-                return true
+                return USAGE
             }
 
             if (!IsBoolString(param1)) {
-                return true
+                return USAGE
             }
 
             escaper.setIgnoreDeathMessages(S2B(param1))
@@ -1665,11 +1684,11 @@ export const initCommandAll = () => {
         description: '',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam != 1) {
-                return true
+                return USAGE
             }
 
             if (!IsBoolString(param1)) {
-                return true
+                return USAGE
             }
 
             if (S2B(param1)) {
@@ -1694,7 +1713,7 @@ export const initCommandAll = () => {
             'Shows the slide speed of every hero sliding, yours included, as a percentage of its base speed: the one of its slide terrain, or of -setSlideSpeed. With -showNames too, other heroes show "Name (120%)"',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam !== 1 || !IsBoolString(param1)) {
-                return true
+                return USAGE
             }
 
             Text.mkP(escaper.getPlayer(), S2B(param1) ? 'Showing slide speeds' : 'Hiding slide speeds')
@@ -1713,13 +1732,15 @@ export const initCommandAll = () => {
         description: '',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam < 1 || nbParam > 2) {
-                return true
+                return USAGE
             }
 
             if (param1 === 'off' || param1 === 'reset') param1 = '0'
             if (param2 === '') param2 = 'all'
 
             if (!(S2I(param1) >= 0 && S2I(param1) <= 100)) {
+                Text.erP(escaper.getPlayer(), 'the transparency must be between 0 and 100')
+
                 return true
             }
 
@@ -1795,7 +1816,7 @@ export const initCommandAll = () => {
         description: '',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam < 1 || nbParam > 2) {
-                return true
+                return USAGE
             }
 
             if (param1 === 'reset') param1 = '0'
@@ -1803,7 +1824,7 @@ export const initCommandAll = () => {
             const p1 = S2B(param1)
 
             if (!IsBoolString(param1)) {
-                return true
+                return USAGE
             }
 
             if (param2 === 'all') {
@@ -1908,7 +1929,7 @@ export const initCommandAll = () => {
             'While your hero slides async, faintly shows its unit, which follows it where the other players see it: on gives it 70% transparency (instead of 100%), a number from 0 to 100 sets another transparency. Off by default',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam !== 1) {
-                return true
+                return USAGE
             }
 
             // a number is a transparency of its own, 0 and 1 included, which IsBoolString takes for off and on
@@ -1916,6 +1937,8 @@ export const initCommandAll = () => {
                 const transparency = S2I(param1)
 
                 if (transparency < 0 || transparency > 100) {
+                    Text.erP(escaper.getPlayer(), 'the transparency must be between 0 and 100')
+
                     return true
                 }
 
@@ -1930,7 +1953,7 @@ export const initCommandAll = () => {
             }
 
             if (!IsBoolString(param1)) {
-                return true
+                return USAGE
             }
 
             if (S2B(param1)) {
@@ -1968,6 +1991,8 @@ export const initCommandAll = () => {
                 const resolvedPlayer = getUdgEscapers().get(resolvePlayerId(param2))
 
                 if (!resolvedPlayer) {
+                    Text.erP(escaper.getPlayer(), 'unknown player')
+
                     return true
                 }
 
@@ -2098,7 +2123,8 @@ export const initCommandAll = () => {
         argDescription: 'player',
         description: 'Ally people, lets you revive them',
         cb: ({ param1 }, escaper) => {
-            resolvePlayerIds(param1, target => setAlliedState(escaper, target, true))
+            resolvePlayerIds(param1, target => setAlliedState(escaper, target, true)) ||
+                Text.erP(escaper.getPlayer(), 'unknown player')
             return true
         },
     })
@@ -2111,7 +2137,8 @@ export const initCommandAll = () => {
         argDescription: 'player',
         description: 'Unally people, prevents you from reviving them',
         cb: ({ param1 }, escaper) => {
-            resolvePlayerIds(param1, target => setAlliedState(escaper, target, false))
+            resolvePlayerIds(param1, target => setAlliedState(escaper, target, false)) ||
+                Text.erP(escaper.getPlayer(), 'unknown player')
             return true
         },
     })
@@ -2189,9 +2216,10 @@ export const initCommandAll = () => {
                 }
 
                 Text.mkP(escaper.getPlayer(), `Chat ${!S2B(param1) ? 'shown' : 'hidden'}`)
+                return true
             }
 
-            return true
+            return USAGE
         },
     })
 
@@ -2204,7 +2232,7 @@ export const initCommandAll = () => {
         description: 'Change your slider glow',
         cb: ({ param1, param2 }, escaper) => {
             if (param1.length === 0) {
-                return true
+                return USAGE
             }
 
             if (param2.length === 0) {
@@ -2213,7 +2241,7 @@ export const initCommandAll = () => {
             }
 
             if (!escaper.isMaximaxou()) {
-                return true
+                return USAGE
             }
 
             resolvePlayerIds(param2, targetEscaper => glowCb(targetEscaper, S2B(param1)))

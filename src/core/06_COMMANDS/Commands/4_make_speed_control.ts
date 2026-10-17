@@ -38,14 +38,14 @@ const setSlideSpeedControlRatio = (
     max: number | undefined,
     get: () => number,
     set: (ratio: number) => void
-): true => {
+): true | typeof USAGE => {
     if (nbParam === 0) {
         Text.P(escaper.getPlayer(), label + ' is ' + R2S(get()))
         return true
     }
 
     if (nbParam !== 1) {
-        return true
+        return USAGE
     }
 
     const ratio = readRatio(param1)
@@ -84,7 +84,7 @@ export const initExecuteCommandMake_speed_control = () => {
             }
 
             if (nbParam !== 1 || !IsBoolString(param1)) {
-                return true
+                return USAGE
             }
 
             globals.slideSpeedControl = S2B(param1)

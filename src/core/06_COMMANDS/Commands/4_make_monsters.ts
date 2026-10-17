@@ -131,7 +131,7 @@ export const initExecuteCommandMake_monsters = () => {
             'Add a new monster. The type id can be a destructable one: its monsters can then only be immobile ones, and cannot be clickable',
         cb: ({ cmd, nbParam, param1, param2, param3 }, escaper) => {
             if (nbParam < 2 || nbParam > 6) {
-                return true
+                return USAGE
             }
             //checkParam1
             if (getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -235,7 +235,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Change the label of a monster',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             let b = !!getUdgMonsterTypes().getByLabel(param1)
             if (b) {
@@ -260,7 +260,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Change the alias of a monster',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             let b = !!getUdgMonsterTypes().getByLabel(param1)
             if (b) {
@@ -286,7 +286,7 @@ export const initExecuteCommandMake_monsters = () => {
             "Change the unit type of a monster, or give it a destructable type: refused while monsters of it that can't stand as a destructable (moving ones) are made, or a spawn, a caster or the race mode uses it",
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             //checkParam1
             if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -390,7 +390,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Change the immolation radius of a monster',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             //checkParam1
             if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -424,7 +424,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Change the move speed of a monster',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             //checkParam1
             if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -454,7 +454,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Change the scale of a monster',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             //checkParam1
             if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -493,7 +493,7 @@ export const initExecuteCommandMake_monsters = () => {
             'Use a monster type to change the terrain type at the position of its monsters. Obsolete, prefer the -saveTerrain feature.',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
 
             const monsterType = getUdgMonsterTypes().getByLabel(param1)
@@ -527,7 +527,7 @@ export const initExecuteCommandMake_monsters = () => {
             'Sets if monsters are clickable for this kind of monster. Does not apply to destructables, for them you have to set the value "Art - Selectable In Game" in the World Editor as needed',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             //checkParam1
             if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -573,7 +573,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Sets the killing effect of a monster',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             //checkParam1
             if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -784,7 +784,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Sets the number of meteors to kill for this monster type',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             //checkParam1
             if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -811,7 +811,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Sets the height of a monster',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             //checkParam1
             if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -1314,7 +1314,7 @@ export const initExecuteCommandMake_monsters = () => {
             'Removes hitbox of a monster (the corresponding monster units will no longer kills through a rectangle zone)',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam !== 1) {
-                return true
+                return USAGE
             }
             //checkParam1
             const monsterType = getUdgMonsterTypes().getByLabel(param1)
@@ -1343,7 +1343,7 @@ export const initExecuteCommandMake_monsters = () => {
             'creates a monster at the current location, facing the specified angle (or random if not specified). Hold shift and move the mouse to turn the ghost',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam < 1 || nbParam > 2) {
-                return true
+                return USAGE
             }
             //checkParam1
             if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -1388,7 +1388,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Creates a monster at the current location, patrolling between 2 locations',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             //checkParam1
             if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -1417,7 +1417,7 @@ export const initExecuteCommandMake_monsters = () => {
             'creates a monster at the current location, patrolling between 2 locations, where the second loc of a monster is the first loc of the next one',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             //checkParam1
             if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -1446,7 +1446,7 @@ export const initExecuteCommandMake_monsters = () => {
             'creates a monster at the current location, patrolling between 2 locations, created with only one click (click on a slide or walk terrain)',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 1) && !(nbParam === 2)) {
-                return true
+                return USAGE
             }
 
             //checkParam1
@@ -1481,7 +1481,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'For patrol monsters created in one click, distance between locations and slide terrain',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1 && (S2R(param1) !== 0 || param1 === '0' || param1 === 'default' || param1 === 'd'))) {
-                return true
+                return USAGE
             }
             if (param1 === 'default' || param1 === 'd') {
                 MakeMonsterSimplePatrol.changeDistOnTerrainDefault()
@@ -1505,7 +1505,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Creates a monster at the current location, patrolling between 2 locations, until 20 locations',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             //checkParam1
             if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -1534,7 +1534,7 @@ export const initExecuteCommandMake_monsters = () => {
             'creates a monster at the current location, patrolling between 2 locations, until 20 locations, with come back at last location',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             //checkParam1
             if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -1655,7 +1655,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Finalize the current multi patrols or teleport monster and start the next one',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             if (escaper.makeMmpOrMtNext()) {
                 Text.mkP(escaper.getPlayer(), 'next')
@@ -1675,7 +1675,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'A wait period for the monster teleport being created',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             if (escaper.makeMonsterTeleportWait()) {
                 Text.mkP(escaper.getPlayer(), 'wait period added')
@@ -1695,7 +1695,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'A hide period for the monster teleport being created',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             if (escaper.makeMonsterTeleportHide()) {
                 Text.mkP(escaper.getPlayer(), 'hide period added')
@@ -1716,7 +1716,7 @@ export const initExecuteCommandMake_monsters = () => {
             'Set the period of the teleporting monsters picked - left click for one, left drag or two right clicks for a rectangle - until -stop',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam !== 1) {
-                return true
+                return USAGE
             }
             //checkParam1
             const x = S2R(param1)
@@ -1756,7 +1756,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Displays the period of any teleporting unit you click',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             //apply command
             escaper.makeGetUnitTeleportPeriod()
@@ -1775,7 +1775,7 @@ export const initExecuteCommandMake_monsters = () => {
             'Give a monster type to the monsters picked - left click for one, left drag or two right clicks for a rectangle - until -stop',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam !== 1) {
-                return true
+                return USAGE
             }
             //checkParam1
             if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -1869,7 +1869,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: '',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             //checkParam1
             if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -1908,7 +1908,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Create a new caster monster',
         cb: ({ cmd, nbParam, param1, param2, param3, param4 }, escaper) => {
             if (nbParam < 3 || nbParam > 6) {
-                return true
+                return USAGE
             }
             //checkParam1
             if (getUdgCasterTypes().isLabelAlreadyUsed(param1)) {
@@ -2006,7 +2006,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Change the label of a caster monster',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             let b = !!getUdgCasterTypes().getByLabel(param1)
             if (b) {
@@ -2031,7 +2031,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Change the alias of a caster monster',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 2)) {
-                return true
+                return USAGE
             }
             let b = !!getUdgCasterTypes().getByLabel(param1)
             if (b) {
@@ -2056,7 +2056,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Change the caster monster type of a caster monster',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam !== 2) {
-                return true
+                return USAGE
             }
             //checkParam 1
             if (!getUdgCasterTypes().isLabelAlreadyUsed(param1)) {
@@ -2088,7 +2088,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Change the projectile monster type of a caster monster',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam !== 2) {
-                return true
+                return USAGE
             }
             //checkParam 1
             if (!getUdgCasterTypes().isLabelAlreadyUsed(param1)) {
@@ -2120,7 +2120,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Change the range of a caster monster',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam !== 2) {
-                return true
+                return USAGE
             }
             //checkParam 1
             if (!getUdgCasterTypes().isLabelAlreadyUsed(param1)) {
@@ -2148,7 +2148,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Change the speed of a caster monster',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam !== 2) {
-                return true
+                return USAGE
             }
             //checkParam 1
             if (!getUdgCasterTypes().isLabelAlreadyUsed(param1)) {
@@ -2179,7 +2179,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Change the load time of a caster monster',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam !== 2) {
-                return true
+                return USAGE
             }
             //checkParam 1
             if (!getUdgCasterTypes().isLabelAlreadyUsed(param1)) {
@@ -2301,7 +2301,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Create a caster monster',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam < 1 || nbParam > 2) {
-                return true
+                return USAGE
             }
             //checkParam 1
             if (!getUdgCasterTypes().isLabelAlreadyUsed(param1)) {
@@ -2379,7 +2379,7 @@ export const initExecuteCommandMake_monsters = () => {
             'Create a clear mob: click its trigger mob, then pick its block mobs - left click for one, left drag or two right clicks for a rectangle - until -stop',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             const x = S2R(param1)
             if (x !== 0 && (x > CLEAR_MOB_MAX_DURATION || x < FRONT_MONTANT_DURATION)) {
@@ -2407,7 +2407,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Delete the clear mob',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             escaper.makeDeleteClearMobs()
             Text.mkP(escaper.getPlayer(), 'clear mobs deleting on')
@@ -2424,7 +2424,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Set special effect to play when stepping on clear mob trigger',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             escaper.makeSetClearMobEffect(param1)
             Text.mkP(escaper.getPlayer(), 'Click on the trigger mob to set its effect')
@@ -2441,7 +2441,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Set special effect to play on block mobs when clear mob is triggered',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             escaper.makeSetBlockMobEffect(param1)
             Text.mkP(escaper.getPlayer(), 'Click on the trigger mob to set its block mob effect')
@@ -2458,7 +2458,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: 'Set the disable duration of the clear mob',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             const x = S2R(param1)
             if (x !== 0 && (x > CLEAR_MOB_MAX_DURATION || x < FRONT_MONTANT_DURATION)) {
@@ -2530,7 +2530,7 @@ export const initExecuteCommandMake_monsters = () => {
         description: '',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
             escaper.makeDeleteCircleMob()
             Text.mkP(escaper.getPlayer(), 'circles deleting on')

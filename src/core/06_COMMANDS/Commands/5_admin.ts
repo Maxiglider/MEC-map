@@ -504,7 +504,7 @@ export const initExecuteCommandMax = () => {
         description: 'Gives the control of a hero to player <Pcolor2>',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 1 || nbParam === 2)) {
-                return true
+                return USAGE
             }
 
             let escaper2: Escaper | null
@@ -589,7 +589,7 @@ export const initExecuteCommandMax = () => {
         description: 'Sets the number of lives',
         cb: ({ nbParam, param1 }) => {
             if (!(nbParam === 1 && IsPositiveInteger(param1))) {
-                return true
+                return USAGE
             }
             ServiceManager.getService('Lives').setNb(S2I(param1))
             return true
@@ -605,7 +605,7 @@ export const initExecuteCommandMax = () => {
         description: 'Enables or disables teleport trigger',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             if (!IsBoolString(param1)) {
                 Text.erP(escaper.getPlayer(), 'param1 should be a boolean or a real')
@@ -635,7 +635,7 @@ export const initExecuteCommandMax = () => {
         description: 'Enables or disables red rights',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1 && IsBoolString(param1))) {
-                return true
+                return USAGE
             }
             Globals.udg_areRedRightsOn = S2B(param1)
             if (S2B(param1)) {
@@ -1070,7 +1070,7 @@ export const initExecuteCommandMax = () => {
         description: 'Removes a terrain from the map',
         cb: ({ nbParam, param1 }, escaper) => {
             if (!(nbParam === 1)) {
-                return true
+                return USAGE
             }
             if (getUdgTerrainTypes().remove(param1)) {
                 Text.mkP(escaper.getPlayer(), 'Terrain removed')
@@ -1229,11 +1229,12 @@ export const initExecuteCommandMax = () => {
         description: 'Sets the cliff class of a terrain',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam !== 2) {
-                return true
+                return USAGE
             }
             //checkParam 1
             let b = getUdgTerrainTypes().getByLabel(param1) != null
             if (!b) {
+                Text.erP(escaper.getPlayer(), 'unknown terrain')
                 return true
             }
             //checkParam 2
@@ -1257,7 +1258,7 @@ export const initExecuteCommandMax = () => {
             'Sets the main tileset mec-smic-loader writes in the map, which decides its lighting; auto: the one of the MEC base map (Ashenvale). Persistent between "smiced" games.',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam > 1) {
-                return true
+                return USAGE
             }
             if (getUdgTerrainTypes().setMainTileset(param1)) {
                 Text.mkP(escaper.getPlayer(), 'main tilechanged')
@@ -1597,7 +1598,7 @@ export const initExecuteCommandMax = () => {
             'Stand on walkable ground and give your hero no order until it is done.',
         cb: ({ noParam }, escaper) => {
             if (!noParam) {
-                return true
+                return USAGE
             }
 
             const error = startTurnMeasure(escaper)

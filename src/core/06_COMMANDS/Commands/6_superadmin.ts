@@ -7,7 +7,7 @@ import { createTimer } from '../../../Utils/mapUtils'
 import { IsBoolString, S2B } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
 import { Text } from '../../01_libraries/Text'
-import { isPlayerId, resolvePlayerId } from '../Helpers/Command_functions'
+import { isPlayerId, resolvePlayerId, USAGE } from '../Helpers/Command_functions'
 
 export const initExecuteCommandTrueMax = () => {
     const { registerCommand } = ServiceManager.getService('Cmd')
@@ -191,9 +191,10 @@ export const initExecuteCommandTrueMax = () => {
                 // }
 
                 Text.mkP(escaper.getPlayer(), `Effects ${!S2B(param1) ? 'shown' : 'hidden'}`)
+                return true
             }
 
-            return true
+            return USAGE
         },
     })
 }
