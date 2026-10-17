@@ -1552,16 +1552,17 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-createMonsterTeleport(crmt) <monsterLabel> <period> <angle>   --> teleport monster until 20 locations
+    //-createMonsterTeleport(crmt) <monsterLabel> <period> [<angle>]   --> teleport monster until 20 locations
     registerCommand({
         name: 'createMonsterTeleport',
         alias: ['crmt'],
         group,
-        argDescription: '<monsterLabel> <period> <angle>',
-        description: 'Creates a monster at the current location, patrolling between 2 locations, until 20 locations',
+        argDescription: '<monsterLabel> <period> [<angle>]',
+        description:
+            'Creates a monster teleporting from location to location, until 20 locations, facing the angle given (or a random one if not given). Hold shift and move the mouse to turn the ghost',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
-            if (!(nbParam === 3)) {
-                return true
+            if (nbParam !== 2 && nbParam !== 3) {
+                return USAGE
             }
             //checkParam1
             if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -1581,7 +1582,7 @@ export const initExecuteCommandMake_monsters = () => {
                 return true
             }
             //checkParam3
-            if (S2R(param3) === 0 && param3 !== '0') {
+            if (nbParam === 3 && S2R(param3) === 0 && param3 !== '0') {
                 Text.erP(escaper.getPlayer(), 'wrong angle value ; should be a real (-1 for random angle)')
                 return true
             }
@@ -1590,23 +1591,25 @@ export const initExecuteCommandMake_monsters = () => {
             if (refuseDestructableMonsterType(escaper.getPlayer(), monsterType)) {
                 return true
             }
-            monsterType && escaper.makeCreateTeleportMonsters('normal', monsterType, x, S2R(param3))
+            monsterType &&
+                escaper.makeCreateTeleportMonsters('normal', monsterType, x, nbParam === 3 ? S2R(param3) : -1)
 
             Text.mkP(escaper.getPlayer(), 'monster making on')
             return true
         },
     })
 
-    //-createMonsterTeleportStrings(crmts) <monsterLabel> <period> <angle>   --> teleport monster until 20 locations
+    //-createMonsterTeleportStrings(crmts) <monsterLabel> <period> [<angle>]   --> teleport monster until 20 locations
     registerCommand({
         name: 'createMonsterTeleportStrings',
         alias: ['crmts'],
         group,
-        argDescription: '<monsterLabel> <period> <angle>',
-        description: 'Creates a monster at the current location, patrolling between 2 locations, until 20 locations',
+        argDescription: '<monsterLabel> <period> [<angle>]',
+        description:
+            'Creates a monster teleporting from location to location, until 20 locations, facing the angle given (or a random one if not given). Hold shift and move the mouse to turn the ghost',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
-            if (!(nbParam === 3)) {
-                return true
+            if (nbParam !== 2 && nbParam !== 3) {
+                return USAGE
             }
             //checkParam1
             if (!getUdgMonsterTypes().isLabelAlreadyUsed(param1)) {
@@ -1626,7 +1629,7 @@ export const initExecuteCommandMake_monsters = () => {
                 return true
             }
             //checkParam3
-            if (S2R(param3) === 0 && param3 !== '0') {
+            if (nbParam === 3 && S2R(param3) === 0 && param3 !== '0') {
                 Text.erP(escaper.getPlayer(), 'wrong angle value ; should be a real (-1 for random angle)')
                 return true
             }
@@ -1635,7 +1638,8 @@ export const initExecuteCommandMake_monsters = () => {
             if (refuseDestructableMonsterType(escaper.getPlayer(), monsterType)) {
                 return true
             }
-            monsterType && escaper.makeCreateTeleportMonsters('string', monsterType, x, S2R(param3))
+            monsterType &&
+                escaper.makeCreateTeleportMonsters('string', monsterType, x, nbParam === 3 ? S2R(param3) : -1)
 
             Text.mkP(escaper.getPlayer(), 'monster making on')
             return true

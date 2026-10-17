@@ -42,8 +42,26 @@ export class MakeMonsterTeleport extends Make {
         this.angle = angle
         this.lastLocId = -1
         this.locPointeur = -1
-        this.ghost = new MonsterCreationGhost(this.escaper, mt)
+        this.nextFacing = this.drawNextFacing()
+        // as -createMonsterImmobile: shift with the mouse turns the ghost, the way of every monster made next
+        this.ghost = new MonsterCreationGhost(
+            this.escaper,
+            mt,
+            (x, y) => ({ x, y, facing: this.nextFacing }),
+            facing => {
+                this.angle = facing
+                this.nextFacing = facing
+            }
+        )
     }
+
+    /**
+     * The way the next monster will face: the angle asked, or one drawn at random for it before its first click, so
+     * that it keeps the one its ghost showed. On every machine alike.
+     */
+    private nextFacing: number
+
+    private drawNextFacing = () => (this.angle === -1 ? GetRandomDirectionDeg() : this.angle)
 
     /** Made at the first click: no ghost while it stands on the map */
     private refreshGhost = () => {
@@ -217,11 +235,15 @@ export class MakeMonsterTeleport extends Make {
                 const monster = new MonsterTeleport(
                     this.getMonsterType(),
                     this.getPeriod(),
-                    this.getAngle(),
+                    this.nextFacing,
                     this.getMode()
                 )
                 this.escaper.getMakingLevel().monsters.new(monster, true)
                 this.setMonster(monster)
+
+                // the next one's, which its ghost will face
+                this.nextFacing = this.drawNextFacing()
+                this.ghost.setFacing(this.nextFacing)
             }
         }
     }
