@@ -37,9 +37,9 @@ const AUTO_TURN_PERIOD = Constants.SLIDE_PERIOD
  *        late as the network is. No divergence between players,
  * async: the cursor comes from AsyncMouse: instant, but only known on the machine
  *        of the player pointing, so it differs from one machine to another,
- * asyncClicks: the hero slides async too, but does not follow the cursor: it turns towards where the
- *        player right clicks, read at the press on their own machine (see turnLocalSliderOnAsyncClick),
- *        a latency before the network hears of that click.
+ * asyncClicks: the hero slides async too, but only follows the cursor while the right button is held: it
+ *        turns towards where the player right clicks, read on their own machine from the press on (see
+ *        turnLocalSliderOnAsyncClick), a latency before the network hears of that click.
  */
 export type AutoTurnMode = 'off' | 'sync' | 'async' | 'asyncClicks'
 
@@ -151,21 +151,14 @@ const turnSliderTowardsCursor = (escaperId: number) => {
     TurnOnSlide.turnSliderToDirection(escaper, angle, null, isAsyncAutoTurnMode(getAutoTurnMode(escaperId)))
 }
 
-/** Whether the right button was down at the previous period, on this machine: a turn is made at the press only */
-const localRightButton = { wasPressed: false }
-
 /**
  * The "asyncClicks" mode: the hero of this machine, sliding as the effect this machine moves alone, turns
- * towards where its player right clicks, at the press, rather than following the cursor. The order that
- * click gives the hero reaches every machine a latency later, and leaves its turn alone (see TurnOnSlide).
+ * towards where its player right clicks, from the press on and for as long as the button is held, following
+ * the cursor meanwhile, turned again at each period as the "async" mode does. The order that click gives the
+ * hero reaches every machine a latency later, and leaves its turn alone (see TurnOnSlide).
  */
 const turnLocalSliderOnAsyncClick = () => {
-    const isPressed = BlzIsMouseButtonPressed(MOUSE_BUTTON_TYPE_RIGHT)
-    const isPress = isPressed && !localRightButton.wasPressed
-
-    localRightButton.wasPressed = isPressed
-
-    if (!isPress) {
+    if (!BlzIsMouseButtonPressed(MOUSE_BUTTON_TYPE_RIGHT)) {
         return
     }
 
