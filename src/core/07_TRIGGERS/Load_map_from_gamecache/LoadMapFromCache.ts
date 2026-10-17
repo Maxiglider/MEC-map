@@ -20,6 +20,7 @@ import {
     keyForDoorTypesFromJson,
 } from '../../04_STRUCTURES/KeyAndDoor/KeyAndDoorTypes'
 import { raceModeFromJson } from '../../04_STRUCTURES/RaceMode/RaceMode'
+import { setFavouriteMinimap } from '../../04_STRUCTURES/TerrainSave/TerrainSaveMinimaps'
 import { VisibilityCompositor } from '../../04_STRUCTURES/Visibility/VisibilityCompositor'
 import {
     initCasterTypes,
@@ -168,6 +169,14 @@ export class LoadMapFromCache {
                     // a map saved before this was saved stays on auto
                     if (gameData.gameData.mainTileset !== undefined) {
                         getUdgTerrainTypes().setMainTileset(gameData.gameData.mainTileset)
+                    }
+
+                    // a map saved before this was saved keeps the one of Warcraft
+                    if (
+                        gameData.gameData.favouriteMinimap === 'mec' ||
+                        gameData.gameData.favouriteMinimap === 'warcraft'
+                    ) {
+                        setFavouriteMinimap(gameData.gameData.favouriteMinimap)
                     }
                 }
 

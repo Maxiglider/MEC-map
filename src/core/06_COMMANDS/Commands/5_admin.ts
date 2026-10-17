@@ -58,7 +58,11 @@ import {
     setRaceSkillShellSpeed,
 } from '../../04_STRUCTURES/RaceMode/RaceMode'
 import { HorizontalRegionDirection } from '../../04_STRUCTURES/Region/HorizontalRectangleRegion'
-import { resetMinimap } from '../../04_STRUCTURES/TerrainSave/TerrainSaveMinimaps'
+import {
+    getFavouriteMinimap,
+    resetMinimap,
+    setFavouriteMinimap,
+} from '../../04_STRUCTURES/TerrainSave/TerrainSaveMinimaps'
 import { MakeMECRegionMode } from '../../05_MAKE_STRUCTURES/Make_create_region/MakeMECRegion'
 import { AUTO_SMIC_MIN_PERIOD, startAutoSmic, stopAutoSmic } from '../../07_TRIGGERS/Save_map_in_gamecache/AutoSmic'
 import { SaveMapInCache } from '../../07_TRIGGERS/Save_map_in_gamecache/SaveMapInCache'
@@ -495,6 +499,29 @@ export const initExecuteCommandMax = () => {
             ReinitTerrainsPositions.ReinitTerrainsPosition()
             resetMinimap()
             Text.mkP(escaper.getPlayer(), 'terrain of the map back as it was at the start of the game')
+            return true
+        },
+    })
+
+    //-favouriteMinimap [warcraft|mec]
+    registerCommand({
+        name: 'favouriteMinimap',
+        alias: [],
+        group,
+        argDescription: '[warcraft|mec]',
+        description:
+            'The minimap shown when no terrain save shows its own: warcraft (the default), the war3mapMap.blp of the map; mec, the mec-generated-minimap.blp mec-smic-loader made. Without a value, tells the current one. Persistent between "smiced" games.',
+        cb: ({ noParam, nbParam, param1 }, escaper) => {
+            if (noParam) {
+                Text.P(escaper.getPlayer(), 'favourite minimap: ' + getFavouriteMinimap())
+                return true
+            }
+            const minimap = param1.toLowerCase()
+            if (nbParam !== 1 || (minimap !== 'warcraft' && minimap !== 'mec')) {
+                return USAGE
+            }
+            setFavouriteMinimap(minimap)
+            Text.mkP(escaper.getPlayer(), 'favourite minimap: ' + minimap)
             return true
         },
     })

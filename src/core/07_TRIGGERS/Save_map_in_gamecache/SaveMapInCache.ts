@@ -1,6 +1,6 @@
-import { MemoryHandler } from 'Utils/MemoryHandler'
 import { Constants } from 'core/01_libraries/Constants'
 import { SaveLoad } from 'core/04_STRUCTURES/Escaper/Escaper_StartCommands'
+import { MemoryHandler } from 'Utils/MemoryHandler'
 import {
     getUdgCasterTypes,
     getUdgLevels,
@@ -14,6 +14,7 @@ import { jsonEncode } from '../../01_libraries/Basic_functions'
 import { Text } from '../../01_libraries/Text'
 import { doorTypes, keyForDoorTypes } from '../../04_STRUCTURES/KeyAndDoor/KeyAndDoorTypes'
 import { raceModeToJson } from '../../04_STRUCTURES/RaceMode/RaceMode'
+import { getFavouriteMinimap } from '../../04_STRUCTURES/TerrainSave/TerrainSaveMinimaps'
 import { Gravity } from '../Slide_and_CheckTerrain_triggers/Gravity'
 import { PushTerrainDataIntoJson } from './Save_terrain'
 import { logSmicStep, smicLog } from './smicLog'
@@ -62,6 +63,7 @@ export class SaveMapInCache {
         // only when set: the heroes keep their collision circle otherwise
         jsonGameData.gameData.heroBaseHitbox = globals.heroBaseHitbox
         jsonGameData.gameData.mainTileset = getUdgTerrainTypes().getMainTileset()
+        jsonGameData.gameData.favouriteMinimap = getFavouriteMinimap()
 
         //terrain config
         jsonGameData.terrainTypesMec = getUdgTerrainTypes().toJson()

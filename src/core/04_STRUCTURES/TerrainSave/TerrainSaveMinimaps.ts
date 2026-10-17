@@ -1,7 +1,18 @@
 import type { TerrainSave } from './TerrainSave'
 
 /** The minimap of the map as the World Editor saved it */
-export const INITIAL_MINIMAP = 'war3mapMap.blp'
+const WARCRAFT_MINIMAP = 'war3mapMap.blp'
+/** The copy of the minimap mec-smic-loader made from the terrain, which the World Editor does not overwrite */
+const MEC_MINIMAP = 'mec-generated-minimap.blp'
+
+export type FavouriteMinimap = 'warcraft' | 'mec'
+
+/** The minimap shown without any terrain save showing one (-favouriteMinimap), saved by -smic */
+let favouriteMinimap: FavouriteMinimap = 'warcraft'
+
+export const getFavouriteMinimap = () => favouriteMinimap
+
+const getInitialMinimap = () => (favouriteMinimap === 'mec' ? MEC_MINIMAP : WARCRAFT_MINIMAP)
 
 /** Where mec-smic-loader writes the minimap of each terrain save over the whole map, in the map file */
 const TERRAIN_SAVES_MINIMAPS_FOLDER = 'terrainSavesMinimaps'
@@ -19,9 +30,16 @@ export const terrainSaveMinimapPath = (label: string, levelId: number | null) =>
  */
 const appliedWithMinimap: TerrainSave[] = []
 
-const showMinimap = () => {
+/** The one of the last terrain save applied with one, or the favourite minimap */
+export const showMinimap = () => {
     const last = appliedWithMinimap[appliedWithMinimap.length - 1]
-    BlzChangeMinimapTerrainTex(last?.getMinimapPath() ?? INITIAL_MINIMAP)
+    BlzChangeMinimapTerrainTex(last?.getMinimapPath() ?? getInitialMinimap())
+}
+
+/** Shown at once if no terrain save shows its own */
+export const setFavouriteMinimap = (minimap: FavouriteMinimap) => {
+    favouriteMinimap = minimap
+    appliedWithMinimap.length === 0 && showMinimap()
 }
 
 const forget = (terrainSave: TerrainSave) => {
@@ -54,5 +72,5 @@ export const onTerrainSaveRemoved = (terrainSave: TerrainSave) => {
 /** The terrain of the map as it was at the start of the game (-reinitTerrainsPosition): its minimap too */
 export const resetMinimap = () => {
     appliedWithMinimap.length = 0
-    BlzChangeMinimapTerrainTex(INITIAL_MINIMAP)
+    showMinimap()
 }
