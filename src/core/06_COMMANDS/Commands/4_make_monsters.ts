@@ -1443,7 +1443,7 @@ export const initExecuteCommandMake_monsters = () => {
         group,
         argDescription: '<monsterLabel> [angle]',
         description:
-            'creates a monster at the current location, patrolling between 2 locations, created with only one click (click on a slide terrain)',
+            'creates a monster at the current location, patrolling between 2 locations, created with only one click (click on a slide terrain): its two ends a little into the slide from the death or teleport terrains on both sides',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 1) && !(nbParam === 2)) {
                 return true

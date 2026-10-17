@@ -9,6 +9,15 @@ import { MakeOneByOneOrTwoClicks } from '../Make/MakeOneByOneOrTwoClicks'
 import { MakeMonsterAction } from '../MakeLastActions/MakeMonsterAction'
 import { MonsterCreationGhost } from './MonsterCreationGhost'
 
+/**
+ * What the "auto" mode bounds a patrol with: a terrain that kills, or one that teleports, the hero getting through
+ * neither
+ */
+const isPatrolBorder = (x: number, y: number) => {
+    const terrainTypeId = GetTerrainType(x, y)
+    return IsTerrainTypeOfKind(terrainTypeId, 'death') || IsTerrainTypeOfKind(terrainTypeId, 'teleport')
+}
+
 export class MakeMonsterSimplePatrol extends MakeOneByOneOrTwoClicks {
     private static MIN_DIST = 5
     private static MAX_DIST = 2000
@@ -121,7 +130,7 @@ export class MakeMonsterSimplePatrol extends MakeOneByOneOrTwoClicks {
 
     /**
      * The "auto" mode: the two ends of the patrol of a monster for a click at x, y - each a little into the slide from
-     * the death terrains found on both sides of it - or why there is none
+     * the death or teleport terrains found on both sides of it - or why there is none
      */
     private findAutoPatrol = (
         orderX: number,
@@ -135,8 +144,8 @@ export class MakeMonsterSimplePatrol extends MakeOneByOneOrTwoClicks {
         let angle: number = 0
         let found: boolean
 
-        if (IsTerrainTypeOfKind(GetTerrainType(orderX, orderY), 'death')) {
-            return 'You clicked on a death terrain !'
+        if (isPatrolBorder(orderX, orderY)) {
+            return 'You clicked on a death or teleport terrain !'
         }
 
         //find approximatively first location
@@ -149,31 +158,31 @@ export class MakeMonsterSimplePatrol extends MakeOneByOneOrTwoClicks {
                 angle = this.forcedAngle
                 x1 = orderX + dist * CosBJ(angle)
                 y1 = orderY + dist * SinBJ(angle)
-                found = IsTerrainTypeOfKind(GetTerrainType(x1, y1), 'death')
+                found = isPatrolBorder(x1, y1)
                 if (found) break
             } else {
                 angle = 0
                 x1 = orderX + dist * CosBJ(angle)
                 y1 = orderY + dist * SinBJ(angle)
-                found = IsTerrainTypeOfKind(GetTerrainType(x1, y1), 'death')
+                found = isPatrolBorder(x1, y1)
                 if (found) break
 
                 angle = 90
                 x1 = orderX + dist * CosBJ(angle)
                 y1 = orderY + dist * SinBJ(angle)
-                found = IsTerrainTypeOfKind(GetTerrainType(x1, y1), 'death')
+                found = isPatrolBorder(x1, y1)
                 if (found) break
 
                 angle = 180
                 x1 = orderX + dist * CosBJ(angle)
                 y1 = orderY + dist * SinBJ(angle)
-                found = IsTerrainTypeOfKind(GetTerrainType(x1, y1), 'death')
+                found = isPatrolBorder(x1, y1)
                 if (found) break
 
                 angle = 270
                 x1 = orderX + dist * CosBJ(angle)
                 y1 = orderY + dist * SinBJ(angle)
-                found = IsTerrainTypeOfKind(GetTerrainType(x1, y1), 'death')
+                found = isPatrolBorder(x1, y1)
                 if (found) break
 
                 angle = 1
@@ -181,7 +190,7 @@ export class MakeMonsterSimplePatrol extends MakeOneByOneOrTwoClicks {
                     if (found || angle >= 360) break
                     x1 = orderX + dist * CosBJ(angle)
                     y1 = orderY + dist * SinBJ(angle)
-                    found = IsTerrainTypeOfKind(GetTerrainType(x1, y1), 'death')
+                    found = isPatrolBorder(x1, y1)
                     angle = angle + MakeMonsterSimplePatrol.ECART_ANGLE
                 }
                 angle = angle - MakeMonsterSimplePatrol.ECART_ANGLE
@@ -192,12 +201,12 @@ export class MakeMonsterSimplePatrol extends MakeOneByOneOrTwoClicks {
 
         //first location not found
         if (!found) {
-            return 'Death terrain too far !'
+            return 'Death or teleport terrain too far !'
         }
 
         //precise position of first location
         while (true) {
-            if (!IsTerrainTypeOfKind(GetTerrainType(x1, y1), 'death')) break
+            if (!isPatrolBorder(x1, y1)) break
             dist = dist - 1
             x1 = orderX + dist * CosBJ(angle)
             y1 = orderY + dist * SinBJ(angle)
@@ -220,18 +229,18 @@ export class MakeMonsterSimplePatrol extends MakeOneByOneOrTwoClicks {
             if (found || dist > MakeMonsterSimplePatrol.MAX_DIST) break
             x2 = orderX + dist * CosBJ(angle)
             y2 = orderY + dist * SinBJ(angle)
-            found = IsTerrainTypeOfKind(GetTerrainType(x2, y2), 'death')
+            found = isPatrolBorder(x2, y2)
             dist = dist + MakeMonsterSimplePatrol.ECART_DIST
         }
 
         //second location not found
         if (!found) {
-            return 'Death terrain too far for the second location !'
+            return 'Death or teleport terrain too far for the second location !'
         }
 
         //precise position of second location
         while (true) {
-            if (!IsTerrainTypeOfKind(GetTerrainType(x2, y2), 'death')) break
+            if (!isPatrolBorder(x2, y2)) break
             dist = dist - 1
             x2 = orderX + dist * CosBJ(angle)
             y2 = orderY + dist * SinBJ(angle)
