@@ -2238,11 +2238,7 @@ export const initCommandAll = () => {
                     progressionUtils.getPlayerCurrentLevelProgression(targetEscaper)
                 )}\nHighest progression: ${formatPercent(
                     progressionUtils.getPlayerCurrentLevelMaxProgression(targetEscaper)
-                )}\nLegacy current progression: ${progressionUtils.getLegacyPlayerProgression(
-                    targetEscaper
-                )}%\nLegacy highest progression: ${progressionUtils.getLegacyPlayerProgressionLvl(
-                    targetEscaper
-                )}%\nCurrent level: ${getUdgLevels().getCurrentLevel(targetEscaper).getId()}`
+                )}\nCurrent level: ${getUdgLevels().getCurrentLevel(targetEscaper).getId()}`
             )
 
             return true

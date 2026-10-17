@@ -193,7 +193,8 @@ export const MEC_core_API = {
     removeMonsterType: (label: string) => getUdgMonsterTypes().remove(label),
     removeMonsterSpawn: (level: number, ms: string) => getUdgLevels().get(level)?.monsterSpawns.clearMonsterSpawn(ms),
 
-    reinitProgressionMap: (forcedLevelIndex?: number) => progressionUtils.init({ forcedLevelIndex }),
+    // the level a legacy segment was forced to has no use since the progression is computed by level: kept for the maps calling it with one
+    reinitProgressionMap: (_forcedLevelIndex?: number) => progressionUtils.init(),
     setWanderMinTime: (time: number) => (globals.wanderMinTime = time),
     setWanderExtraTime: (time: number) => (globals.wanderExtraTime = time),
     setForceReviveAtStart: (b: boolean) => (globals.forceReviveAtStart = b),

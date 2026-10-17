@@ -95,9 +95,8 @@ export const initMultiboard = () => {
         amountOfEscapers = getUdgEscapers().countMain()
     }
 
-    // the legacy progression, then the new one (see ProgressionLevelMap), then the level
-    const getLegacyProgressionCol = () => (pointsEnabled ? 6 : 5)
-    const getProgressionCol = () => getLegacyProgressionCol() + 1
+    // the progression (see ProgressionLevelMap), then the level
+    const getProgressionCol = () => (pointsEnabled ? 6 : 5)
     const getLevelCol = () => getProgressionCol() + 1
 
     /** The progression in the current level, in percent */
@@ -105,7 +104,7 @@ export const initMultiboard = () => {
         I2S(R2I(progressionUtils.getPlayerCurrentLevelProgression(escaper) * 100)) + '%'
 
     const initMultiboard = () => {
-        const cols = 4 + (pointsEnabled ? 1 : 0) + (progressionEnabled ? 2 : 0) + (levelEnabled ? 1 : 0)
+        const cols = 4 + (pointsEnabled ? 1 : 0) + (progressionEnabled ? 1 : 0) + (levelEnabled ? 1 : 0)
         const rows = 3 + getUdgEscapers().countMain()
 
         const nameWidth = getLongestNameWidth()
@@ -124,7 +123,7 @@ export const initMultiboard = () => {
                         // Players
                         MultiboardSetItemWidthBJ(mb, col, row, nameWidth)
                     }
-                } else if (progressionEnabled && col === getLegacyProgressionCol()) {
+                } else if (progressionEnabled && col === getProgressionCol()) {
                     MultiboardSetItemWidthBJ(mb, col, row, 5)
                 } else {
                     MultiboardSetItemWidthBJ(mb, col, row, 4)
@@ -137,7 +136,6 @@ export const initMultiboard = () => {
         MultiboardSetItemValueBJ(mb, 3, 3, 'Saves')
         MultiboardSetItemValueBJ(mb, 4, 3, 'Deaths')
         pointsEnabled && MultiboardSetItemValueBJ(mb, 5, 3, 'Points')
-        progressionEnabled && MultiboardSetItemValueBJ(mb, getLegacyProgressionCol(), 3, 'Leg prog')
         progressionEnabled && MultiboardSetItemValueBJ(mb, getProgressionCol(), 3, 'Prog')
         levelEnabled && MultiboardSetItemValueBJ(mb, getLevelCol(), 3, 'Level')
     }
@@ -256,16 +254,6 @@ export const initMultiboard = () => {
                 const playerId = escaper.getEscaperId()
                 const colorCode = udg_colorCode[playerId2colorId(playerId)]
 
-                progressionUtils.calcDisplayedPlayerProgression(escaper)
-
-                mb &&
-                    MultiboardSetItemValueBJ(
-                        mb,
-                        getLegacyProgressionCol(),
-                        4 + rowIndex,
-                        colorCode + progressionUtils.getLegacyPlayerProgression(escaper) + '%'
-                    )
-
                 mb &&
                     MultiboardSetItemValueBJ(
                         mb,
@@ -344,14 +332,6 @@ export const initMultiboard = () => {
                     MultiboardSetItemValueBJ(mb, 3, 4 + rowIndex, colorCode + playerScore.saves)
                     MultiboardSetItemValueBJ(mb, 4, 4 + rowIndex, colorCode + playerScore.deaths)
                     pointsEnabled && MultiboardSetItemValueBJ(mb, 5, 4 + rowIndex, colorCode + playerScore.points)
-
-                    progressionEnabled &&
-                        MultiboardSetItemValueBJ(
-                            mb,
-                            getLegacyProgressionCol(),
-                            4 + rowIndex,
-                            colorCode + progressionUtils.getLegacyPlayerProgression(escaper) + '%'
-                        )
 
                     progressionEnabled &&
                         MultiboardSetItemValueBJ(

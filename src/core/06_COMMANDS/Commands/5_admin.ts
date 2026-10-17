@@ -1409,26 +1409,16 @@ export const initExecuteCommandMax = () => {
         },
     })
 
-    //-reinitProgressionMap ['level' | 'distance' | 'bfs' | 'segment']
+    //-reinitProgressionMap
     registerCommand({
         name: 'reinitProgressionMap',
-        alias: [],
+        alias: ['reinitpm'],
         group,
-        argDescription: "['level' | 'distance' | 'bfs' | 'segment']",
-        description: '',
-        cb: ({ param1 }, escaper) => {
+        argDescription: '',
+        description: 'Computes again the progression of the levels being played',
+        cb: (_, escaper) => {
             Text.P(escaper.getPlayer(), 'Reinitializing progression map')
-
-            if (param1.length > 0) {
-                if (param1 !== 'level' && param1 !== 'distance' && param1 !== 'bfs' && param1 !== 'segment') {
-                    Text.erP(escaper.getPlayer(), 'param1 must be "level" or "distance" or "bfs" or "segment"')
-                    return true
-                }
-
-                progressionUtils.init({ debug: param1 })
-            } else {
-                progressionUtils.init()
-            }
+            progressionUtils.init()
 
             Text.P(escaper.getPlayer(), 'Done')
             return true
