@@ -136,12 +136,19 @@ export class MonsterGhost {
             BlzSetUnitSkin(ghost, skin === FourCC('hpea') ? FourCC('hfoo') : FourCC('hpea'))
             BlzSetUnitSkin(ghost, skin)
             SetUnitColor(ghost, GetPlayerColor(GetOwningPlayer(u)))
-        } else if (mt && mt.getBaseColorId() >= 0) {
+        } else {
+            // a monster about to be made: without shadow, which a switch of skin takes away as above
+            const skin = BlzGetUnitSkin(ghost)
+            BlzSetUnitSkin(ghost, skin === FourCC('hpea') ? FourCC('hfoo') : FourCC('hpea'))
+            BlzSetUnitSkin(ghost, skin)
+
             // the colour of its type, which the monster will wear
-            SetUnitColor(
-                ghost,
-                mt.getBaseColorId() === 0 ? PLAYER_COLOR_RED : Natives.UConvertPlayerColor(mt.getBaseColorId())
-            )
+            if (mt && mt.getBaseColorId() >= 0) {
+                SetUnitColor(
+                    ghost,
+                    mt.getBaseColorId() === 0 ? PLAYER_COLOR_RED : Natives.UConvertPlayerColor(mt.getBaseColorId())
+                )
+            }
         }
         UnitAddAbility(ghost, ABILITY_LOCUST)
         SetUnitPathing(ghost, false)
