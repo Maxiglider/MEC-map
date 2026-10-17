@@ -24,8 +24,10 @@ const PLAYER_NAME_HEADER = 'Player name'
 const CHAR_WIDTH = 0.55
 const COLUMN_GAP_WIDTH = 1
 const STAT_COLUMN_WIDTH = 4
-/** Prog and Level: a short header, and 100% or a level number under it */
+/** Level: a short header, and a level number under it */
 const SHORT_COLUMN_WIDTH = 3.5
+/** Prog: up to 100.0% */
+const PROGRESSION_COLUMN_WIDTH = 4.5
 /** The lives and the game time, written in the first column of the two top rows */
 const TOP_ROWS_MIN_WIDTH = 15
 
@@ -165,18 +167,22 @@ export const initMultiboard = () => {
         return true
     }
 
-    /** The progression in the current level, in percent */
-    const formatProgression = (escaper: Escaper) =>
-        I2S(R2I(progressionUtils.getPlayerCurrentLevelProgression(escaper) * 100)) + '%'
+    /** The progression in the current level, in tenths of a percent, rounded to the nearest */
+    const getProgressionTenths = (escaper: Escaper) =>
+        R2I(progressionUtils.getPlayerCurrentLevelProgression(escaper) * 1000 + 0.5)
+
+    const formatProgression = (escaper: Escaper) => string.format('%.1f%%', getProgressionTenths(escaper) / 10)
 
     const initMultiboard = () => {
         const cols = 4 + (pointsEnabled ? 1 : 0) + (progressionEnabled ? 1 : 0) + (levelEnabled ? 1 : 0)
         const rows = 3 + getUdgEscapers().countMain()
 
         const getColumnWidth = (col: number) =>
-            (progressionEnabled && col === getProgressionCol()) || (levelEnabled && col === getLevelCol())
-                ? SHORT_COLUMN_WIDTH
-                : STAT_COLUMN_WIDTH
+            progressionEnabled && col === getProgressionCol()
+                ? PROGRESSION_COLUMN_WIDTH
+                : levelEnabled && col === getLevelCol()
+                  ? SHORT_COLUMN_WIDTH
+                  : STAT_COLUMN_WIDTH
 
         let otherColumnsWidth = 0
 
@@ -366,8 +372,8 @@ export const initMultiboard = () => {
 
         if (progressionEnabled) {
             // as the column shows it, so that two players showing the same percentage are sorted by their score
-            const progressionA = R2I(progressionUtils.getPlayerCurrentLevelProgression(a) * 100)
-            const progressionB = R2I(progressionUtils.getPlayerCurrentLevelProgression(b) * 100)
+            const progressionA = getProgressionTenths(a)
+            const progressionB = getProgressionTenths(b)
 
             if (progressionA !== progressionB) {
                 return progressionA > progressionB
