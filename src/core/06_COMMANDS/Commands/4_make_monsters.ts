@@ -1340,7 +1340,7 @@ export const initExecuteCommandMake_monsters = () => {
         group,
         argDescription: '<monsterLabel> [<facingAngle>]',
         description:
-            'creates a monster at the current location, facing the specified angle (or random if not specified, drawn before the click so that the monster faces as its ghost does). Hold shift and move the mouse to turn the ghost: the monsters made next face that way, none at random any more',
+            'creates a monster at the current location, facing the specified angle (or random if not specified). Hold shift and move the mouse to turn the ghost',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam < 1 || nbParam > 2) {
                 return true
@@ -1443,7 +1443,7 @@ export const initExecuteCommandMake_monsters = () => {
         group,
         argDescription: '<monsterLabel> [angle]',
         description:
-            'creates a monster at the current location, patrolling between 2 locations, created with only one click (click on a slide terrain): its two ends a little into the slide from the death or teleport terrains on both sides',
+            'creates a monster at the current location, patrolling between 2 locations, created with only one click (click on a slide or walk terrain)',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (!(nbParam === 1) && !(nbParam === 2)) {
                 return true
