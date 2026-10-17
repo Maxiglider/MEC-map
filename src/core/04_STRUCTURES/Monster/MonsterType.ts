@@ -79,14 +79,13 @@ export const IMPROVED_SHELL_DEFAULT_SPEED = 800
 /**
  * Touching a monster of the type alters the slide speed of the hero for a while rather than killing it
  * (-setMonsterAlterSlideSpeed): ratio, what its speed is multiplied by, on top of the speed control; duration, in
- * seconds. Turned off, its settings are kept. The effects over the head of its units and of the hero altered.
+ * seconds. Turned off, its settings are kept. The effect over the head of the hero altered.
  */
 export type SlideSpeedAlteration = {
     enabled: boolean
     /** Undefined until given: nothing to alter by */
     ratio?: number
     duration: number
-    monsterEffect?: string
     heroEffect?: string
 }
 
@@ -466,11 +465,8 @@ export class MonsterType {
     /** Whether touching its monsters alters the slide speed of the hero, rather than killing it */
     altersSlideSpeed = () => this.slideSpeedAlteration.enabled && this.slideSpeedAlteration.ratio !== undefined
 
-    /**
-     * False for a value out of bounds, or turned on with no ratio. Its units made again when what they show changes
-     * (on or off, their effect): an effect is attached to a unit as it appears. Not at a load, before any unit.
-     */
-    setSlideSpeedAlteration = (alteration: SlideSpeedAlteration, refreshUnits = true): boolean => {
+    /** False for a value out of bounds, or turned on with no ratio */
+    setSlideSpeedAlteration = (alteration: SlideSpeedAlteration): boolean => {
         const { enabled, ratio, duration } = alteration
 
         if (ratio !== undefined && (ratio < 0 || ratio > MAX_SLIDE_SPEED_ALTER_RATIO || ratio === 1)) {
@@ -483,14 +479,9 @@ export class MonsterType {
             return false
         }
 
-        const before = this.slideSpeedAlteration
-        const monsterEffect = alteration.monsterEffect && ReplaceBackslahsesInLinks(alteration.monsterEffect)
         const heroEffect = alteration.heroEffect && ReplaceBackslahsesInLinks(alteration.heroEffect)
-        const isShownChanging = before.enabled !== enabled || (enabled && before.monsterEffect !== monsterEffect)
 
-        this.slideSpeedAlteration = { enabled, ratio, duration, monsterEffect, heroEffect }
-
-        refreshUnits && isShownChanging && this.refresh()
+        this.slideSpeedAlteration = { enabled, ratio, duration, heroEffect }
         return true
     }
 
@@ -796,9 +787,6 @@ export class MonsterType {
                 '_' +
                 formatReal(alteration.duration) +
                 's'
-            if (alteration.monsterEffect) {
-                display = display + '_monsterEffect_' + alteration.monsterEffect
-            }
             if (alteration.heroEffect) {
                 display = display + '_heroEffect_' + alteration.heroEffect
             }
@@ -906,8 +894,8 @@ export class MonsterType {
 
         // kept turned off too: its settings are
         if (this.slideSpeedAlteration.ratio !== undefined) {
-            const { enabled, ratio, duration, monsterEffect, heroEffect } = this.slideSpeedAlteration
-            output['slideSpeedAlteration'] = { enabled, ratio, duration, monsterEffect, heroEffect }
+            const { enabled, ratio, duration, heroEffect } = this.slideSpeedAlteration
+            output['slideSpeedAlteration'] = { enabled, ratio, duration, heroEffect }
         }
 
         if (this.lifeBonusEnabled) {

@@ -6,7 +6,6 @@ import type { LevelArray } from './src/core/04_STRUCTURES/Level/LevelArray'
 import type { Monster } from './src/core/04_STRUCTURES/Monster/Monster'
 import type { MonsterType } from './src/core/04_STRUCTURES/Monster/MonsterType'
 import type { MonsterTypeArray } from './src/core/04_STRUCTURES/Monster/MonsterTypeArray'
-import { detachSlideSpeedAlterEffect } from './src/core/04_STRUCTURES/Monster/SlideSpeedAlterEffects'
 import type { TerrainSaveArray } from './src/core/04_STRUCTURES/TerrainSave/TerrainSaveArray'
 import type { TerrainTypeArray } from './src/core/04_STRUCTURES/TerrainType/TerrainTypeArray'
 import type { VisibilityTypeArray } from './src/core/04_STRUCTURES/Visibility/VisibilityTypeArray'
@@ -258,8 +257,6 @@ export const getSpawnedMonsterId = (monsterUnit: unit): number | undefined =>
 
 export const registerSpawnedMonster = (monsterUnit: unit, monsterType: MonsterType) => {
     const handleId = GetHandleId(monsterUnit)
-    // a recycled unit may come back as another type: the effect it wears is the one of the type it appears as
-    udg_spawned_monsters[handleId] !== monsterType && detachSlideSpeedAlterEffect(monsterUnit)
     const previousId = spawnedMonsterIdByHandleId[handleId]
 
     // a recycled unit comes back under the same handle, and under a new number
@@ -276,7 +273,6 @@ export const registerSpawnedMonster = (monsterUnit: unit, monsterType: MonsterTy
 
 export const unregisterSpawnedMonster = (monsterUnit: unit) => {
     const handleId = GetHandleId(monsterUnit)
-    detachSlideSpeedAlterEffect(monsterUnit)
     const spawnedMonsterId = spawnedMonsterIdByHandleId[handleId]
 
     udg_spawned_monsters[handleId] = null

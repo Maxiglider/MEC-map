@@ -137,17 +137,13 @@ export class MonsterTypeArray extends BaseArray<MonsterType> {
                 monsterType.setHitboxSize(hitboxSize.width, hitboxSize.height)
             }
             if (mt.slideSpeedAlteration) {
-                const { enabled, ratio, duration, monsterEffect, heroEffect } = mt.slideSpeedAlteration
-                monsterType.setSlideSpeedAlteration(
-                    {
-                        enabled: !!enabled,
-                        ratio,
-                        duration: duration ?? DEFAULT_SLIDE_SPEED_ALTER_DURATION,
-                        monsterEffect,
-                        heroEffect,
-                    },
-                    false
-                )
+                const { enabled, ratio, duration, heroEffect } = mt.slideSpeedAlteration
+                monsterType.setSlideSpeedAlteration({
+                    enabled: !!enabled,
+                    ratio,
+                    duration: duration ?? DEFAULT_SLIDE_SPEED_ALTER_DURATION,
+                    heroEffect,
+                })
             }
             if (mt.hitboxOffset) {
                 monsterType.setHitboxOffset(mt.hitboxOffset.x, mt.hitboxOffset.y)

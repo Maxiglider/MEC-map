@@ -1187,19 +1187,17 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterAlterSlideSpeed(setmass) <monsterLabel> [on|off] [ratio=<ratio>] [duration=<duration>] [monsterEffect=<model>] [heroEffect=<model>]
+    //-setMonsterAlterSlideSpeed(setmass) <monsterLabel> [on|off] [ratio=<ratio>] [duration=<duration>] [heroEffect=<model>]
     registerCommand({
         name: 'setMonsterAlterSlideSpeed',
         alias: ['setmass'],
         group,
-        argDescription:
-            '<monsterLabel> [on|off] [ratio=<ratio>] [duration=<duration>] [monsterEffect=<model>] [heroEffect=<model>]',
+        argDescription: '<monsterLabel> [on|off] [ratio=<ratio>] [duration=<duration>] [heroEffect=<model>]',
         description:
             'Touching a monster of this type no longer kills: it multiplies the slide speed of the hero by <ratio> for <duration> seconds. ' +
             `ratio: from 0 to ${MAX_SLIDE_SPEED_ALTER_RATIO}, but not 1, which would change nothing. ` +
             `duration: over 0 and up to ${MAX_SLIDE_SPEED_ALTER_DURATION} seconds, 2 by default; touched again meanwhile, it starts again. ` +
-            'monsterEffect: an effect over the head of its units. heroEffect: an effect over the head of the hero while it lasts. ' +
-            'An obstacle (-setMonsterObstacle) still blocks, and the hero gliding along it is touched all the same.',
+            'heroEffect: an effect over the head of the hero while it lasts.',
         cb: ({ cmd, nbParam, param1, param2 }, escaper) => {
             if (nbParam < 1) {
                 return USAGE
@@ -1219,7 +1217,6 @@ export const initExecuteCommandMake_monsters = () => {
                       ' for ' +
                       formatReal(alteration.duration) +
                       's' +
-                      (alteration.monsterEffect ? ', monster effect ' + alteration.monsterEffect : '') +
                       (alteration.heroEffect ? ', hero effect ' + alteration.heroEffect : '')
 
             if (nbParam === 1) {
@@ -1252,10 +1249,10 @@ export const initExecuteCommandMake_monsters = () => {
             }
 
             // in an order of their own: the order pairs walks a table of strings in may differ from a machine to another
-            const keys = ['ratio', 'duration', 'monstereffect', 'heroeffect']
+            const keys = ['ratio', 'duration', 'heroeffect']
             for (const [key] of pairs(params)) {
                 if (typeof key !== 'string' || !keys.includes(key)) {
-                    return error(`unknown parameter "${key}": ratio, duration, monsterEffect or heroEffect`)
+                    return error(`unknown parameter "${key}": ratio, duration or heroEffect`)
                 }
             }
 
@@ -1287,12 +1284,7 @@ export const initExecuteCommandMake_monsters = () => {
                         after.duration = n
                     }
                 } else {
-                    const model = value.toLowerCase() === 'none' ? undefined : value
-                    if (key === 'monstereffect') {
-                        after.monsterEffect = model
-                    } else {
-                        after.heroEffect = model
-                    }
+                    after.heroEffect = value.toLowerCase() === 'none' ? undefined : value
                 }
             }
 

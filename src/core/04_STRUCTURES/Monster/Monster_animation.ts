@@ -2,7 +2,6 @@ import { udg_monsters, udg_spawned_monster_units, udg_spawned_monsters } from '.
 import { createTimer } from '../../../Utils/mapUtils'
 import type { MonsterType } from './MonsterType'
 import { getMonsterOfDestructable } from './MonsterWidget'
-import { attachSlideSpeedAlterEffect } from './SlideSpeedAlterEffects'
 
 /**
  * The animation of a monster type (-setMonsterAnimation) played by one of its units, or by the destructable a monster
@@ -78,19 +77,13 @@ export const playMonsterTypeAnimation = (
     }
 }
 
-/**
- * A unit of a monster type appearing: it wears the tag of its type, plays its animation if it plays one, and the effect
- * of a type altering the slide speed over its head
- */
+/** A unit of a monster type appearing: it wears the tag of its type, and plays its animation if it plays one */
 export const onMonsterTypeUnitAppears = (
     mt: MonsterType,
     u: unit | undefined,
     d: destructable | undefined,
     canFreeze: boolean
 ) => {
-    const target = u ?? d
-    target && attachSlideSpeedAlterEffect(mt, target)
-
     const { when, tag } = mt.getAnimation()
     tag && u && AddUnitAnimationProperties(u, tag, true)
     when !== undefined && playMonsterTypeAnimation(mt, u, d, canFreeze)
