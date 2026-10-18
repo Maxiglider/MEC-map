@@ -14,10 +14,14 @@ import {
     isMonsterWidgetAlive,
 } from 'core/04_STRUCTURES/Monster/MonsterWidget'
 import {
+    getRaceShieldKind,
+    hitRaceSkillUnit,
+    isRacePassiveShieldReady,
     isRaceShielded,
     isRaceSkillUnit,
     isThrowerImmune,
     onUnitKilledHero,
+    raiseRacePassiveShield,
 } from 'core/04_STRUCTURES/RaceMode/RaceSkillKills'
 import { hooks } from 'core/API/GeneralHooks'
 import { setDeathCause } from 'core/Log/DeathCause'
@@ -177,7 +181,11 @@ const InitTrig_InvisUnit_is_getting_damage = () => {
             return false
         }
 
-        if (isRaceShielded(escaper.getId()) && isRaceSkillUnit(touchedUnit)) {
+        // a shield up, or the passive one raised by this very touch
+        if (
+            isRaceSkillUnit(touchedUnit) &&
+            (isRaceShielded(escaper.getId()) || isRacePassiveShieldReady(escaper.getId()))
+        ) {
             return false
         }
 
@@ -275,9 +283,17 @@ const touchMonster = (escaper: Escaper, killingUnit: widget, damage: number): bo
         return false
     }
 
-    // under the shield of the race mode, a banana or a shell pushed away rather than killing (see RaceSkills)
-    if (isRaceShielded(escaper.getId()) && isRaceSkillUnit(killingUnit)) {
-        return false
+    // A banana or a shell touched raises the passive shield of the race mode when its cooldown allows. Under a shield
+    // it does not kill: the reflect one pushes it away, the passive one destroys it (see RaceSkills).
+    if (isRaceSkillUnit(killingUnit)) {
+        const escaperId = escaper.getId()
+
+        !isRaceShielded(escaperId) && isRacePassiveShieldReady(escaperId) && raiseRacePassiveShield(escaperId)
+
+        if (isRaceShielded(escaperId)) {
+            getRaceShieldKind(escaperId) === 'passive' && hitRaceSkillUnit(killingUnit)
+            return false
+        }
     }
 
     const monster = getTouchedMonster(killingUnit)

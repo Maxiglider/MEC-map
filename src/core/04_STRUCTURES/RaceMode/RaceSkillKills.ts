@@ -40,16 +40,47 @@ export const isThrowerImmune = (u: widget, escaperId: number) => immuneThrowers[
 export const isRaceSkillUnit = (u: widget) => throwers[GetHandleId(u)] !== undefined
 
 /**
- * The heroes under the shield of the reflect skill, by escaper id: no banana nor shell kills them. Set and cleared on
- * every machine on the same turn, by the cast and the end of the shield (see RaceSkills).
+ * The shield of the race mode: 'reflect', cast, pushes the bananas and shells away; 'passive', raised by touching
+ * one of them, destroys them
  */
-const shieldedEscapers: { [escaperId: number]: boolean | undefined } = {}
+export type RaceShieldKind = 'reflect' | 'passive'
 
-export const setRaceShielded = (escaperId: number, isShielded: boolean) => {
-    shieldedEscapers[escaperId] = isShielded || undefined
+/**
+ * The heroes under a shield, by escaper id: no banana nor shell kills them. Set and cleared on every machine on the
+ * same turn, by the cast or the touch raising it and the end of the shield (see RaceSkills).
+ */
+const shieldedEscapers: { [escaperId: number]: RaceShieldKind | undefined } = {}
+
+export const setRaceShielded = (escaperId: number, kind: RaceShieldKind | undefined) => {
+    shieldedEscapers[escaperId] = kind
 }
 
-export const isRaceShielded = (escaperId: number) => !!shieldedEscapers[escaperId]
+export const isRaceShielded = (escaperId: number) => shieldedEscapers[escaperId] !== undefined
+
+export const getRaceShieldKind = (escaperId: number) => shieldedEscapers[escaperId]
+
+/** A banana or a shell destroyed by a shield: it dies as when it kills, counting as no kill of its thrower */
+export const hitRaceSkillUnit = (u: widget) => {
+    onKillHandlers[GetHandleId(u)]?.()
+}
+
+/**
+ * The passive shield, told by RaceSkills, which this module cannot import: whether touching a banana or a shell would
+ * raise it now, and raising it. Asked from synced state only.
+ */
+let passiveShield:
+    | { isReady: (this: void, escaperId: number) => boolean; raise: (this: void, escaperId: number) => void }
+    | undefined
+
+export const setRacePassiveShield = (handlers: typeof passiveShield) => {
+    passiveShield = handlers
+}
+
+export const isRacePassiveShieldReady = (escaperId: number) => !!passiveShield?.isReady(escaperId)
+
+export const raiseRacePassiveShield = (escaperId: number) => {
+    passiveShield?.raise(escaperId)
+}
 
 /**
  * Called on every machine, as the death of a hero by contact is. Tells the escaper id of the thrower of that unit,

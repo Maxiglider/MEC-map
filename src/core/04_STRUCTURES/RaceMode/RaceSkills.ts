@@ -28,6 +28,7 @@ import {
     getRaceSkillBananaLifeTime,
     getRaceSkillBananaMonster,
     getRaceSkillCooldown,
+    getRaceSkillPassiveShieldDuration,
     getRaceSkillReflectShieldDuration,
     getRaceSkillShellCanPierce,
     getRaceSkillShellLifeTime,
@@ -36,9 +37,11 @@ import {
     getRaceSkillShellSpeed,
     isRaceModeActive,
 } from './RaceMode'
+import type { RaceShieldKind } from './RaceSkillKills'
 import {
     clearOnKillHandler,
     setOnKillHandler,
+    setRacePassiveShield,
     setRaceShielded,
     setSkillThrower,
     setThrowerImmunity,
@@ -50,6 +53,10 @@ import {
  * the banana and 'Ashe' for the shell while their monster is set, 'Aref' for the shield. Each its own cooldown, the
  * shield's being skillDefenseCooldown, started at the "Go!" of each race start and again at each use of that skill.
  * The banana and the shell only while the hero slides, alive; the shield while it is alive.
+ *
+ * A passive shield, the ability 'Apsd', sharing the reflect cooldown, is raised for skillPassiveShieldDuration by
+ * touching a banana or a shell while that cooldown is not running: no banana nor shell kills its hero meanwhile, and
+ * those that go into it die there, as when they kill.
  *
  * The shield lasts skillReflectShieldDuration: no banana nor shell kills its hero meanwhile (see RaceSkillKills). The
  * shells going into it bounce off it as off an obstacle, an improved shell homing in on nobody any more, and the
@@ -72,13 +79,22 @@ import {
  * Almost no immunity: a hero can die of its own banana, and of its own shell once SHELL_THROWER_IMMUNITY is over. Both die where they have killed, unless a shell pierces, and their body goes BODY_DURATION later.
  */
 
+/** The skills with a cooldown of their own */
 type RaceSkill = 'banana' | 'shell' | 'reflect'
 /** The skills thrown from where the hero is: the place of a hero sliding async comes in a packet */
 type ThrownRaceSkill = 'banana' | 'shell'
+/** The abilities given to the heroes: one per skill, and the passive shield, which shares the reflect cooldown */
+type RaceAbility = RaceSkill | 'passiveShield'
 
 const SKILL_IDS: { [skill: string]: number } = { banana: 0, shell: 1, reflect: 2 }
 const SKILLS: RaceSkill[] = ['banana', 'shell', 'reflect']
-const ABILITY_CODES: { [skill: string]: string } = { banana: 'Aban', shell: 'Ashe', reflect: 'Aref' }
+const ABILITIES: RaceAbility[] = ['banana', 'shell', 'reflect', 'passiveShield']
+const ABILITY_CODES: { [ability: string]: string } = {
+    banana: 'Aban',
+    shell: 'Ashe',
+    reflect: 'Aref',
+    passiveShield: 'Apsd',
+}
 /**
  * The cooldown a skill shows while waiting for a countdown that has not started yet - at the game start, until the last
  * hero appears - its length unknown: long enough to outlast that wait
@@ -86,6 +102,7 @@ const ABILITY_CODES: { [skill: string]: string } = { banana: 'Aban', shell: 'Ash
 const WAITING_FOR_COUNTDOWN_COOLDOWN = 3600
 
 const SHIELD_MODEL = 'Abilities\\Spells\\Human\\ManaShield\\ManaShieldCaster.mdl'
+const PASSIVE_SHIELD_MODEL = 'Abilities\\Spells\\NightElf\\TrueshotAura\\TrueshotAura.mdl'
 const SHIELD_SOUND = 'Abilities\\Spells\\Human\\ManaShield\\ManaShieldCaster1.flac'
 /** In milliseconds */
 const SHIELD_SOUND_DURATION = 2000
@@ -204,8 +221,8 @@ export const resetRaceSkills = () => {
         const escaper = getUdgEscapers().get(i)
         const hero = escaper?.getHero()
 
-        for (const skill of SKILLS) {
-            hero && GetUnitAbilityLevel(hero, getAbilityId(skill)) > 0 && showWaitingCooldown(hero, skill)
+        for (const ability of ABILITIES) {
+            hero && GetUnitAbilityLevel(hero, getAbilityId(ability)) > 0 && showWaitingCooldown(hero, ability)
         }
     }
 }
@@ -225,10 +242,10 @@ export const startRaceSkillsCountdown = (length: number) => {
             continue
         }
 
-        for (const skill of SKILLS) {
-            !states[i].cooldownTimers[skill] &&
-                GetUnitAbilityLevel(hero, getAbilityId(skill)) > 0 &&
-                showWaitingCooldown(hero, skill)
+        for (const ability of ABILITIES) {
+            !states[i].cooldownTimers[getSkillOf(ability)] &&
+                GetUnitAbilityLevel(hero, getAbilityId(ability)) > 0 &&
+                showWaitingCooldown(hero, ability)
         }
     }
 }
@@ -239,10 +256,20 @@ const getMonsterOf = (skill: RaceSkill) =>
 /** The shield has the defense cooldown */
 const getCooldownOf = (skill: RaceSkill) => getRaceSkillCooldown(skill === 'reflect' ? 'defense' : skill)
 
-const getAbilityId = (skill: RaceSkill) => FourCC(ABILITY_CODES[skill])
+const getAbilityId = (ability: RaceAbility) => FourCC(ABILITY_CODES[ability])
 
-/** Whether the hero is given the ability of the skill: the race mode played, and the monster of the skill set if it throws one */
-const shouldHaveAbility = (skill: RaceSkill) => isRaceModeActive() && (skill === 'reflect' || !!getMonsterOf(skill))
+/** The skill whose cooldown the ability shows: the passive shield shows the reflect one, which it shares */
+const getSkillOf = (ability: RaceAbility): RaceSkill => (ability === 'passiveShield' ? 'reflect' : ability)
+
+/** The abilities showing the cooldown of the skill */
+const getAbilitiesOf = (skill: RaceSkill): RaceAbility[] =>
+    skill === 'reflect' ? ['reflect', 'passiveShield'] : [skill]
+
+/**
+ * Whether the hero is given the ability: the race mode played, and the monster of the skill set if it throws one
+ */
+const shouldHaveAbility = (ability: RaceAbility) =>
+    isRaceModeActive() && (ability === 'reflect' || ability === 'passiveShield' || !!getMonsterOf(ability))
 
 /** The cooldown shown on the ability: its length, for the sweep of the button, and what remains of it */
 const showCooldown = (hero: unit, abilityId: number, cooldown: number, remaining: number) => {
@@ -259,15 +286,15 @@ const showCooldown = (hero: unit, abilityId: number, cooldown: number, remaining
  * A skill waiting for the "Go!": the countdown left then its cooldown, or WAITING_FOR_COUNTDOWN_COOLDOWN before the
  * countdown starts
  */
-const showWaitingCooldown = (hero: unit, skill: RaceSkill) => {
+const showWaitingCooldown = (hero: unit, ability: RaceAbility) => {
     if (!countdown) {
-        showCooldown(hero, getAbilityId(skill), WAITING_FOR_COUNTDOWN_COOLDOWN, WAITING_FOR_COUNTDOWN_COOLDOWN)
+        showCooldown(hero, getAbilityId(ability), WAITING_FOR_COUNTDOWN_COOLDOWN, WAITING_FOR_COUNTDOWN_COOLDOWN)
         return
     }
 
-    const cooldown = getCooldownOf(skill)
+    const cooldown = getCooldownOf(getSkillOf(ability))
 
-    showCooldown(hero, getAbilityId(skill), countdown.length + cooldown, countdown.timer.remaining + cooldown)
+    showCooldown(hero, getAbilityId(ability), countdown.length + cooldown, countdown.timer.remaining + cooldown)
 }
 
 /**
@@ -275,17 +302,18 @@ const showWaitingCooldown = (hero: unit, skill: RaceSkill) => {
  * timer has left while it runs, the wait for the "Go!" while no timer runs yet (showWaitingCooldown). A cooldown already running on the
  * ability is left as it is: it was set from here, the engine only ends one early.
  */
-const refreshAbility = (escaper: Escaper, skill: RaceSkill) => {
+const refreshAbility = (escaper: Escaper, ability: RaceAbility) => {
     const hero = escaper.getHero()
 
     if (!hero) {
         return
     }
 
-    const abilityId = getAbilityId(skill)
+    const skill = getSkillOf(ability)
+    const abilityId = getAbilityId(ability)
     const hasAbility = GetUnitAbilityLevel(hero, abilityId) > 0
 
-    if (!shouldHaveAbility(skill)) {
+    if (!shouldHaveAbility(ability)) {
         hasAbility && UnitRemoveAbility(hero, abilityId)
         return
     }
@@ -308,7 +336,7 @@ const refreshAbility = (escaper: Escaper, skill: RaceSkill) => {
 
         timer
             ? showCooldown(hero, abilityId, state.shownLengths[skill] ?? getCooldownOf(skill), timer.remaining)
-            : showWaitingCooldown(hero, skill)
+            : showWaitingCooldown(hero, ability)
     }
 }
 
@@ -319,7 +347,12 @@ const setReady = (escaperId: number, skill: RaceSkill) => {
     state.cooldownTimers[skill]?.destroy()
     state.cooldownTimers[skill] = undefined
     state.isReady[skill] = !!escaper
-    escaper && refreshAbility(escaper, skill)
+
+    if (escaper) {
+        for (const ability of getAbilitiesOf(skill)) {
+            refreshAbility(escaper, ability)
+        }
+    }
 }
 
 /** waited: the countdown the skill showed before its cooldown, which the sweep of its button goes on from */
@@ -334,8 +367,10 @@ const startCooldown = (escaper: Escaper, skill: RaceSkill, waited = 0) => {
     state.cooldownTimers[skill] = createTimer(cooldown, false, () => setReady(escaperId, skill))
     state.shownLengths[skill] = waited + cooldown
 
-    if (hero && GetUnitAbilityLevel(hero, getAbilityId(skill)) > 0) {
-        showCooldown(hero, getAbilityId(skill), waited + cooldown, cooldown)
+    for (const ability of getAbilitiesOf(skill)) {
+        if (hero && GetUnitAbilityLevel(hero, getAbilityId(ability)) > 0) {
+            showCooldown(hero, getAbilityId(ability), waited + cooldown, cooldown)
+        }
     }
 }
 
@@ -438,7 +473,7 @@ const checkSkillObjectsMeeting = () => {
  * The shield of a hero: its effect, made on every machine as a handle is game state, each moving it to where it sees
  * the hero; the timer ending it, started on every machine on the same turn
  */
-type Shield = { effect: effect | undefined; timer: Timer }
+type Shield = { kind: RaceShieldKind; effect: effect | undefined; timer: Timer }
 
 const shields: { [escaperId: number]: Shield | undefined } = {}
 
@@ -450,7 +485,7 @@ const lowerShield = (escaperId: number) => {
     }
 
     shields[escaperId] = undefined
-    setRaceShielded(escaperId, false)
+    setRaceShielded(escaperId, undefined)
     shield.timer.destroy()
 
     if (shield.effect) {
@@ -463,21 +498,61 @@ const lowerShield = (escaperId: number) => {
     }
 }
 
-/** Cast on every machine on the same turn: the shield, a new one replacing the one still up */
-const raiseShield = (escaper: Escaper) => {
+/**
+ * On every machine on the same turn, by a cast or a touch: the shield, a new one replacing the one still up. The
+ * passive one has a model of its own, and no sound.
+ */
+const raiseShield = (escaper: Escaper, kind: RaceShieldKind) => {
     const escaperId = escaper.getId()
+    const duration = kind === 'reflect' ? getRaceSkillReflectShieldDuration() : getRaceSkillPassiveShieldDuration()
 
     lowerShield(escaperId)
-    setRaceShielded(escaperId, true)
+    setRaceShielded(escaperId, kind)
     shields[escaperId] = {
-        effect: AddSpecialEffect(SHIELD_MODEL, escaper.getHeroX(), escaper.getHeroY()),
-        timer: createTimer(getRaceSkillReflectShieldDuration(), false, () => lowerShield(escaperId)),
+        kind,
+        effect: AddSpecialEffect(
+            kind === 'reflect' ? SHIELD_MODEL : PASSIVE_SHIELD_MODEL,
+            escaper.getHeroX(),
+            escaper.getHeroY()
+        ),
+        timer: createTimer(duration, false, () => lowerShield(escaperId)),
     }
-    escaper.runSoundOnHero(SHIELD_SOUND, SHIELD_SOUND_DURATION)
+    kind === 'reflect' && escaper.runSoundOnHero(SHIELD_SOUND, SHIELD_SOUND_DURATION)
 }
 
 /**
- * Each shield follows its hero, and pushes away the bananas and the shells of its level that went into it. Walked by
+ * Whether a banana or a shell touching the hero now raises its passive shield: the race mode played, the hero alive
+ * with the ability (a map without 'Apsd' has no passive shield), no shield up, and the reflect cooldown it shares not
+ * running. Asked on every machine on the same turn, from synced state.
+ */
+const isPassiveShieldReady = (escaperId: number) => {
+    const escaper = getUdgEscapers().get(escaperId)
+    const hero = escaper?.getHero()
+
+    return (
+        !!escaper &&
+        !!hero &&
+        isRaceModeActive() &&
+        !!escaper.isAlive() &&
+        !shields[escaperId] &&
+        !!states[escaperId]?.isReady['reflect'] &&
+        GetUnitAbilityLevel(hero, getAbilityId('passiveShield')) > 0
+    )
+}
+
+/** The touch of a banana or a shell raises the passive shield, starting the reflect cooldown it shares */
+const raisePassiveShield = (escaperId: number) => {
+    const escaper = getUdgEscapers().get(escaperId)
+
+    if (escaper && isPassiveShieldReady(escaperId)) {
+        startCooldown(escaper, 'reflect')
+        raiseShield(escaper, 'passive')
+    }
+}
+
+/**
+ * Each shield follows its hero, and acts on the bananas and the shells of its level that went into it: the reflect one
+ * pushes them away, the passive one destroys them, as when they kill. Walked by
  * escaper id, and each level's objects in the order they were thrown, from synced places: the same on every machine.
  * A hero dead or gone loses its shield.
  */
@@ -510,9 +585,21 @@ const checkShields = () => {
         const centerY = escaper.getSyncedHeroAheadY()
 
         for (const object of objects) {
-            if (object.repel && object.isActive()) {
-                object.repel(centerX - object.offsetX, centerY - object.offsetY, SHIELD_RADIUS + object.radius)
+            if (!object.isActive()) {
+                continue
             }
+
+            const radius = SHIELD_RADIUS + object.radius
+
+            if (shield.kind === 'reflect') {
+                object.repel?.(centerX - object.offsetX, centerY - object.offsetY, radius)
+                continue
+            }
+
+            const dx = GetUnitX(object.unit) + object.offsetX - centerX
+            const dy = GetUnitY(object.unit) + object.offsetY - centerY
+
+            dx * dx + dy * dy < radius * radius && object.hit()
         }
     }
 }
@@ -936,9 +1023,9 @@ const useSkill = (
  */
 const onSkillCast = () => {
     const abilityId = GetSpellAbilityId()
-    const skill = SKILLS.find(skill => getAbilityId(skill) === abilityId)
+    const ability = ABILITIES.find(ability => getAbilityId(ability) === abilityId)
 
-    if (!skill) {
+    if (!ability) {
         return
     }
 
@@ -949,6 +1036,14 @@ const onSkillCast = () => {
         return
     }
 
+    // the passive shield is not cast: one based on an ability that can be cast is only its cooldown set back
+    if (ability === 'passiveShield') {
+        refreshAbility(escaper, ability)
+        return
+    }
+
+    const skill = ability
+
     if (!canUseSkill(escaper, skill)) {
         // the cooldown the engine may have started is the one counted here again
         refreshAbility(escaper, skill)
@@ -958,7 +1053,7 @@ const onSkillCast = () => {
     startCooldown(escaper, skill)
 
     if (skill === 'reflect') {
-        raiseShield(escaper)
+        raiseShield(escaper, 'reflect')
         return
     }
 
@@ -1052,14 +1147,16 @@ const refreshAbilities = () => {
         const escaper = getUdgEscapers().get(i)
 
         if (escaper) {
-            for (const skill of SKILLS) {
-                refreshAbility(escaper, skill)
+            for (const ability of ABILITIES) {
+                refreshAbility(escaper, ability)
             }
         }
     }
 }
 
 export const initRaceSkills = () => {
+    setRacePassiveShield({ isReady: isPassiveShieldReady, raise: raisePassiveShield })
+
     createEvent({
         events: [t => TriggerRegisterAnyUnitEventBJ(t, EVENT_PLAYER_UNIT_SPELL_EFFECT)],
         actions: [onSkillCast],

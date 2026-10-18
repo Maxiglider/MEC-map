@@ -34,6 +34,7 @@ import {
     RACE_DEFAULT_AUTOREVIVE_DELAY,
     RACE_DEFAULT_SKILL_BANANA_LIFE_TIME,
     RACE_DEFAULT_SKILL_COOLDOWN,
+    RACE_DEFAULT_SKILL_PASSIVE_SHIELD_DURATION,
     RACE_DEFAULT_SKILL_REFLECT_SHIELD_DURATION,
     RACE_DEFAULT_SKILL_SHELL_CAN_PIERCE,
     RACE_DEFAULT_SKILL_SHELL_LIFE_TIME,
@@ -49,6 +50,7 @@ import {
     setRaceSkillBananaLifeTime,
     setRaceSkillCooldown,
     setRaceSkillMonster,
+    setRaceSkillPassiveShieldDuration,
     setRaceSkillReflectShieldDuration,
     setRaceSkillShellCanPierce,
     setRaceSkillShellLifeTime,
@@ -177,6 +179,9 @@ export const initExecuteCommandMax = () => {
             'skillReflectShieldDuration <time>|default: in seconds, how long the shield lasts, ' +
             RACE_DEFAULT_SKILL_REFLECT_SHIELD_DURATION +
             ' by default: no banana nor shell kills its hero, the shells bounce off it and the bananas are pushed out of it slowly. ' +
+            'skillPassiveShieldDuration <time>|default: in seconds, how long the passive shield lasts, ' +
+            RACE_DEFAULT_SKILL_PASSIVE_SHIELD_DURATION +
+            ' by default: with the ability Apsd, raised by touching a banana or a shell while the defense cooldown it shares is not running, and destroying the bananas and shells instead of pushing them. ' +
             'skillBananaCooldown, skillShellCooldown, skillDefenseCooldown <time>|default: in seconds, the cooldown of each skill, the shield having the defense one, ' +
             RACE_DEFAULT_SKILL_COOLDOWN +
             ' by default. ' +
@@ -267,6 +272,13 @@ export const initExecuteCommandMax = () => {
                             : undefined,
                         String(RACE_DEFAULT_SKILL_REFLECT_SHIELD_DURATION) + ' s'
                     ),
+                skillPassiveShieldDuration: () =>
+                    defaultOr(
+                        raceMode.skillPassiveShieldDuration !== undefined
+                            ? String(raceMode.skillPassiveShieldDuration) + ' s'
+                            : undefined,
+                        String(RACE_DEFAULT_SKILL_PASSIVE_SHIELD_DURATION) + ' s'
+                    ),
                 skillBananaCooldown: () => cooldownText(raceMode.skillBananaCooldown),
                 skillShellCooldown: () => cooldownText(raceMode.skillShellCooldown),
                 skillDefenseCooldown: () => cooldownText(raceMode.skillDefenseCooldown),
@@ -340,6 +352,14 @@ export const initExecuteCommandMax = () => {
                         isDefault && setRaceSkillReflectShieldDuration(undefined)
                         break
 
+                    case 'skillPassiveShieldDuration':
+                        if (!isDefault && !setRaceSkillPassiveShieldDuration(S2R(value))) {
+                            Text.erP(p, 'the passive shield duration must be above 0')
+                            return true
+                        }
+                        isDefault && setRaceSkillPassiveShieldDuration(undefined)
+                        break
+
                     case 'skillBananaCooldown':
                     case 'skillShellCooldown':
                     case 'skillDefenseCooldown':
@@ -385,6 +405,7 @@ export const initExecuteCommandMax = () => {
                     'skillShellLifeTime',
                     'skillShellCanPierce',
                     'skillReflectShieldDuration',
+                    'skillPassiveShieldDuration',
                     'skillBananaCooldown',
                     'skillShellCooldown',
                     'skillDefenseCooldown',
