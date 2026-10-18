@@ -37,12 +37,16 @@ import {
 import { clearOnKillHandler, setOnKillHandler, setSkillThrower, setThrowerImmunity } from './RaceSkillKills'
 
 /**
- * The skills of the race mode, Mario Kart style: a banana laid behind the hero, a shell thrown in front of it. Each its
- * own cooldown, started at the "Go!" of each race start and again at each use of that skill. Only while the hero slides,
- * alive.
+ * The skills of the race mode, Mario Kart style: a banana laid behind the hero, a shell thrown in front of it. Each a
+ * Warcraft III ability of the map, given to every hero while the race mode is played and its monster set: 'Aban' for
+ * the banana, 'Ashe' for the shell. Each its own cooldown, started at the "Go!" of each race start and again at each
+ * use of that skill. Only while the hero slides, alive.
  *
- * A key press reaches every machine on the same turn. A hero every machine sees at the same place throws there and
- * then. A hero sliding as an effect is only where its own machine sees it: that machine tells every machine where it
+ * The cooldowns are counted here, on timers every machine starts on the same turn, and shown on the abilities: a
+ * cooldown the engine starts or ends by itself (the cast of a skill that cannot be used, a hero revived, an ability
+ * given again) is set back to the one counted here.
+ *
+ * A cast reaches every machine on the same turn. A hero every machine sees at the same place throws there and then. A hero sliding as an effect is only where its own machine sees it: that machine tells every machine where it
  * is, how it looks and how fast it slides, and the skill is thrown when that packet comes back, on the same turn
  * everywhere - with the ground the hero covered meanwhile, read on a game clock every machine agrees on.
  *
@@ -58,6 +62,9 @@ type RaceSkill = 'banana' | 'shell'
 
 const SKILL_IDS: { [skill: string]: number } = { banana: 0, shell: 1 }
 const SKILLS: RaceSkill[] = ['banana', 'shell']
+const ABILITY_CODES: { [skill: string]: string } = { banana: 'Aban', shell: 'Ashe' }
+/** Long enough to outlast any countdown: the cooldown a skill shows while waiting for the "Go!" */
+const WAITING_FOR_GO_COOLDOWN = 3600
 
 const SKILL_PREFIX = 'MEC_RSK'
 const FIELD_SEPARATOR = '|'
@@ -70,8 +77,11 @@ const SAFETY_MARGIN = 16
  * sped up meanwhile is elsewhere, and could run into it. After that it can, a shell bouncing back at it included.
  */
 const SHELL_THROWER_IMMUNITY = 0.5
-/** How often the skills are asked whether the race mode is still played, to reset them when it no longer is */
-const RACE_MODE_CHECK_PERIOD = 0.1
+/**
+ * How often the abilities are given to the heroes or taken from them, as the race mode is played or not, and their
+ * cooldowns set back to the ones counted here
+ */
+const ABILITIES_REFRESH_PERIOD = 0.1
 /**
  * How often the bananas and shells are asked whether two of them meet: at each step of the shells (CasterShot), so
  * that two crossing head-on do not step over each other
@@ -85,6 +95,8 @@ const BODY_DURATION = 2
 type SkillState = {
     isReady: { [skill: string]: boolean | undefined }
     cooldownTimers: { [skill: string]: Timer | undefined }
+    /** Cast by a hero sliding async: waiting for the packet of its machine telling where it was */
+    isPending: { [skill: string]: boolean | undefined }
 }
 
 const states: SkillState[] = []
@@ -110,7 +122,7 @@ const getState = (escaperId: number) => {
     let state = states[escaperId]
 
     if (!state) {
-        state = { isReady: {}, cooldownTimers: {} }
+        state = { isReady: {}, cooldownTimers: {}, isPending: {} }
         states[escaperId] = state
     }
 
@@ -122,34 +134,114 @@ const resetState = (state: SkillState) => {
         state.cooldownTimers[skill]?.destroy()
         state.cooldownTimers[skill] = undefined
         state.isReady[skill] = false
+        state.isPending[skill] = false
     }
 }
 
-/** Not ready, every cooldown stopped: a race being prepared, or the race mode off */
+/** Not ready, every cooldown stopped, waiting for the "Go!": a race being prepared, or the race mode off */
 export const resetRaceSkills = () => {
     for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
-        states[i] && resetState(states[i])
+        if (!states[i]) {
+            continue
+        }
+
+        resetState(states[i])
+
+        const escaper = getUdgEscapers().get(i)
+        const hero = escaper?.getHero()
+
+        for (const skill of SKILLS) {
+            hero &&
+                GetUnitAbilityLevel(hero, getAbilityId(skill)) > 0 &&
+                showCooldown(hero, getAbilityId(skill), WAITING_FOR_GO_COOLDOWN, WAITING_FOR_GO_COOLDOWN)
+        }
     }
 }
 
 const getMonsterOf = (skill: RaceSkill) =>
     skill === 'banana' ? getRaceSkillBananaMonster() : getRaceSkillShellMonster()
 
+const getAbilityId = (skill: RaceSkill) => FourCC(ABILITY_CODES[skill])
+
+/** Whether the hero is given the ability of the skill: the race mode played, and the monster of the skill set */
+const shouldHaveAbility = (skill: RaceSkill) => isRaceModeActive() && !!getMonsterOf(skill)
+
+/** The cooldown shown on the ability: its length, for the sweep of the button, and what remains of it */
+const showCooldown = (hero: unit, abilityId: number, cooldown: number, remaining: number) => {
+    BlzSetUnitAbilityCooldown(hero, abilityId, 0, cooldown)
+
+    if (remaining > 0) {
+        BlzStartUnitAbilityCooldown(hero, abilityId, remaining)
+    } else {
+        BlzEndUnitAbilityCooldown(hero, abilityId)
+    }
+}
+
+/**
+ * The ability given to the hero or taken from it, and showing the cooldown counted here: none when ready, what its
+ * timer has left while it runs, WAITING_FOR_GO_COOLDOWN while no timer runs yet. A cooldown already running on the
+ * ability is left as it is: it was set from here, the engine only ends one early.
+ */
+const refreshAbility = (escaper: Escaper, skill: RaceSkill) => {
+    const hero = escaper.getHero()
+
+    if (!hero) {
+        return
+    }
+
+    const abilityId = getAbilityId(skill)
+    const hasAbility = GetUnitAbilityLevel(hero, abilityId) > 0
+
+    if (!shouldHaveAbility(skill)) {
+        hasAbility && UnitRemoveAbility(hero, abilityId)
+        return
+    }
+
+    if (!hasAbility) {
+        UnitAddAbility(hero, abilityId)
+        UnitMakeAbilityPermanent(hero, true, abilityId)
+    }
+
+    const state = getState(escaper.getId())
+    const isCoolingDown = BlzGetUnitAbilityCooldownRemaining(hero, abilityId) > 0
+
+    if (state.isReady[skill]) {
+        isCoolingDown && BlzEndUnitAbilityCooldown(hero, abilityId)
+        return
+    }
+
+    if (!isCoolingDown) {
+        const timer = state.cooldownTimers[skill]
+
+        timer
+            ? showCooldown(hero, abilityId, getRaceSkillCooldown(skill), timer.remaining)
+            : showCooldown(hero, abilityId, WAITING_FOR_GO_COOLDOWN, WAITING_FOR_GO_COOLDOWN)
+    }
+}
+
 const setReady = (escaperId: number, skill: RaceSkill) => {
     const state = getState(escaperId)
+    const escaper = getUdgEscapers().get(escaperId)
 
     state.cooldownTimers[skill]?.destroy()
     state.cooldownTimers[skill] = undefined
-    state.isReady[skill] = !!getUdgEscapers().get(escaperId)
+    state.isReady[skill] = !!escaper
+    escaper && refreshAbility(escaper, skill)
 }
 
 const startCooldown = (escaper: Escaper, skill: RaceSkill) => {
     const escaperId = escaper.getId()
     const state = getState(escaperId)
+    const cooldown = getRaceSkillCooldown(skill)
+    const hero = escaper.getHero()
 
     state.cooldownTimers[skill]?.destroy()
     state.isReady[skill] = false
-    state.cooldownTimers[skill] = createTimer(getRaceSkillCooldown(skill), false, () => setReady(escaperId, skill))
+    state.cooldownTimers[skill] = createTimer(cooldown, false, () => setReady(escaperId, skill))
+
+    if (hero && GetUnitAbilityLevel(hero, getAbilityId(skill)) > 0) {
+        showCooldown(hero, getAbilityId(skill), cooldown, cooldown)
+    }
 }
 
 /** The race starts: every hero waits for each of its skills */
@@ -244,14 +336,11 @@ const checkSkillObjectsMeeting = () => {
 }
 
 /** Read from synced state only: asked on every machine on the same turn, they all answer alike */
-const canUseSkill = (escaper: Escaper | null, skill: RaceSkill): escaper is Escaper =>
-    !!escaper &&
-    isRaceModeActive() &&
-    !!states[escaper.getId()]?.isReady[skill] &&
-    !!escaper.getHero() &&
-    !!escaper.isAlive() &&
-    escaper.isSliding() &&
-    !!getMonsterOf(skill)
+const canThrowSkill = (escaper: Escaper, skill: RaceSkill) =>
+    isRaceModeActive() && !!escaper.getHero() && !!escaper.isAlive() && escaper.isSliding() && !!getMonsterOf(skill)
+
+const canUseSkill = (escaper: Escaper, skill: RaceSkill) =>
+    !!states[escaper.getId()]?.isReady[skill] && canThrowSkill(escaper, skill)
 
 /**
  * Far enough from the hero for the monster not to touch it: from the centre of its hitbox, which its unit stands off
@@ -595,7 +684,7 @@ const throwShell = (
     )
 }
 
-/** On every machine on the same turn, from synced values: the skill is used and its cooldown starts again */
+/** On every machine on the same turn, from synced values: the skill is thrown, its cooldown started by the cast */
 const useSkill = (
     escaper: Escaper,
     skill: RaceSkill,
@@ -612,8 +701,6 @@ const useSkill = (
         return
     }
 
-    startCooldown(escaper, skill)
-
     if (skill === 'banana') {
         throwBanana(escaper, monsterType, x, y, facing, slideSpeed)
     } else {
@@ -621,12 +708,32 @@ const useSkill = (
     }
 }
 
-const onSkillKey = (p: player, skill: RaceSkill) => {
-    const escaper = getUdgEscapers().get(GetPlayerId(p))
+/**
+ * A hero casting the ability of a skill, on every machine on the same turn. Its cooldown starts at once, so that it
+ * cannot be cast again while the packet of a hero sliding async comes back.
+ */
+const onSkillCast = () => {
+    const abilityId = GetSpellAbilityId()
+    const skill = SKILLS.find(skill => getAbilityId(skill) === abilityId)
 
-    if (!canUseSkill(escaper, skill)) {
+    if (!skill) {
         return
     }
+
+    const hero = Natives.UGetTriggerUnit()
+    const escaper = getUdgEscapers().get(GetUnitUserData(hero))
+
+    if (!escaper || escaper.getHero() !== hero) {
+        return
+    }
+
+    if (!canUseSkill(escaper, skill)) {
+        // the cooldown the engine may have started is the one counted here again
+        refreshAbility(escaper, skill)
+        return
+    }
+
+    startCooldown(escaper, skill)
 
     if (!escaper.isHeroAsEffect()) {
         useSkill(
@@ -642,8 +749,10 @@ const onSkillKey = (p: player, skill: RaceSkill) => {
         return
     }
 
+    getState(escaper.getId()).isPending[skill] = true
+
     // only its own machine knows where the effect is and how fast it slides
-    if (GetLocalPlayer() === p) {
+    if (GetLocalPlayer() === escaper.getPlayer()) {
         BlzSendSyncData(
             SKILL_PREFIX,
             string.format(
@@ -675,9 +784,19 @@ const onSkillPacket = (data: string) => {
 
     const escaper = getUdgEscapers().get(fields[0])
     const skill = SKILLS[fields[1]]
+    const state = escaper && states[escaper.getId()]
 
-    // asked again: the hero may have stopped sliding or died meanwhile, or a packet of a key pressed twice used it
-    if (!skill || !canUseSkill(escaper, skill)) {
+    // a race prepared meanwhile forgot the cast
+    if (!skill || !escaper || !state?.isPending[skill]) {
+        return
+    }
+
+    state.isPending[skill] = false
+
+    // asked again, readiness aside, spent by the cast: the hero may have stopped sliding or died meanwhile. The skill
+    // is not lost then, its cooldown ends
+    if (!canThrowSkill(escaper, skill)) {
+        setReady(escaper.getId(), skill)
         return
     }
 
@@ -693,30 +812,31 @@ const onSkillPacket = (data: string) => {
     )
 }
 
-/** The race mode no longer played, every skill waits for the next race start */
-const resetSkillsOutOfRaceMode = () => {
-    !isRaceModeActive() && resetRaceSkills()
+/**
+ * The abilities follow the race mode, the monsters of the skills and the heroes, and show the cooldowns counted here.
+ * The race mode no longer played, every skill waits for the next race start.
+ */
+const refreshAbilities = () => {
+    const isActive = isRaceModeActive()
+
+    !isActive && resetRaceSkills()
+
+    for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
+        const escaper = getUdgEscapers().get(i)
+
+        if (escaper) {
+            for (const skill of SKILLS) {
+                refreshAbility(escaper, skill)
+            }
+        }
+    }
 }
 
 export const initRaceSkills = () => {
-    for (const skill of SKILLS) {
-        createEvent({
-            events: [
-                t => {
-                    for (let i = 0; i < Constants.NB_PLAYERS_MAX; i++) {
-                        BlzTriggerRegisterPlayerKeyEvent(
-                            t,
-                            Natives.UPlayer(i),
-                            skill === 'banana' ? OSKEY_NUMPAD0 : OSKEY_NUMPAD1,
-                            0,
-                            true
-                        )
-                    }
-                },
-            ],
-            actions: [() => onSkillKey(Natives.UGetTriggerPlayer(), skill)],
-        })
-    }
+    createEvent({
+        events: [t => TriggerRegisterAnyUnitEventBJ(t, EVENT_PLAYER_UNIT_SPELL_EFFECT)],
+        actions: [onSkillCast],
+    })
 
     createEvent({
         events: [
@@ -729,6 +849,6 @@ export const initRaceSkills = () => {
         actions: [() => onSkillPacket(Natives.UBlzGetTriggerSyncData())],
     })
 
-    createTimer(RACE_MODE_CHECK_PERIOD, true, resetSkillsOutOfRaceMode)
+    createTimer(ABILITIES_REFRESH_PERIOD, true, refreshAbilities)
     createTimer(MEETING_PERIOD, true, checkSkillObjectsMeeting)
 }

@@ -154,7 +154,7 @@ export const initExecuteCommandMax = () => {
             'autoreviveDelay <time>|default: in coop, no revive by another hero, a dead hero revives by itself that many seconds after its death, where it died, as if saved (' +
             RACE_DEFAULT_AUTOREVIVE_DELAY +
             ' s by default); no life is lost. ' +
-            'Skills, thrown while sliding, numpad 0 for the banana, numpad 1 for the shell, each its own cooldown, started at "Go!": ' +
+            'Skills, thrown while sliding by casting the abilities of the map Aban for the banana and Ashe for the shell, given to every hero while the race mode is played and the monster of the skill set, each its own cooldown, started at "Go!": ' +
             'skillBananaMonster <monsterLabel>|default: the immobile monster laid behind the hero, none by default (no banana). It goes once it has killed. ' +
             'skillBananaLifeTime <time>|default: in seconds, how long a banana that kills nobody stays, ' +
             RACE_DEFAULT_SKILL_BANANA_LIFE_TIME +
