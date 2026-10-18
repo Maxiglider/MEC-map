@@ -127,6 +127,40 @@ export class HomingShot {
         }
     }
 
+    /**
+     * Off a circle it went into, going towards its centre: put back on its edge, its way turned as a ball's off a wall,
+     * and homing in on nobody any more, or it would go straight back into it. Whether it bounced. Run on every machine
+     * alike, from a synced circle.
+     */
+    reflectOffCircle = (centerX: number, centerY: number, radius: number): boolean => {
+        const dx = this.x - centerX
+        const dy = this.y - centerY
+        const squaredDistance = dx * dx + dy * dy
+        const towards = this.diffX * dx + this.diffY * dy
+
+        if (squaredDistance >= radius * radius || squaredDistance <= 0 || towards >= 0) {
+            return false
+        }
+
+        const distance = SquareRoot(squaredDistance)
+        const nx = dx / distance
+        const ny = dy / distance
+        const fromX = this.x
+        const fromY = this.y
+
+        this.forgetTarget()
+        this.diffX = this.diffX - (2 * towards * nx) / distance
+        this.diffY = this.diffY - (2 * towards * ny) / distance
+        this.x = RMinBJ(RMaxBJ(centerX + nx * radius, globals.MAP_MIN_X), globals.MAP_MAX_X)
+        this.y = RMinBJ(RMaxBJ(centerY + ny * radius, globals.MAP_MIN_Y), globals.MAP_MAX_Y)
+        SetUnitX(this.unite, this.x)
+        SetUnitY(this.unite, this.y)
+        BlzSetUnitFacingEx(this.unite, Atan2(this.diffY, this.diffX) * bj_RADTODEG)
+        registerSpawnedUnitInChunks(this.unite, this.reach, fromX, fromY, this.x, this.y, 'raceImprovedShell')
+
+        return true
+    }
+
     isDestroyed = () => !this.unite
 
     /** Stops where it is and dies there, its body staying until destroy */

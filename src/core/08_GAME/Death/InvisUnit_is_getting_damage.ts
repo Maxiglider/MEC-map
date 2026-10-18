@@ -13,7 +13,12 @@ import {
     getMonsterWidgetZ,
     isMonsterWidgetAlive,
 } from 'core/04_STRUCTURES/Monster/MonsterWidget'
-import { isThrowerImmune, onUnitKilledHero } from 'core/04_STRUCTURES/RaceMode/RaceSkillKills'
+import {
+    isRaceShielded,
+    isRaceSkillUnit,
+    isThrowerImmune,
+    onUnitKilledHero,
+} from 'core/04_STRUCTURES/RaceMode/RaceSkillKills'
 import { hooks } from 'core/API/GeneralHooks'
 import { setDeathCause } from 'core/Log/DeathCause'
 import {
@@ -172,6 +177,10 @@ const InitTrig_InvisUnit_is_getting_damage = () => {
             return false
         }
 
+        if (isRaceShielded(escaper.getId()) && isRaceSkillUnit(touchedUnit)) {
+            return false
+        }
+
         if (isPowerCircle(touchedUnit)) {
             return false
         }
@@ -263,6 +272,11 @@ const touchMonster = (escaper: Escaper, killingUnit: widget, damage: number): bo
     }
 
     if (!escaper.isAlive()) {
+        return false
+    }
+
+    // under the shield of the race mode, a banana or a shell pushed away rather than killing (see RaceSkills)
+    if (isRaceShielded(escaper.getId()) && isRaceSkillUnit(killingUnit)) {
         return false
     }
 

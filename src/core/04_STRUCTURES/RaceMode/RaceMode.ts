@@ -19,6 +19,7 @@ export const raceMode: {
     skillShellMinimumSpeed?: number
     skillShellLifeTime?: number
     skillShellCanPierce?: boolean
+    skillReflectShieldDuration?: number
     skillBananaCooldown?: number
     skillShellCooldown?: number
     skillDefenseCooldown?: number
@@ -52,6 +53,8 @@ export const raceMode: {
     skillShellLifeTime: undefined,
     /** Whether a shell carries on after killing a hero */
     skillShellCanPierce: undefined,
+    /** In seconds, how long the shield of the reflect skill lasts */
+    skillReflectShieldDuration: undefined,
     /**
      * In seconds, the cooldown of each skill, the defense one ahead of its skill. The skillCooldown of a save made
      * when one cooldown was shared by the skills is ignored
@@ -68,6 +71,7 @@ export const RACE_MIN_SKILL_SHELL_SPEED = 1.1
 export const RACE_DEFAULT_SKILL_SHELL_MINIMUM_SPEED = 1
 export const RACE_DEFAULT_SKILL_SHELL_LIFE_TIME = 3
 export const RACE_DEFAULT_SKILL_SHELL_CAN_PIERCE = false
+export const RACE_DEFAULT_SKILL_REFLECT_SHIELD_DURATION = 3
 export const RACE_DEFAULT_SKILL_COOLDOWN = 20
 
 /** A monster type still registered: one removed since it was set is undefined */
@@ -83,6 +87,8 @@ export const getRaceSkillShellMinimumSpeed = () =>
     raceMode.skillShellMinimumSpeed ?? RACE_DEFAULT_SKILL_SHELL_MINIMUM_SPEED
 export const getRaceSkillShellLifeTime = () => raceMode.skillShellLifeTime ?? RACE_DEFAULT_SKILL_SHELL_LIFE_TIME
 export const getRaceSkillShellCanPierce = () => raceMode.skillShellCanPierce ?? RACE_DEFAULT_SKILL_SHELL_CAN_PIERCE
+export const getRaceSkillReflectShieldDuration = () =>
+    raceMode.skillReflectShieldDuration ?? RACE_DEFAULT_SKILL_REFLECT_SHIELD_DURATION
 export type RaceSkillWithCooldown = 'banana' | 'shell' | 'defense'
 
 const COOLDOWN_SETTINGS = {
@@ -156,6 +162,16 @@ export const setRaceSkillShellLifeTime = (lifeTime: number | undefined): boolean
 
 export const setRaceSkillShellCanPierce = (canPierce: boolean | undefined) => {
     raceMode.skillShellCanPierce = canPierce
+}
+
+/** false when not above 0. Applies from the next shield */
+export const setRaceSkillReflectShieldDuration = (duration: number | undefined): boolean => {
+    if (duration !== undefined && duration <= 0) {
+        return false
+    }
+
+    raceMode.skillReflectShieldDuration = duration
+    return true
 }
 
 /** false when negative. Applies from the next cooldown */
@@ -271,6 +287,7 @@ type RaceModeJson = {
     skillShellMinimumSpeed?: number
     skillShellLifeTime?: number
     skillShellCanPierce?: boolean
+    skillReflectShieldDuration?: number
     skillBananaCooldown?: number
     skillShellCooldown?: number
     skillDefenseCooldown?: number
@@ -290,6 +307,7 @@ export const raceModeToJson = () => {
         skillShellMinimumSpeed: raceMode.skillShellMinimumSpeed,
         skillShellLifeTime: raceMode.skillShellLifeTime,
         skillShellCanPierce: raceMode.skillShellCanPierce,
+        skillReflectShieldDuration: raceMode.skillReflectShieldDuration,
         skillBananaCooldown: raceMode.skillBananaCooldown,
         skillShellCooldown: raceMode.skillShellCooldown,
         skillDefenseCooldown: raceMode.skillDefenseCooldown,
@@ -315,6 +333,7 @@ export const raceModeFromJson = (json: RaceModeJson | undefined) => {
         setRaceSkillShellMinimumSpeed(json.skillShellMinimumSpeed)
         setRaceSkillShellLifeTime(json.skillShellLifeTime)
         setRaceSkillShellCanPierce(json.skillShellCanPierce)
+        setRaceSkillReflectShieldDuration(json.skillReflectShieldDuration)
         setRaceSkillCooldown('banana', json.skillBananaCooldown)
         setRaceSkillCooldown('shell', json.skillShellCooldown)
         setRaceSkillCooldown('defense', json.skillDefenseCooldown)

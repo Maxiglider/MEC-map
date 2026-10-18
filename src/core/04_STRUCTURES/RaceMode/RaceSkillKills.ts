@@ -36,6 +36,21 @@ export const setThrowerImmunity = (u: unit, escaperId: number | undefined) => {
 /** Whether that unit cannot touch that hero yet, its own thrower */
 export const isThrowerImmune = (u: widget, escaperId: number) => immuneThrowers[GetHandleId(u)] === escaperId
 
+/** Whether that unit is a banana, a shell or an improved shell still able to kill */
+export const isRaceSkillUnit = (u: widget) => throwers[GetHandleId(u)] !== undefined
+
+/**
+ * The heroes under the shield of the reflect skill, by escaper id: no banana nor shell kills them. Set and cleared on
+ * every machine on the same turn, by the cast and the end of the shield (see RaceSkills).
+ */
+const shieldedEscapers: { [escaperId: number]: boolean | undefined } = {}
+
+export const setRaceShielded = (escaperId: number, isShielded: boolean) => {
+    shieldedEscapers[escaperId] = isShielded || undefined
+}
+
+export const isRaceShielded = (escaperId: number) => !!shieldedEscapers[escaperId]
+
 /**
  * Called on every machine, as the death of a hero by contact is. Tells the escaper id of the thrower of that unit,
  * read before the unit forgets it: undefined for any other unit.

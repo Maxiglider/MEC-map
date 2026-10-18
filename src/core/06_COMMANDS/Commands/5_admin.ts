@@ -34,6 +34,7 @@ import {
     RACE_DEFAULT_AUTOREVIVE_DELAY,
     RACE_DEFAULT_SKILL_BANANA_LIFE_TIME,
     RACE_DEFAULT_SKILL_COOLDOWN,
+    RACE_DEFAULT_SKILL_REFLECT_SHIELD_DURATION,
     RACE_DEFAULT_SKILL_SHELL_CAN_PIERCE,
     RACE_DEFAULT_SKILL_SHELL_LIFE_TIME,
     RACE_DEFAULT_SKILL_SHELL_MINIMUM_SPEED,
@@ -48,6 +49,7 @@ import {
     setRaceSkillBananaLifeTime,
     setRaceSkillCooldown,
     setRaceSkillMonster,
+    setRaceSkillReflectShieldDuration,
     setRaceSkillShellCanPierce,
     setRaceSkillShellLifeTime,
     setRaceSkillShellMinimumSpeed,
@@ -154,7 +156,7 @@ export const initExecuteCommandMax = () => {
             'autoreviveDelay <time>|default: in coop, no revive by another hero, a dead hero revives by itself that many seconds after its death, where it died, as if saved (' +
             RACE_DEFAULT_AUTOREVIVE_DELAY +
             ' s by default); no life is lost. ' +
-            'Skills, thrown while sliding by casting the abilities of the map Aban for the banana and Ashe for the shell, given to every hero while the race mode is played and the monster of the skill set, each its own cooldown, started at "Go!": ' +
+            'Skills, cast with the abilities of the map Aban for the banana and Ashe for the shell, thrown while sliding and given to every hero while the race mode is played and the monster of the skill set, and Aref for the shield, given to every hero while the race mode is played, each its own cooldown, started at "Go!": ' +
             'skillBananaMonster <monsterLabel>|default: the immobile monster laid behind the hero, none by default (no banana). It goes once it has killed. ' +
             'skillBananaLifeTime <time>|default: in seconds, how long a banana that kills nobody stays, ' +
             RACE_DEFAULT_SKILL_BANANA_LIFE_TIME +
@@ -172,9 +174,12 @@ export const initExecuteCommandMax = () => {
             RACE_DEFAULT_SKILL_SHELL_LIFE_TIME +
             ' by default. ' +
             'skillShellCanPierce <boolean>|default: whether a shell carries on after killing a hero, off by default. ' +
-            'skillBananaCooldown, skillShellCooldown, skillDefenseCooldown <time>|default: in seconds, the cooldown of each skill, ' +
+            'skillReflectShieldDuration <time>|default: in seconds, how long the shield lasts, ' +
+            RACE_DEFAULT_SKILL_REFLECT_SHIELD_DURATION +
+            ' by default: no banana nor shell kills its hero, the shells bounce off it and the bananas are pushed out of it slowly. ' +
+            'skillBananaCooldown, skillShellCooldown, skillDefenseCooldown <time>|default: in seconds, the cooldown of each skill, the shield having the defense one, ' +
             RACE_DEFAULT_SKILL_COOLDOWN +
-            ' by default; the defense skill is yet to come. ' +
+            ' by default. ' +
             'Without a param, tells every setting, cut into pages (a page number from 2 shows that page, -page turns them); with a setting alone, tells that one. Applies from the next level start or team revival. Saved by -smic, every setting but enabled only when set',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             const p = escaper.getPlayer()
@@ -255,6 +260,13 @@ export const initExecuteCommandMax = () => {
                             : undefined,
                         RACE_DEFAULT_SKILL_SHELL_CAN_PIERCE ? 'on' : 'off'
                     ),
+                skillReflectShieldDuration: () =>
+                    defaultOr(
+                        raceMode.skillReflectShieldDuration !== undefined
+                            ? String(raceMode.skillReflectShieldDuration) + ' s'
+                            : undefined,
+                        String(RACE_DEFAULT_SKILL_REFLECT_SHIELD_DURATION) + ' s'
+                    ),
                 skillBananaCooldown: () => cooldownText(raceMode.skillBananaCooldown),
                 skillShellCooldown: () => cooldownText(raceMode.skillShellCooldown),
                 skillDefenseCooldown: () => cooldownText(raceMode.skillDefenseCooldown),
@@ -320,6 +332,14 @@ export const initExecuteCommandMax = () => {
                         setRaceSkillShellCanPierce(isDefault ? undefined : S2B(value))
                         break
 
+                    case 'skillReflectShieldDuration':
+                        if (!isDefault && !setRaceSkillReflectShieldDuration(S2R(value))) {
+                            Text.erP(p, 'the shield duration must be above 0')
+                            return true
+                        }
+                        isDefault && setRaceSkillReflectShieldDuration(undefined)
+                        break
+
                     case 'skillBananaCooldown':
                     case 'skillShellCooldown':
                     case 'skillDefenseCooldown':
@@ -364,6 +384,7 @@ export const initExecuteCommandMax = () => {
                     'skillShellMinimumSpeed',
                     'skillShellLifeTime',
                     'skillShellCanPierce',
+                    'skillReflectShieldDuration',
                     'skillBananaCooldown',
                     'skillShellCooldown',
                     'skillDefenseCooldown',

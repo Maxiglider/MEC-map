@@ -5,6 +5,7 @@ import { Timer } from 'w3ts'
 import {
     getUdgEscapers,
     getUdgLevels,
+    globals,
     registerSpawnedMonster,
     udg_spawned_monsters,
     unregisterSpawnedMonster,
@@ -27,6 +28,7 @@ import {
     getRaceSkillBananaLifeTime,
     getRaceSkillBananaMonster,
     getRaceSkillCooldown,
+    getRaceSkillReflectShieldDuration,
     getRaceSkillShellCanPierce,
     getRaceSkillShellLifeTime,
     getRaceSkillShellMinimumSpeed,
@@ -34,13 +36,25 @@ import {
     getRaceSkillShellSpeed,
     isRaceModeActive,
 } from './RaceMode'
-import { clearOnKillHandler, setOnKillHandler, setSkillThrower, setThrowerImmunity } from './RaceSkillKills'
+import {
+    clearOnKillHandler,
+    setOnKillHandler,
+    setRaceShielded,
+    setSkillThrower,
+    setThrowerImmunity,
+} from './RaceSkillKills'
 
 /**
- * The skills of the race mode, Mario Kart style: a banana laid behind the hero, a shell thrown in front of it. Each a
- * Warcraft III ability of the map, given to every hero while the race mode is played and its monster set: 'Aban' for
- * the banana, 'Ashe' for the shell. Each its own cooldown, started at the "Go!" of each race start and again at each
- * use of that skill. Only while the hero slides, alive.
+ * The skills of the race mode, Mario Kart style: a banana laid behind the hero, a shell thrown in front of it, a shield
+ * around it. Each a Warcraft III ability of the map, given to every hero while the race mode is played: 'Aban' for
+ * the banana and 'Ashe' for the shell while their monster is set, 'Aref' for the shield. Each its own cooldown, the
+ * shield's being skillDefenseCooldown, started at the "Go!" of each race start and again at each use of that skill.
+ * The banana and the shell only while the hero slides, alive; the shield while it is alive.
+ *
+ * The shield lasts skillReflectShieldDuration: no banana nor shell kills its hero meanwhile (see RaceSkillKills). The
+ * shells going into it bounce off it as off an obstacle, an improved shell homing in on nobody any more, and the
+ * bananas lying in it are pushed out of it, slowly. From the place every machine agrees the hero is, carried ahead by
+ * the time the last packet about it took (Escaper.getSyncedHeroAheadX), as the improved shells home in on it.
  *
  * The cooldowns are counted here, on timers every machine starts on the same turn, and shown on the abilities: a
  * cooldown the engine starts or ends by itself (the cast of a skill that cannot be used, a hero revived, an ability
@@ -58,13 +72,24 @@ import { clearOnKillHandler, setOnKillHandler, setSkillThrower, setThrowerImmuni
  * Almost no immunity: a hero can die of its own banana, and of its own shell once SHELL_THROWER_IMMUNITY is over. Both die where they have killed, unless a shell pierces, and their body goes BODY_DURATION later.
  */
 
-type RaceSkill = 'banana' | 'shell'
+type RaceSkill = 'banana' | 'shell' | 'reflect'
+/** The skills thrown from where the hero is: the place of a hero sliding async comes in a packet */
+type ThrownRaceSkill = 'banana' | 'shell'
 
-const SKILL_IDS: { [skill: string]: number } = { banana: 0, shell: 1 }
-const SKILLS: RaceSkill[] = ['banana', 'shell']
-const ABILITY_CODES: { [skill: string]: string } = { banana: 'Aban', shell: 'Ashe' }
+const SKILL_IDS: { [skill: string]: number } = { banana: 0, shell: 1, reflect: 2 }
+const SKILLS: RaceSkill[] = ['banana', 'shell', 'reflect']
+const ABILITY_CODES: { [skill: string]: string } = { banana: 'Aban', shell: 'Ashe', reflect: 'Aref' }
 /** Long enough to outlast any countdown: the cooldown a skill shows while waiting for the "Go!" */
 const WAITING_FOR_GO_COOLDOWN = 3600
+
+const SHIELD_MODEL = 'Abilities\\Spells\\Human\\ManaShield\\ManaShieldCaster.mdl'
+const SHIELD_SOUND = 'Abilities\\Spells\\Human\\ManaShield\\ManaShieldCaster1.flac'
+/** In milliseconds */
+const SHIELD_SOUND_DURATION = 2000
+/** How far around the centre of the hero the shield reaches, the reach of a banana or a shell added */
+const SHIELD_RADIUS = 80
+/** How fast a banana lying in a shield is pushed out of it, a second */
+const SHIELD_BANANA_PUSH_SPEED = 150
 
 const SKILL_PREFIX = 'MEC_RSK'
 const FIELD_SEPARATOR = '|'
@@ -114,6 +139,11 @@ type SkillObject = {
     /** Neither dead nor gone: a body waiting to go meets nothing */
     isActive: (this: void) => boolean
     hit: (this: void) => void
+    /**
+     * What a shield does to it, a circle around a hero it may have gone into, given for its unit (the hitbox offset
+     * taken off the centre): a shell bounces off it, a banana is pushed out of it slowly
+     */
+    repel?: (this: void, centerX: number, centerY: number, radius: number) => void
 }
 
 const objectsByLevelId: { [levelId: number]: SkillObject[] | undefined } = {}
@@ -146,6 +176,7 @@ export const resetRaceSkills = () => {
         }
 
         resetState(states[i])
+        lowerShield(i)
 
         const escaper = getUdgEscapers().get(i)
         const hero = escaper?.getHero()
@@ -159,12 +190,15 @@ export const resetRaceSkills = () => {
 }
 
 const getMonsterOf = (skill: RaceSkill) =>
-    skill === 'banana' ? getRaceSkillBananaMonster() : getRaceSkillShellMonster()
+    skill === 'banana' ? getRaceSkillBananaMonster() : skill === 'shell' ? getRaceSkillShellMonster() : undefined
+
+/** The shield has the defense cooldown */
+const getCooldownOf = (skill: RaceSkill) => getRaceSkillCooldown(skill === 'reflect' ? 'defense' : skill)
 
 const getAbilityId = (skill: RaceSkill) => FourCC(ABILITY_CODES[skill])
 
-/** Whether the hero is given the ability of the skill: the race mode played, and the monster of the skill set */
-const shouldHaveAbility = (skill: RaceSkill) => isRaceModeActive() && !!getMonsterOf(skill)
+/** Whether the hero is given the ability of the skill: the race mode played, and the monster of the skill set if it throws one */
+const shouldHaveAbility = (skill: RaceSkill) => isRaceModeActive() && (skill === 'reflect' || !!getMonsterOf(skill))
 
 /** The cooldown shown on the ability: its length, for the sweep of the button, and what remains of it */
 const showCooldown = (hero: unit, abilityId: number, cooldown: number, remaining: number) => {
@@ -214,7 +248,7 @@ const refreshAbility = (escaper: Escaper, skill: RaceSkill) => {
         const timer = state.cooldownTimers[skill]
 
         timer
-            ? showCooldown(hero, abilityId, getRaceSkillCooldown(skill), timer.remaining)
+            ? showCooldown(hero, abilityId, getCooldownOf(skill), timer.remaining)
             : showCooldown(hero, abilityId, WAITING_FOR_GO_COOLDOWN, WAITING_FOR_GO_COOLDOWN)
     }
 }
@@ -232,7 +266,7 @@ const setReady = (escaperId: number, skill: RaceSkill) => {
 const startCooldown = (escaper: Escaper, skill: RaceSkill) => {
     const escaperId = escaper.getId()
     const state = getState(escaperId)
-    const cooldown = getRaceSkillCooldown(skill)
+    const cooldown = getCooldownOf(skill)
     const hero = escaper.getHero()
 
     state.cooldownTimers[skill]?.destroy()
@@ -335,9 +369,92 @@ const checkSkillObjectsMeeting = () => {
     }
 }
 
+/**
+ * The shield of a hero: its effect, made on every machine as a handle is game state, each moving it to where it sees
+ * the hero; the timer ending it, started on every machine on the same turn
+ */
+type Shield = { effect: effect | undefined; timer: Timer }
+
+const shields: { [escaperId: number]: Shield | undefined } = {}
+
+const lowerShield = (escaperId: number) => {
+    const shield = shields[escaperId]
+
+    if (!shield) {
+        return
+    }
+
+    shields[escaperId] = undefined
+    setRaceShielded(escaperId, false)
+    shield.timer.destroy()
+
+    if (shield.effect) {
+        // hidden first: an effect does not visually disappear the instant it is destroyed
+        BlzSetSpecialEffectScale(shield.effect, 0)
+        DestroyEffect(shield.effect)
+    }
+}
+
+/** Cast on every machine on the same turn: the shield, a new one replacing the one still up */
+const raiseShield = (escaper: Escaper) => {
+    const escaperId = escaper.getId()
+
+    lowerShield(escaperId)
+    setRaceShielded(escaperId, true)
+    shields[escaperId] = {
+        effect: AddSpecialEffect(SHIELD_MODEL, escaper.getHeroX(), escaper.getHeroY()),
+        timer: createTimer(getRaceSkillReflectShieldDuration(), false, () => lowerShield(escaperId)),
+    }
+    escaper.runSoundOnHero(SHIELD_SOUND, SHIELD_SOUND_DURATION)
+}
+
+/**
+ * Each shield follows its hero, and pushes away the bananas and the shells of its level that went into it. Walked by
+ * escaper id, and each level's objects in the order they were thrown, from synced places: the same on every machine.
+ * A hero dead or gone loses its shield.
+ */
+const checkShields = () => {
+    for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
+        const shield = shields[i]
+
+        if (!shield) {
+            continue
+        }
+
+        const escaper = getUdgEscapers().get(i)
+
+        if (!escaper || !escaper.getHero() || !escaper.isAlive()) {
+            lowerShield(i)
+            continue
+        }
+
+        // where this machine sees the hero: only a picture
+        shield.effect &&
+            BlzSetSpecialEffectPosition(shield.effect, escaper.getHeroX(), escaper.getHeroY(), escaper.getHeroZ())
+
+        const objects = objectsByLevelId[getUdgLevels().getCurrentLevel(escaper).getId()]
+
+        if (!objects) {
+            continue
+        }
+
+        const centerX = escaper.getSyncedHeroAheadX()
+        const centerY = escaper.getSyncedHeroAheadY()
+
+        for (const object of objects) {
+            if (object.repel && object.isActive()) {
+                object.repel(centerX - object.offsetX, centerY - object.offsetY, SHIELD_RADIUS + object.radius)
+            }
+        }
+    }
+}
+
 /** Read from synced state only: asked on every machine on the same turn, they all answer alike */
 const canThrowSkill = (escaper: Escaper, skill: RaceSkill) =>
-    isRaceModeActive() && !!escaper.getHero() && !!escaper.isAlive() && escaper.isSliding() && !!getMonsterOf(skill)
+    isRaceModeActive() &&
+    !!escaper.getHero() &&
+    !!escaper.isAlive() &&
+    (skill === 'reflect' || (escaper.isSliding() && !!getMonsterOf(skill)))
 
 const canUseSkill = (escaper: Escaper, skill: RaceSkill) =>
     !!states[escaper.getId()]?.isReady[skill] && canThrowSkill(escaper, skill)
@@ -361,8 +478,8 @@ const throwBanana = (
     const angle = slideSpeed >= 0 ? facing + 180 : facing
     const distance = getSafeDistance(monsterType, escaper)
     // its unit back by its hitbox offset: thrown the other way, the offset would have brought it nearer or further
-    const bananaX = x + distance * CosBJ(angle) - monsterType.getHitboxOffsetX()
-    const bananaY = y + distance * SinBJ(angle) - monsterType.getHitboxOffsetY()
+    let bananaX = x + distance * CosBJ(angle) - monsterType.getHitboxOffsetX()
+    let bananaY = y + distance * SinBJ(angle) - monsterType.getHitboxOffsetY()
     const banana = NewImmobileMonster(monsterType, bananaX, bananaY, angle + 180)
 
     registerSpawnedMonster(banana, monsterType)
@@ -417,10 +534,37 @@ const throwBanana = (
     // one that killed nobody goes at the end of its life time
     lifeTimer = createTimer(getRaceSkillBananaLifeTime(), false, destroy)
 
-    addObject(
-        getUdgLevels().getCurrentLevel(escaper).getId(),
-        makeSkillObject(monsterType, banana, destroy, () => !isDead && !isDestroyed, hit)
-    )
+    const object = makeSkillObject(monsterType, banana, destroy, () => !isDead && !isDestroyed, hit)
+
+    // out of a shield, slowly, straight away from its centre
+    object.repel = (centerX, centerY, radius) => {
+        const dx = bananaX - centerX
+        const dy = bananaY - centerY
+        const squaredDistance = dx * dx + dy * dy
+
+        if (squaredDistance >= radius * radius || squaredDistance <= 0) {
+            return
+        }
+
+        const distance = SquareRoot(squaredDistance)
+        const push = RMinBJ(SHIELD_BANANA_PUSH_SPEED * MEETING_PERIOD, radius - distance)
+
+        bananaX = RMinBJ(RMaxBJ(bananaX + (dx / distance) * push, globals.MAP_MIN_X), globals.MAP_MAX_X)
+        bananaY = RMinBJ(RMaxBJ(bananaY + (dy / distance) * push, globals.MAP_MIN_Y), globals.MAP_MAX_Y)
+        SetUnitX(banana, bananaX)
+        SetUnitY(banana, bananaY)
+        registerSpawnedUnitInChunks(
+            banana,
+            monsterType.getImmolationRadius(),
+            bananaX,
+            bananaY,
+            bananaX,
+            bananaY,
+            'raceBanana'
+        )
+    }
+
+    addObject(getUdgLevels().getCurrentLevel(escaper).getId(), object)
 }
 
 /**
@@ -557,10 +701,18 @@ const launchImprovedShell = (
     setOnKillHandler(improvedShellUnit, hit)
     setSkillThrower(improvedShellUnit, thrower.getId())
 
-    addObject(
-        levelId,
-        makeSkillObject(improvedType, improvedShellUnit, destroy, () => !isDead && !improvedShell.isDestroyed(), hit)
+    const object = makeSkillObject(
+        improvedType,
+        improvedShellUnit,
+        destroy,
+        () => !isDead && !improvedShell.isDestroyed(),
+        hit
     )
+    object.repel = (centerX, centerY, radius) => {
+        improvedShell.reflectOffCircle(centerX, centerY, radius)
+    }
+
+    addObject(levelId, object)
 }
 
 /**
@@ -678,16 +830,18 @@ const throwShell = (
         }
     }
 
-    addObject(
-        getUdgLevels().getCurrentLevel(escaper).getId(),
-        makeSkillObject(monsterType, shellUnit, destroy, () => !isDead && !shell.isDestroyed(), hit)
-    )
+    const object = makeSkillObject(monsterType, shellUnit, destroy, () => !isDead && !shell.isDestroyed(), hit)
+    object.repel = (centerX, centerY, radius) => {
+        shell.reflectOffCircle(centerX, centerY, radius)
+    }
+
+    addObject(getUdgLevels().getCurrentLevel(escaper).getId(), object)
 }
 
 /** On every machine on the same turn, from synced values: the skill is thrown, its cooldown started by the cast */
 const useSkill = (
     escaper: Escaper,
-    skill: RaceSkill,
+    skill: ThrownRaceSkill,
     x: number,
     y: number,
     facing: number,
@@ -734,6 +888,11 @@ const onSkillCast = () => {
     }
 
     startCooldown(escaper, skill)
+
+    if (skill === 'reflect') {
+        raiseShield(escaper)
+        return
+    }
 
     if (!escaper.isHeroAsEffect()) {
         useSkill(
@@ -787,7 +946,7 @@ const onSkillPacket = (data: string) => {
     const state = escaper && states[escaper.getId()]
 
     // a race prepared meanwhile forgot the cast
-    if (!skill || !escaper || !state?.isPending[skill]) {
+    if (!skill || skill === 'reflect' || !escaper || !state?.isPending[skill]) {
         return
     }
 
@@ -850,5 +1009,8 @@ export const initRaceSkills = () => {
     })
 
     createTimer(ABILITIES_REFRESH_PERIOD, true, refreshAbilities)
-    createTimer(MEETING_PERIOD, true, checkSkillObjectsMeeting)
+    createTimer(MEETING_PERIOD, true, () => {
+        checkShields()
+        checkSkillObjectsMeeting()
+    })
 }

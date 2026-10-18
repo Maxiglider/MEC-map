@@ -101,10 +101,11 @@ export class CasterShot {
         forEachMonsterAround(fromX, fromY, this.x, this.y, this.bounceRadius, bounceOffObstacle)
         bouncing.shot = undefined
 
-        if (!bouncing.hasBounced) {
-            return
-        }
+        bouncing.hasBounced && this.onBounced()
+    }
 
+    /** Turned towards its new way, and its flight told again from where it is */
+    private onBounced = () => {
         BlzSetUnitFacingEx(this.unite, Atan2(this.diffY, this.diffX) * bj_RADTODEG)
 
         // its flight from here: the line it was told at the start is no longer the one it is on
@@ -146,6 +147,30 @@ export class CasterShot {
     }
 
     getBounceRadius = () => this.bounceRadius
+
+    /**
+     * Off a circle it went into, going towards its centre, as off the side of an obstacle: put back on its edge, its way
+     * turned. Whether it bounced. Run on every machine alike, from a synced circle.
+     */
+    reflectOffCircle = (centerX: number, centerY: number, radius: number): boolean => {
+        const dx = this.x - centerX
+        const dy = this.y - centerY
+        const squaredDistance = dx * dx + dy * dy
+
+        if (squaredDistance >= radius * radius || squaredDistance <= 0 || this.diffX * dx + this.diffY * dy >= 0) {
+            return false
+        }
+
+        const distance = SquareRoot(squaredDistance)
+
+        bouncing.hasBounced = false
+        this.reboundTo(centerX + (dx / distance) * radius, centerY + (dy / distance) * radius)
+        SetUnitX(this.unite, RMinBJ(RMaxBJ(this.x, globals.MAP_MIN_X), globals.MAP_MAX_X))
+        SetUnitY(this.unite, RMinBJ(RMaxBJ(this.y, globals.MAP_MIN_Y), globals.MAP_MAX_Y))
+        this.onBounced()
+
+        return true
+    }
 
     isDestroyed = () => !this.unite
 
