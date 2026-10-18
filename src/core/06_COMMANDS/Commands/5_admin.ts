@@ -80,6 +80,7 @@ import { e2e } from '../../Test/e2e-tests/base/e2e-tests-base'
 import { startWaypointWatchBench, stopWaypointWatchBench } from '../../Test/waypointWatchBench'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { countInLevels, FORCE_FLAG, isPlayerId, resolvePlayerId, USAGE } from '../Helpers/Command_functions'
+import { displayPaginated } from '../Helpers/Pagination'
 import { ActivateTeleport, DisableTeleport } from '../Helpers/Teleport'
 
 export const initExecuteCommandMax = () => {
@@ -184,37 +185,34 @@ export const initExecuteCommandMax = () => {
             'skillReadySound <soundFile>|none|default: heard by its player alone when the skills get ready while the hero slides, ' +
             RACE_DEFAULT_SKILL_READY_SOUND +
             ' by default. ' +
-            'Without a param, tells every setting; with a setting alone, tells that one. Applies from the next level start or team revival. Saved by -smic, every setting but enabled only when set',
+            'Without a param, tells every setting, cut into pages (a page number from 2 shows that page, -page turns them); with a setting alone, tells that one. Applies from the next level start or team revival. Saved by -smic, every setting but enabled only when set',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             const p = escaper.getPlayer()
 
-            const tellEnabled = () => Text.mkP(p, 'Race mode is ' + (raceMode.enabled ? 'on' : 'off'))
+            const enabledText = () => 'Race mode is ' + (raceMode.enabled ? 'on' : 'off')
+            const tellEnabled = () => Text.mkP(p, enabledText())
 
-            const tellDeathTerrain = () => {
+            const deathTerrainText = () => {
                 const used = getRaceModeDeathTerrain()
-                Text.mkP(
-                    p,
+                return (
                     'Race mode death terrain: ' +
-                        (raceMode.deathTerrain && raceMode.deathTerrain === used
-                            ? used.label
-                            : 'default (the first death terrain registered: ' + (used ? used.label : 'none yet') + ')')
+                    (raceMode.deathTerrain && raceMode.deathTerrain === used
+                        ? used.label
+                        : 'default (the first death terrain registered: ' + (used ? used.label : 'none yet') + ')')
                 )
             }
+            const tellDeathTerrain = () => Text.mkP(p, deathTerrainText())
 
-            const tellStartSound = () =>
-                Text.mkP(
-                    p,
-                    'Race mode start sound: ' + (raceMode.startSound ?? 'default (' + RACE_DEFAULT_START_SOUND + ')')
-                )
+            const startSoundText = () =>
+                'Race mode start sound: ' + (raceMode.startSound ?? 'default (' + RACE_DEFAULT_START_SOUND + ')')
+            const tellStartSound = () => Text.mkP(p, startSoundText())
 
-            const tellAutoreviveDelay = () =>
-                Text.mkP(
-                    p,
-                    'Race mode autorevive delay (coop): ' +
-                        (raceMode.autoreviveDelay !== undefined
-                            ? R2S(raceMode.autoreviveDelay) + ' s'
-                            : 'default (' + R2S(RACE_DEFAULT_AUTOREVIVE_DELAY) + ' s)')
-                )
+            const autoreviveDelayText = () =>
+                'Race mode autorevive delay (coop): ' +
+                (raceMode.autoreviveDelay !== undefined
+                    ? R2S(raceMode.autoreviveDelay) + ' s'
+                    : 'default (' + R2S(RACE_DEFAULT_AUTOREVIVE_DELAY) + ' s)')
+            const tellAutoreviveDelay = () => Text.mkP(p, autoreviveDelayText())
 
             const isTime = (value: string) => S2R(value) > 0 || value === '0'
 
@@ -273,8 +271,8 @@ export const initExecuteCommandMax = () => {
                         : defaultOr(raceMode.skillReadySound, RACE_DEFAULT_SKILL_READY_SOUND),
             }
 
-            const tellSkillSetting = (setting: string) =>
-                Text.mkP(p, 'Race mode ' + setting + ': ' + skillSettings[setting]())
+            const skillSettingText = (setting: string) => 'Race mode ' + setting + ': ' + skillSettings[setting]()
+            const tellSkillSetting = (setting: string) => Text.mkP(p, skillSettingText(setting))
 
             /** USAGE, an error told, or done */
             const setSkillSetting = (setting: string, value: string): true | typeof USAGE => {
@@ -365,11 +363,9 @@ export const initExecuteCommandMax = () => {
                 return true
             }
 
-            if (nbParam === 0) {
-                tellEnabled()
-                tellDeathTerrain()
-                tellStartSound()
-                tellAutoreviveDelay()
+            // a page number, 1 aside: it turns the race mode on, and -setRaceMode alone shows the first page
+            if (nbParam === 0 || (nbParam === 1 && IsPositiveInteger(param1) && param1 !== '1')) {
+                const lines = [enabledText(), deathTerrainText(), startSoundText(), autoreviveDelayText()]
                 for (const setting of [
                     'skillBananaMonster',
                     'skillBananaLifeTime',
@@ -382,8 +378,9 @@ export const initExecuteCommandMax = () => {
                     'skillReadyAuraModel',
                     'skillReadySound',
                 ]) {
-                    tellSkillSetting(setting)
+                    lines.push(skillSettingText(setting))
                 }
+                displayPaginated(p, 'Race mode', lines, nbParam === 0 ? 1 : S2I(param1))
                 return true
             }
 
