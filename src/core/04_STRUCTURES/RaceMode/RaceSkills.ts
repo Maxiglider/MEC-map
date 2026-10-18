@@ -27,8 +27,6 @@ import {
     getRaceSkillBananaLifeTime,
     getRaceSkillBananaMonster,
     getRaceSkillCooldown,
-    getRaceSkillReadyAuraModel,
-    getRaceSkillReadySound,
     getRaceSkillShellCanPierce,
     getRaceSkillShellLifeTime,
     getRaceSkillShellMinimumSpeed,
@@ -37,12 +35,11 @@ import {
     isRaceModeActive,
 } from './RaceMode'
 import { clearOnKillHandler, setOnKillHandler, setSkillThrower, setThrowerImmunity } from './RaceSkillKills'
-import { playRaceSound } from './RaceSounds'
 
 /**
  * The skills of the race mode, Mario Kart style: a banana laid behind the hero, a shell thrown in front of it. Each its
- * own cooldown, started at the "Go!" of each race start and again at each use of that skill. One of them ready, an aura
- * shows at the feet of the hero, to its player alone. Only while the hero slides, alive.
+ * own cooldown, started at the "Go!" of each race start and again at each use of that skill. Only while the hero slides,
+ * alive.
  *
  * A key press reaches every machine on the same turn. A hero every machine sees at the same place throws there and
  * then. A hero sliding as an effect is only where its own machine sees it: that machine tells every machine where it
@@ -73,7 +70,8 @@ const SAFETY_MARGIN = 16
  * sped up meanwhile is elsewhere, and could run into it. After that it can, a shell bouncing back at it included.
  */
 const SHELL_THROWER_IMMUNITY = 0.5
-const AURA_PERIOD = 0.02
+/** How often the skills are asked whether the race mode is still played, to reset them when it no longer is */
+const RACE_MODE_CHECK_PERIOD = 0.1
 /**
  * How often the bananas and shells are asked whether two of them meet: at each step of the shells (CasterShot), so
  * that two crossing head-on do not step over each other
@@ -87,11 +85,6 @@ const BODY_DURATION = 2
 type SkillState = {
     isReady: { [skill: string]: boolean | undefined }
     cooldownTimers: { [skill: string]: Timer | undefined }
-    /**
-     * While one skill that can be used is ready. On every machine, with an empty model but for its player: the
-     * handle is game state
-     */
-    aura?: effect
 }
 
 const states: SkillState[] = []
@@ -124,20 +117,12 @@ const getState = (escaperId: number) => {
     return state
 }
 
-const destroyAura = (state: SkillState) => {
-    if (state.aura) {
-        DestroyEffect(state.aura)
-        state.aura = undefined
-    }
-}
-
 const resetState = (state: SkillState) => {
     for (const skill of SKILLS) {
         state.cooldownTimers[skill]?.destroy()
         state.cooldownTimers[skill] = undefined
         state.isReady[skill] = false
     }
-    destroyAura(state)
 }
 
 /** Not ready, every cooldown stopped: a race being prepared, or the race mode off */
@@ -150,47 +135,12 @@ export const resetRaceSkills = () => {
 const getMonsterOf = (skill: RaceSkill) =>
     skill === 'banana' ? getRaceSkillBananaMonster() : getRaceSkillShellMonster()
 
-/** The aura shows while one of the skills that can be used, its monster set, is ready */
-const updateAura = (escaper: Escaper, state: SkillState) => {
-    const hasReadySkill = SKILLS.some(skill => state.isReady[skill] && !!getMonsterOf(skill))
-
-    if (!hasReadySkill) {
-        destroyAura(state)
-    } else if (!state.aura) {
-        const isLocal = GetLocalPlayer() === escaper.getPlayer()
-        state.aura = AddSpecialEffect(
-            isLocal ? getRaceSkillReadyAuraModel() : '',
-            escaper.getHeroX(),
-            escaper.getHeroY()
-        )
-    }
-}
-
 const setReady = (escaperId: number, skill: RaceSkill) => {
-    const escaper = getUdgEscapers().get(escaperId)
     const state = getState(escaperId)
 
     state.cooldownTimers[skill]?.destroy()
     state.cooldownTimers[skill] = undefined
-
-    if (!escaper) {
-        return
-    }
-
-    state.isReady[skill] = true
-
-    // a skill without its monster gets ready unseen and unheard: it cannot be used
-    if (!getMonsterOf(skill)) {
-        return
-    }
-
-    updateAura(escaper, state)
-
-    const readySound = getRaceSkillReadySound()
-
-    if (readySound !== '' && escaper.isAlive() && escaper.isSliding()) {
-        playRaceSound(readySound, escaper.getPlayer())
-    }
+    state.isReady[skill] = !!getUdgEscapers().get(escaperId)
 }
 
 const startCooldown = (escaper: Escaper, skill: RaceSkill) => {
@@ -199,7 +149,6 @@ const startCooldown = (escaper: Escaper, skill: RaceSkill) => {
 
     state.cooldownTimers[skill]?.destroy()
     state.isReady[skill] = false
-    updateAura(escaper, state)
     state.cooldownTimers[skill] = createTimer(getRaceSkillCooldown(skill), false, () => setReady(escaperId, skill))
 }
 
@@ -744,24 +693,9 @@ const onSkillPacket = (data: string) => {
     )
 }
 
-/** The aura follows the hero, the effect of a hero sliding async included, and hides while it is dead */
-const moveAuras = () => {
-    if (!isRaceModeActive()) {
-        resetRaceSkills()
-        return
-    }
-
-    for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
-        const aura = states[i]?.aura
-        const escaper = aura && getUdgEscapers().get(i)
-
-        if (!aura || !escaper) {
-            continue
-        }
-
-        BlzSetSpecialEffectPosition(aura, escaper.getHeroX(), escaper.getHeroY(), escaper.getHeroZ())
-        BlzSetSpecialEffectAlpha(aura, escaper.isAlive() ? 255 : 0)
-    }
+/** The race mode no longer played, every skill waits for the next race start */
+const resetSkillsOutOfRaceMode = () => {
+    !isRaceModeActive() && resetRaceSkills()
 }
 
 export const initRaceSkills = () => {
@@ -795,6 +729,6 @@ export const initRaceSkills = () => {
         actions: [() => onSkillPacket(Natives.UBlzGetTriggerSyncData())],
     })
 
-    createTimer(AURA_PERIOD, true, moveAuras)
+    createTimer(RACE_MODE_CHECK_PERIOD, true, resetSkillsOutOfRaceMode)
     createTimer(MEETING_PERIOD, true, checkSkillObjectsMeeting)
 }

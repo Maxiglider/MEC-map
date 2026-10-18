@@ -34,8 +34,6 @@ import {
     RACE_DEFAULT_AUTOREVIVE_DELAY,
     RACE_DEFAULT_SKILL_BANANA_LIFE_TIME,
     RACE_DEFAULT_SKILL_COOLDOWN,
-    RACE_DEFAULT_SKILL_READY_AURA_MODEL,
-    RACE_DEFAULT_SKILL_READY_SOUND,
     RACE_DEFAULT_SKILL_SHELL_CAN_PIERCE,
     RACE_DEFAULT_SKILL_SHELL_LIFE_TIME,
     RACE_DEFAULT_SKILL_SHELL_MINIMUM_SPEED,
@@ -50,8 +48,6 @@ import {
     setRaceSkillBananaLifeTime,
     setRaceSkillCooldown,
     setRaceSkillMonster,
-    setRaceSkillReadyAuraModel,
-    setRaceSkillReadySound,
     setRaceSkillShellCanPierce,
     setRaceSkillShellLifeTime,
     setRaceSkillShellMinimumSpeed,
@@ -179,12 +175,6 @@ export const initExecuteCommandMax = () => {
             'skillBananaCooldown, skillShellCooldown, skillDefenseCooldown <time>|default: in seconds, the cooldown of each skill, ' +
             RACE_DEFAULT_SKILL_COOLDOWN +
             ' by default; the defense skill is yet to come. ' +
-            'skillReadyAuraModel <model>|default: seen at the feet of a hero one of whose skills is ready, by its player only, ' +
-            RACE_DEFAULT_SKILL_READY_AURA_MODEL +
-            ' by default. ' +
-            'skillReadySound <soundFile>|none|default: heard by its player alone when the skills get ready while the hero slides, ' +
-            RACE_DEFAULT_SKILL_READY_SOUND +
-            ' by default. ' +
             'Without a param, tells every setting, cut into pages (a page number from 2 shows that page, -page turns them); with a setting alone, tells that one. Applies from the next level start or team revival. Saved by -smic, every setting but enabled only when set',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             const p = escaper.getPlayer()
@@ -268,11 +258,6 @@ export const initExecuteCommandMax = () => {
                 skillBananaCooldown: () => cooldownText(raceMode.skillBananaCooldown),
                 skillShellCooldown: () => cooldownText(raceMode.skillShellCooldown),
                 skillDefenseCooldown: () => cooldownText(raceMode.skillDefenseCooldown),
-                skillReadyAuraModel: () => defaultOr(raceMode.skillReadyAuraModel, RACE_DEFAULT_SKILL_READY_AURA_MODEL),
-                skillReadySound: () =>
-                    raceMode.skillReadySound === ''
-                        ? 'none'
-                        : defaultOr(raceMode.skillReadySound, RACE_DEFAULT_SKILL_READY_SOUND),
             }
 
             const skillSettingText = (setting: string) => 'Race mode ' + setting + ': ' + skillSettings[setting]()
@@ -350,14 +335,6 @@ export const initExecuteCommandMax = () => {
                             isDefault ? undefined : S2R(value)
                         )
                         break
-
-                    case 'skillReadyAuraModel':
-                        setRaceSkillReadyAuraModel(isDefault ? undefined : value)
-                        break
-
-                    case 'skillReadySound':
-                        setRaceSkillReadySound(isDefault ? undefined : value === 'none' ? '' : value)
-                        break
                 }
 
                 Text.mkP(p, 'race mode ' + setting + ': ' + skillSettings[setting]())
@@ -390,8 +367,6 @@ export const initExecuteCommandMax = () => {
                     'skillBananaCooldown',
                     'skillShellCooldown',
                     'skillDefenseCooldown',
-                    'skillReadyAuraModel',
-                    'skillReadySound',
                 ]) {
                     lines.push(skillSettingText(setting))
                 }

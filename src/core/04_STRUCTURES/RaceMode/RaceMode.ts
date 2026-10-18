@@ -22,8 +22,6 @@ export const raceMode: {
     skillBananaCooldown?: number
     skillShellCooldown?: number
     skillDefenseCooldown?: number
-    skillReadyAuraModel?: string
-    skillReadySound?: string
 } = {
     enabled: false,
     /** undefined: the first death terrain registered, and -smic saves nothing for it */
@@ -61,10 +59,6 @@ export const raceMode: {
     skillBananaCooldown: undefined,
     skillShellCooldown: undefined,
     skillDefenseCooldown: undefined,
-    /** Seen at the feet of a hero one of whose skills is ready, by its player only */
-    skillReadyAuraModel: undefined,
-    /** Heard by its player alone when a skill gets ready while the hero slides. '': none */
-    skillReadySound: undefined,
 }
 
 export const RACE_DEFAULT_SKILL_BANANA_LIFE_TIME = 60
@@ -75,8 +69,6 @@ export const RACE_DEFAULT_SKILL_SHELL_MINIMUM_SPEED = 1
 export const RACE_DEFAULT_SKILL_SHELL_LIFE_TIME = 3
 export const RACE_DEFAULT_SKILL_SHELL_CAN_PIERCE = false
 export const RACE_DEFAULT_SKILL_COOLDOWN = 20
-export const RACE_DEFAULT_SKILL_READY_AURA_MODEL = 'Abilities\\Spells\\Other\\GeneralAuraTarget\\GeneralAuraTarget.mdl'
-export const RACE_DEFAULT_SKILL_READY_SOUND = 'Sound\\Interface\\ItemReceived.wav'
 
 /** A monster type still registered: one removed since it was set is undefined */
 const registeredMonsterType = (monsterType: MonsterType | undefined) =>
@@ -101,9 +93,6 @@ const COOLDOWN_SETTINGS = {
 
 export const getRaceSkillCooldown = (skill: RaceSkillWithCooldown) =>
     raceMode[COOLDOWN_SETTINGS[skill]] ?? RACE_DEFAULT_SKILL_COOLDOWN
-export const getRaceSkillReadyAuraModel = () => raceMode.skillReadyAuraModel ?? RACE_DEFAULT_SKILL_READY_AURA_MODEL
-/** '' for none */
-export const getRaceSkillReadySound = () => raceMode.skillReadySound ?? RACE_DEFAULT_SKILL_READY_SOUND
 
 /**
  * false when the label is no monster type, or one made with a destructable: those are thrown units, which a
@@ -177,16 +166,6 @@ export const setRaceSkillCooldown = (skill: RaceSkillWithCooldown, cooldown: num
 
     raceMode[COOLDOWN_SETTINGS[skill]] = cooldown
     return true
-}
-
-/** Applies from the next time the skills get ready */
-export const setRaceSkillReadyAuraModel = (model: string | undefined) => {
-    raceMode.skillReadyAuraModel = model === undefined ? undefined : ReplaceBackslahsesInLinks(model)
-}
-
-/** '': none */
-export const setRaceSkillReadySound = (soundFile: string | undefined) => {
-    raceMode.skillReadySound = soundFile === undefined ? undefined : ReplaceBackslahsesInLinks(soundFile)
 }
 
 export const RACE_DEFAULT_AUTOREVIVE_DELAY = 1
@@ -295,8 +274,6 @@ type RaceModeJson = {
     skillBananaCooldown?: number
     skillShellCooldown?: number
     skillDefenseCooldown?: number
-    skillReadyAuraModel?: string
-    skillReadySound?: string
 }
 
 export const raceModeToJson = () => {
@@ -316,8 +293,6 @@ export const raceModeToJson = () => {
         skillBananaCooldown: raceMode.skillBananaCooldown,
         skillShellCooldown: raceMode.skillShellCooldown,
         skillDefenseCooldown: raceMode.skillDefenseCooldown,
-        skillReadyAuraModel: raceMode.skillReadyAuraModel,
-        skillReadySound: raceMode.skillReadySound,
     }
 
     return json
@@ -343,8 +318,6 @@ export const raceModeFromJson = (json: RaceModeJson | undefined) => {
         setRaceSkillCooldown('banana', json.skillBananaCooldown)
         setRaceSkillCooldown('shell', json.skillShellCooldown)
         setRaceSkillCooldown('defense', json.skillDefenseCooldown)
-        setRaceSkillReadyAuraModel(json.skillReadyAuraModel)
-        setRaceSkillReadySound(json.skillReadySound)
         return
     }
 
