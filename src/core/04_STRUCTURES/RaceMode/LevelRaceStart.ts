@@ -7,7 +7,12 @@ import { burningTileOriginals, clearBurningTile, setBurningTile } from '../Terra
 import { computeBurnZone, computeStartZone, forEachNeighbour, makeKindOf } from '../TerrainType/TerrainBurn/BurnZone'
 import { tileIndexTx, tileIndexTy, tileToWorldCenter } from '../Visibility/TileCoordinates'
 import { getRaceModeDeathTerrain, getRaceModeStartSound, isRaceModeActive } from './RaceMode'
-import { clearRaceSkillObjectsOfLevel, resetRaceSkills, startRaceSkillCooldowns } from './RaceSkills'
+import {
+    clearRaceSkillObjectsOfLevel,
+    resetRaceSkills,
+    startRaceSkillCooldowns,
+    startRaceSkillsCountdown,
+} from './RaceSkills'
 import { playRaceSound } from './RaceSounds'
 
 /** As many rings of slide as seconds counted down: the farthest ring becomes slide again at each second */
@@ -144,6 +149,9 @@ export class LevelRaceStart {
         this.showText(String(COUNTDOWN), 255, 0, 0)
         playRaceSound(TICK_SOUND)
         this.timer = createTimer(COUNTDOWN_PERIOD, true, () => this.onTick())
+
+        // a ring given back each tick, the "Go!" with the last one: the skills show how long they wait
+        this.areSkillsPending && startRaceSkillsCountdown(this.rings.length * COUNTDOWN_PERIOD)
     }
 
     private onTick = () => {

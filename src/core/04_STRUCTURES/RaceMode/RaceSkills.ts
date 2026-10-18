@@ -79,8 +79,11 @@ type ThrownRaceSkill = 'banana' | 'shell'
 const SKILL_IDS: { [skill: string]: number } = { banana: 0, shell: 1, reflect: 2 }
 const SKILLS: RaceSkill[] = ['banana', 'shell', 'reflect']
 const ABILITY_CODES: { [skill: string]: string } = { banana: 'Aban', shell: 'Ashe', reflect: 'Aref' }
-/** Long enough to outlast any countdown: the cooldown a skill shows while waiting for the "Go!" */
-const WAITING_FOR_GO_COOLDOWN = 3600
+/**
+ * The cooldown a skill shows while waiting for a countdown that has not started yet - at the game start, until the last
+ * hero appears - its length unknown: long enough to outlast that wait
+ */
+const WAITING_FOR_COUNTDOWN_COOLDOWN = 3600
 
 const SHIELD_MODEL = 'Abilities\\Spells\\Human\\ManaShield\\ManaShieldCaster.mdl'
 const SHIELD_SOUND = 'Abilities\\Spells\\Human\\ManaShield\\ManaShieldCaster1.flac'
@@ -88,6 +91,8 @@ const SHIELD_SOUND = 'Abilities\\Spells\\Human\\ManaShield\\ManaShieldCaster1.fl
 const SHIELD_SOUND_DURATION = 2000
 /** How far around the centre of the hero the shield reaches, the reach of a banana or a shell added */
 const SHIELD_RADIUS = 80
+/** Where the model of a shield going is sent, far under the map, out of sight */
+const SHIELD_HIDDEN_Z = -1000
 /** How fast a banana lying in a shield is pushed out of it, a second */
 const SHIELD_BANANA_PUSH_SPEED = 150
 
@@ -122,9 +127,25 @@ type SkillState = {
     cooldownTimers: { [skill: string]: Timer | undefined }
     /** Cast by a hero sliding async: waiting for the packet of its machine telling where it was */
     isPending: { [skill: string]: boolean | undefined }
+    /**
+     * The length of the cooldown its timer counts, as the ability shows it: the countdown it waited through added at
+     * the "Go!", so that the sweep of the button carries on from where it was
+     */
+    shownLengths: { [skill: string]: number | undefined }
 }
 
 const states: SkillState[] = []
+
+/**
+ * The countdown of a race start under way, until the "Go!" the cooldowns start at: on a timer every machine starts on
+ * the same turn, for the skills to show how long they really wait - that countdown, then their cooldown
+ */
+let countdown: { timer: Timer; length: number } | undefined
+
+const stopCountdown = () => {
+    countdown?.timer.destroy()
+    countdown = undefined
+}
 
 /**
  * A banana or a shell of a level, removed with its race. Two of them meeting both die (see checkSkillObjectsMeeting):
@@ -152,7 +173,7 @@ const getState = (escaperId: number) => {
     let state = states[escaperId]
 
     if (!state) {
-        state = { isReady: {}, cooldownTimers: {}, isPending: {} }
+        state = { isReady: {}, cooldownTimers: {}, isPending: {}, shownLengths: {} }
         states[escaperId] = state
     }
 
@@ -170,6 +191,8 @@ const resetState = (state: SkillState) => {
 
 /** Not ready, every cooldown stopped, waiting for the "Go!": a race being prepared, or the race mode off */
 export const resetRaceSkills = () => {
+    stopCountdown()
+
     for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
         if (!states[i]) {
             continue
@@ -182,9 +205,30 @@ export const resetRaceSkills = () => {
         const hero = escaper?.getHero()
 
         for (const skill of SKILLS) {
-            hero &&
+            hero && GetUnitAbilityLevel(hero, getAbilityId(skill)) > 0 && showWaitingCooldown(hero, skill)
+        }
+    }
+}
+
+/**
+ * The countdown of a race start begins, the "Go!" that many seconds away: every skill shows that wait, then its
+ * cooldown
+ */
+export const startRaceSkillsCountdown = (length: number) => {
+    stopCountdown()
+    countdown = { timer: createTimer(length, false, () => {}), length }
+
+    for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
+        const hero = states[i] && getUdgEscapers().get(i)?.getHero()
+
+        if (!hero) {
+            continue
+        }
+
+        for (const skill of SKILLS) {
+            !states[i].cooldownTimers[skill] &&
                 GetUnitAbilityLevel(hero, getAbilityId(skill)) > 0 &&
-                showCooldown(hero, getAbilityId(skill), WAITING_FOR_GO_COOLDOWN, WAITING_FOR_GO_COOLDOWN)
+                showWaitingCooldown(hero, skill)
         }
     }
 }
@@ -212,8 +256,23 @@ const showCooldown = (hero: unit, abilityId: number, cooldown: number, remaining
 }
 
 /**
+ * A skill waiting for the "Go!": the countdown left then its cooldown, or WAITING_FOR_COUNTDOWN_COOLDOWN before the
+ * countdown starts
+ */
+const showWaitingCooldown = (hero: unit, skill: RaceSkill) => {
+    if (!countdown) {
+        showCooldown(hero, getAbilityId(skill), WAITING_FOR_COUNTDOWN_COOLDOWN, WAITING_FOR_COUNTDOWN_COOLDOWN)
+        return
+    }
+
+    const cooldown = getCooldownOf(skill)
+
+    showCooldown(hero, getAbilityId(skill), countdown.length + cooldown, countdown.timer.remaining + cooldown)
+}
+
+/**
  * The ability given to the hero or taken from it, and showing the cooldown counted here: none when ready, what its
- * timer has left while it runs, WAITING_FOR_GO_COOLDOWN while no timer runs yet. A cooldown already running on the
+ * timer has left while it runs, the wait for the "Go!" while no timer runs yet (showWaitingCooldown). A cooldown already running on the
  * ability is left as it is: it was set from here, the engine only ends one early.
  */
 const refreshAbility = (escaper: Escaper, skill: RaceSkill) => {
@@ -248,8 +307,8 @@ const refreshAbility = (escaper: Escaper, skill: RaceSkill) => {
         const timer = state.cooldownTimers[skill]
 
         timer
-            ? showCooldown(hero, abilityId, getCooldownOf(skill), timer.remaining)
-            : showCooldown(hero, abilityId, WAITING_FOR_GO_COOLDOWN, WAITING_FOR_GO_COOLDOWN)
+            ? showCooldown(hero, abilityId, state.shownLengths[skill] ?? getCooldownOf(skill), timer.remaining)
+            : showWaitingCooldown(hero, skill)
     }
 }
 
@@ -263,7 +322,8 @@ const setReady = (escaperId: number, skill: RaceSkill) => {
     escaper && refreshAbility(escaper, skill)
 }
 
-const startCooldown = (escaper: Escaper, skill: RaceSkill) => {
+/** waited: the countdown the skill showed before its cooldown, which the sweep of its button goes on from */
+const startCooldown = (escaper: Escaper, skill: RaceSkill, waited = 0) => {
     const escaperId = escaper.getId()
     const state = getState(escaperId)
     const cooldown = getCooldownOf(skill)
@@ -272,14 +332,19 @@ const startCooldown = (escaper: Escaper, skill: RaceSkill) => {
     state.cooldownTimers[skill]?.destroy()
     state.isReady[skill] = false
     state.cooldownTimers[skill] = createTimer(cooldown, false, () => setReady(escaperId, skill))
+    state.shownLengths[skill] = waited + cooldown
 
     if (hero && GetUnitAbilityLevel(hero, getAbilityId(skill)) > 0) {
-        showCooldown(hero, getAbilityId(skill), cooldown, cooldown)
+        showCooldown(hero, getAbilityId(skill), waited + cooldown, cooldown)
     }
 }
 
 /** The race starts: every hero waits for each of its skills */
 export const startRaceSkillCooldowns = () => {
+    const waited = countdown?.length ?? 0
+
+    stopCountdown()
+
     for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
         const escaper = getUdgEscapers().get(i)
 
@@ -287,7 +352,7 @@ export const startRaceSkillCooldowns = () => {
             resetState(getState(i))
 
             for (const skill of SKILLS) {
-                startCooldown(escaper, skill)
+                startCooldown(escaper, skill, waited)
             }
         }
     }
@@ -389,8 +454,11 @@ const lowerShield = (escaperId: number) => {
     shield.timer.destroy()
 
     if (shield.effect) {
-        // hidden first: an effect does not visually disappear the instant it is destroyed
+        // Hidden first: an effect does not visually disappear the instant it is destroyed. The scale alone is not
+        // enough for this model, whose death leaves it standing where it was: out of sight under the map too.
         BlzSetSpecialEffectScale(shield.effect, 0)
+        BlzSetSpecialEffectAlpha(shield.effect, 0)
+        BlzSetSpecialEffectZ(shield.effect, SHIELD_HIDDEN_Z)
         DestroyEffect(shield.effect)
     }
 }
