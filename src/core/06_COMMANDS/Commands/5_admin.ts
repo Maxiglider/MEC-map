@@ -158,7 +158,7 @@ export const initExecuteCommandMax = () => {
             'autoreviveDelay <time>|default: in coop, no revive by another hero, a dead hero revives by itself that many seconds after its death, where it died, as if saved (' +
             RACE_DEFAULT_AUTOREVIVE_DELAY +
             ' s by default); no life is lost. ' +
-            'Skills, thrown while sliding, numpad 0 for the banana, numpad 1 for the shell, one cooldown for both, started at "Go!": ' +
+            'Skills, thrown while sliding, numpad 0 for the banana, numpad 1 for the shell, each its own cooldown, started at "Go!": ' +
             'skillBananaMonster <monsterLabel>|default: the immobile monster laid behind the hero, none by default (no banana). It goes once it has killed. ' +
             'skillBananaLifeTime <time>|default: in seconds, how long a banana that kills nobody stays, ' +
             RACE_DEFAULT_SKILL_BANANA_LIFE_TIME +
@@ -176,10 +176,10 @@ export const initExecuteCommandMax = () => {
             RACE_DEFAULT_SKILL_SHELL_LIFE_TIME +
             ' by default. ' +
             'skillShellCanPierce <boolean>|default: whether a shell carries on after killing a hero, off by default. ' +
-            'skillCooldown <time>|default: in seconds, ' +
+            'skillBananaCooldown, skillShellCooldown, skillDefenseCooldown <time>|default: in seconds, the cooldown of each skill, ' +
             RACE_DEFAULT_SKILL_COOLDOWN +
-            ' by default. ' +
-            'skillReadyAuraModel <model>|default: seen at the feet of a hero whose skills are ready, by its player only, ' +
+            ' by default; the defense skill is yet to come. ' +
+            'skillReadyAuraModel <model>|default: seen at the feet of a hero one of whose skills is ready, by its player only, ' +
             RACE_DEFAULT_SKILL_READY_AURA_MODEL +
             ' by default. ' +
             'skillReadySound <soundFile>|none|default: heard by its player alone when the skills get ready while the hero slides, ' +
@@ -218,6 +218,12 @@ export const initExecuteCommandMax = () => {
 
             const defaultOr = (value: string | undefined, defaultValue: string) =>
                 value !== undefined ? value : 'default (' + defaultValue + ')'
+
+            const cooldownText = (cooldown: number | undefined) =>
+                defaultOr(
+                    cooldown !== undefined ? String(cooldown) + ' s' : undefined,
+                    String(RACE_DEFAULT_SKILL_COOLDOWN) + ' s'
+                )
 
             const skillSettings: { [setting: string]: () => string } = {
                 skillBananaMonster: () =>
@@ -259,11 +265,9 @@ export const initExecuteCommandMax = () => {
                             : undefined,
                         RACE_DEFAULT_SKILL_SHELL_CAN_PIERCE ? 'on' : 'off'
                     ),
-                skillCooldown: () =>
-                    defaultOr(
-                        raceMode.skillCooldown !== undefined ? String(raceMode.skillCooldown) + ' s' : undefined,
-                        String(RACE_DEFAULT_SKILL_COOLDOWN) + ' s'
-                    ),
+                skillBananaCooldown: () => cooldownText(raceMode.skillBananaCooldown),
+                skillShellCooldown: () => cooldownText(raceMode.skillShellCooldown),
+                skillDefenseCooldown: () => cooldownText(raceMode.skillDefenseCooldown),
                 skillReadyAuraModel: () => defaultOr(raceMode.skillReadyAuraModel, RACE_DEFAULT_SKILL_READY_AURA_MODEL),
                 skillReadySound: () =>
                     raceMode.skillReadySound === ''
@@ -331,11 +335,20 @@ export const initExecuteCommandMax = () => {
                         setRaceSkillShellCanPierce(isDefault ? undefined : S2B(value))
                         break
 
-                    case 'skillCooldown':
+                    case 'skillBananaCooldown':
+                    case 'skillShellCooldown':
+                    case 'skillDefenseCooldown':
                         if (!isDefault && !isTime(value)) {
                             return USAGE
                         }
-                        setRaceSkillCooldown(isDefault ? undefined : S2R(value))
+                        setRaceSkillCooldown(
+                            setting === 'skillBananaCooldown'
+                                ? 'banana'
+                                : setting === 'skillShellCooldown'
+                                  ? 'shell'
+                                  : 'defense',
+                            isDefault ? undefined : S2R(value)
+                        )
                         break
 
                     case 'skillReadyAuraModel':
@@ -374,7 +387,9 @@ export const initExecuteCommandMax = () => {
                     'skillShellMinimumSpeed',
                     'skillShellLifeTime',
                     'skillShellCanPierce',
-                    'skillCooldown',
+                    'skillBananaCooldown',
+                    'skillShellCooldown',
+                    'skillDefenseCooldown',
                     'skillReadyAuraModel',
                     'skillReadySound',
                 ]) {

@@ -40,9 +40,9 @@ import { clearOnKillHandler, setOnKillHandler, setSkillThrower, setThrowerImmuni
 import { playRaceSound } from './RaceSounds'
 
 /**
- * The skills of the race mode, Mario Kart style: a banana laid behind the hero, a shell thrown in front of it. One
- * cooldown for both, started at the "Go!" of each race start and again at each use. Ready, an aura shows at the feet
- * of the hero, to its player alone. Only while the hero slides, alive.
+ * The skills of the race mode, Mario Kart style: a banana laid behind the hero, a shell thrown in front of it. Each its
+ * own cooldown, started at the "Go!" of each race start and again at each use of that skill. One of them ready, an aura
+ * shows at the feet of the hero, to its player alone. Only while the hero slides, alive.
  *
  * A key press reaches every machine on the same turn. A hero every machine sees at the same place throws there and
  * then. A hero sliding as an effect is only where its own machine sees it: that machine tells every machine where it
@@ -85,9 +85,12 @@ const MIN_MEETING_RADIUS = 16
 const BODY_DURATION = 2
 
 type SkillState = {
-    isReady: boolean
-    cooldownTimer?: Timer
-    /** On every machine, with an empty model but for its player: the handle is game state */
+    isReady: { [skill: string]: boolean | undefined }
+    cooldownTimers: { [skill: string]: Timer | undefined }
+    /**
+     * While one skill that can be used is ready. On every machine, with an empty model but for its player: the
+     * handle is game state
+     */
     aura?: effect
 }
 
@@ -114,7 +117,7 @@ const getState = (escaperId: number) => {
     let state = states[escaperId]
 
     if (!state) {
-        state = { isReady: false }
+        state = { isReady: {}, cooldownTimers: {} }
         states[escaperId] = state
     }
 
@@ -129,9 +132,11 @@ const destroyAura = (state: SkillState) => {
 }
 
 const resetState = (state: SkillState) => {
-    state.cooldownTimer?.destroy()
-    state.cooldownTimer = undefined
-    state.isReady = false
+    for (const skill of SKILLS) {
+        state.cooldownTimers[skill]?.destroy()
+        state.cooldownTimers[skill] = undefined
+        state.isReady[skill] = false
+    }
     destroyAura(state)
 }
 
@@ -142,21 +147,44 @@ export const resetRaceSkills = () => {
     }
 }
 
-const setReady = (escaperId: number) => {
+const getMonsterOf = (skill: RaceSkill) =>
+    skill === 'banana' ? getRaceSkillBananaMonster() : getRaceSkillShellMonster()
+
+/** The aura shows while one of the skills that can be used, its monster set, is ready */
+const updateAura = (escaper: Escaper, state: SkillState) => {
+    const hasReadySkill = SKILLS.some(skill => state.isReady[skill] && !!getMonsterOf(skill))
+
+    if (!hasReadySkill) {
+        destroyAura(state)
+    } else if (!state.aura) {
+        const isLocal = GetLocalPlayer() === escaper.getPlayer()
+        state.aura = AddSpecialEffect(
+            isLocal ? getRaceSkillReadyAuraModel() : '',
+            escaper.getHeroX(),
+            escaper.getHeroY()
+        )
+    }
+}
+
+const setReady = (escaperId: number, skill: RaceSkill) => {
     const escaper = getUdgEscapers().get(escaperId)
     const state = getState(escaperId)
 
-    state.cooldownTimer?.destroy()
-    state.cooldownTimer = undefined
+    state.cooldownTimers[skill]?.destroy()
+    state.cooldownTimers[skill] = undefined
 
     if (!escaper) {
         return
     }
 
-    state.isReady = true
+    state.isReady[skill] = true
 
-    const isLocal = GetLocalPlayer() === escaper.getPlayer()
-    state.aura = AddSpecialEffect(isLocal ? getRaceSkillReadyAuraModel() : '', escaper.getHeroX(), escaper.getHeroY())
+    // a skill without its monster gets ready unseen and unheard: it cannot be used
+    if (!getMonsterOf(skill)) {
+        return
+    }
+
+    updateAura(escaper, state)
 
     const readySound = getRaceSkillReadySound()
 
@@ -165,17 +193,28 @@ const setReady = (escaperId: number) => {
     }
 }
 
-const startCooldown = (escaperId: number) => {
+const startCooldown = (escaper: Escaper, skill: RaceSkill) => {
+    const escaperId = escaper.getId()
     const state = getState(escaperId)
 
-    resetState(state)
-    state.cooldownTimer = createTimer(getRaceSkillCooldown(), false, () => setReady(escaperId))
+    state.cooldownTimers[skill]?.destroy()
+    state.isReady[skill] = false
+    updateAura(escaper, state)
+    state.cooldownTimers[skill] = createTimer(getRaceSkillCooldown(skill), false, () => setReady(escaperId, skill))
 }
 
-/** The race starts: every hero waits for its skills */
+/** The race starts: every hero waits for each of its skills */
 export const startRaceSkillCooldowns = () => {
     for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
-        getUdgEscapers().get(i) && startCooldown(i)
+        const escaper = getUdgEscapers().get(i)
+
+        if (escaper) {
+            resetState(getState(i))
+
+            for (const skill of SKILLS) {
+                startCooldown(escaper, skill)
+            }
+        }
     }
 }
 
@@ -255,14 +294,11 @@ const checkSkillObjectsMeeting = () => {
     }
 }
 
-const getMonsterOf = (skill: RaceSkill) =>
-    skill === 'banana' ? getRaceSkillBananaMonster() : getRaceSkillShellMonster()
-
 /** Read from synced state only: asked on every machine on the same turn, they all answer alike */
 const canUseSkill = (escaper: Escaper | null, skill: RaceSkill): escaper is Escaper =>
     !!escaper &&
     isRaceModeActive() &&
-    !!states[escaper.getId()]?.isReady &&
+    !!states[escaper.getId()]?.isReady[skill] &&
     !!escaper.getHero() &&
     !!escaper.isAlive() &&
     escaper.isSliding() &&
@@ -610,7 +646,7 @@ const throwShell = (
     )
 }
 
-/** On every machine on the same turn, from synced values: the skill is used and the cooldown starts again */
+/** On every machine on the same turn, from synced values: the skill is used and its cooldown starts again */
 const useSkill = (
     escaper: Escaper,
     skill: RaceSkill,
@@ -627,7 +663,7 @@ const useSkill = (
         return
     }
 
-    startCooldown(escaper.getId())
+    startCooldown(escaper, skill)
 
     if (skill === 'banana') {
         throwBanana(escaper, monsterType, x, y, facing, slideSpeed)

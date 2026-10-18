@@ -19,7 +19,9 @@ export const raceMode: {
     skillShellMinimumSpeed?: number
     skillShellLifeTime?: number
     skillShellCanPierce?: boolean
-    skillCooldown?: number
+    skillBananaCooldown?: number
+    skillShellCooldown?: number
+    skillDefenseCooldown?: number
     skillReadyAuraModel?: string
     skillReadySound?: string
 } = {
@@ -52,11 +54,16 @@ export const raceMode: {
     skillShellLifeTime: undefined,
     /** Whether a shell carries on after killing a hero */
     skillShellCanPierce: undefined,
-    /** In seconds, the one cooldown of both skills */
-    skillCooldown: undefined,
-    /** Seen at the feet of a hero whose skills are ready, by its player only */
+    /**
+     * In seconds, the cooldown of each skill, the defense one ahead of its skill. The skillCooldown of a save made
+     * when one cooldown was shared by the skills is ignored
+     */
+    skillBananaCooldown: undefined,
+    skillShellCooldown: undefined,
+    skillDefenseCooldown: undefined,
+    /** Seen at the feet of a hero one of whose skills is ready, by its player only */
     skillReadyAuraModel: undefined,
-    /** Heard by its player alone when the skills get ready while the hero slides. '': none */
+    /** Heard by its player alone when a skill gets ready while the hero slides. '': none */
     skillReadySound: undefined,
 }
 
@@ -84,7 +91,16 @@ export const getRaceSkillShellMinimumSpeed = () =>
     raceMode.skillShellMinimumSpeed ?? RACE_DEFAULT_SKILL_SHELL_MINIMUM_SPEED
 export const getRaceSkillShellLifeTime = () => raceMode.skillShellLifeTime ?? RACE_DEFAULT_SKILL_SHELL_LIFE_TIME
 export const getRaceSkillShellCanPierce = () => raceMode.skillShellCanPierce ?? RACE_DEFAULT_SKILL_SHELL_CAN_PIERCE
-export const getRaceSkillCooldown = () => raceMode.skillCooldown ?? RACE_DEFAULT_SKILL_COOLDOWN
+export type RaceSkillWithCooldown = 'banana' | 'shell' | 'defense'
+
+const COOLDOWN_SETTINGS = {
+    banana: 'skillBananaCooldown',
+    shell: 'skillShellCooldown',
+    defense: 'skillDefenseCooldown',
+} as const
+
+export const getRaceSkillCooldown = (skill: RaceSkillWithCooldown) =>
+    raceMode[COOLDOWN_SETTINGS[skill]] ?? RACE_DEFAULT_SKILL_COOLDOWN
 export const getRaceSkillReadyAuraModel = () => raceMode.skillReadyAuraModel ?? RACE_DEFAULT_SKILL_READY_AURA_MODEL
 /** '' for none */
 export const getRaceSkillReadySound = () => raceMode.skillReadySound ?? RACE_DEFAULT_SKILL_READY_SOUND
@@ -154,12 +170,12 @@ export const setRaceSkillShellCanPierce = (canPierce: boolean | undefined) => {
 }
 
 /** false when negative. Applies from the next cooldown */
-export const setRaceSkillCooldown = (cooldown: number | undefined): boolean => {
+export const setRaceSkillCooldown = (skill: RaceSkillWithCooldown, cooldown: number | undefined): boolean => {
     if (cooldown !== undefined && cooldown < 0) {
         return false
     }
 
-    raceMode.skillCooldown = cooldown
+    raceMode[COOLDOWN_SETTINGS[skill]] = cooldown
     return true
 }
 
@@ -276,7 +292,9 @@ type RaceModeJson = {
     skillShellMinimumSpeed?: number
     skillShellLifeTime?: number
     skillShellCanPierce?: boolean
-    skillCooldown?: number
+    skillBananaCooldown?: number
+    skillShellCooldown?: number
+    skillDefenseCooldown?: number
     skillReadyAuraModel?: string
     skillReadySound?: string
 }
@@ -295,7 +313,9 @@ export const raceModeToJson = () => {
         skillShellMinimumSpeed: raceMode.skillShellMinimumSpeed,
         skillShellLifeTime: raceMode.skillShellLifeTime,
         skillShellCanPierce: raceMode.skillShellCanPierce,
-        skillCooldown: raceMode.skillCooldown,
+        skillBananaCooldown: raceMode.skillBananaCooldown,
+        skillShellCooldown: raceMode.skillShellCooldown,
+        skillDefenseCooldown: raceMode.skillDefenseCooldown,
         skillReadyAuraModel: raceMode.skillReadyAuraModel,
         skillReadySound: raceMode.skillReadySound,
     }
@@ -320,7 +340,9 @@ export const raceModeFromJson = (json: RaceModeJson | undefined) => {
         setRaceSkillShellMinimumSpeed(json.skillShellMinimumSpeed)
         setRaceSkillShellLifeTime(json.skillShellLifeTime)
         setRaceSkillShellCanPierce(json.skillShellCanPierce)
-        setRaceSkillCooldown(json.skillCooldown)
+        setRaceSkillCooldown('banana', json.skillBananaCooldown)
+        setRaceSkillCooldown('shell', json.skillShellCooldown)
+        setRaceSkillCooldown('defense', json.skillDefenseCooldown)
         setRaceSkillReadyAuraModel(json.skillReadyAuraModel)
         setRaceSkillReadySound(json.skillReadySound)
         return
