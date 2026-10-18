@@ -156,8 +156,8 @@ const InitTrig_InvisUnit_is_getting_damage = () => {
      * moment it sees the contact, with the very questions onEscaperTouchingUnit and
      * onEscaperTouchingMonster ask every machine once the contact reaches them: that machine stops the
      * effect there, and shows the killing effect. Whatever a monster does rather than killing answers
-     * no, and so does a mortar, which only kills once its damage adds up. The touch events of a monster
-     * are only known then: that machine stopped for one of them lets the effect go when it comes back.
+     * no - its touch events included, of a terrain save or a monster spawn, which it fires instead of
+     * killing - and so does a mortar, which only kills once its damage adds up.
      */
     const doesTouchKill = (escaper: Escaper, touchedUnit: widget, heroZ: number): boolean => {
         if (!escaper.getHero() || !escaper.isAlive() || escaper.isGodModeOn() || escaper.isCoopInvul()) {
@@ -189,7 +189,8 @@ const InitTrig_InvisUnit_is_getting_damage = () => {
                 monster.getCircleMob() ||
                 monster.getJumpPad() !== undefined ||
                 monster.getMonsterType()?.getLifeBonus() ||
-                monster.hasAttackGroundPos())
+                monster.hasAttackGroundPos() ||
+                hasMonsterTouchEvents(monster))
         )
     }
 
@@ -247,6 +248,11 @@ const monsterUnitHitboxCenter = (u: widget) => {
     const monsterType = udg_spawned_monsters[GetHandleId(u)] ?? getTouchedMonster(u)?.getMonsterType()
     return hitboxCenter(u, monsterType?.getHitboxOffsetX() ?? 0, monsterType?.getHitboxOffsetY() ?? 0)
 }
+
+/** Whether touching the monster fires events of a terrain save or a monster spawn, which it does rather than killing */
+const hasMonsterTouchEvents = (monster: Monster) =>
+    getUdgTerrainSaves().findMonsterTouchEventsByMonsterId(monster.getId()).length > 0 ||
+    getUdgLevels().findMonsterSpawnEventsByMonsterId('monsterTouch', monster.getId()).length > 0
 
 /** What touching a monster does, telling whether it went the way that kills */
 const touchMonster = (escaper: Escaper, killingUnit: widget, damage: number): boolean => {
