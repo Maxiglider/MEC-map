@@ -103,6 +103,10 @@ const WAITING_FOR_COUNTDOWN_COOLDOWN = 3600
 
 const SHIELD_MODEL = 'Abilities\\Spells\\Human\\ManaShield\\ManaShieldCaster.mdl'
 const PASSIVE_SHIELD_MODEL = 'Abilities\\Spells\\NightElf\\TrueshotAura\\TrueshotAura.mdl'
+/** Over a hero whose shield expired while the defense cooldown still runs: it can be killed again */
+const VULNERABLE_MODEL = 'Abilities\\Spells\\NightElf\\FaerieFire\\FaerieFireTarget.mdl'
+/** How high over the ground the vulnerability is shown, over the head of the hero as the art of Faerie Fire is */
+const VULNERABLE_EFFECT_HEIGHT = 220
 const SHIELD_SOUND = 'Abilities\\Spells\\Human\\ManaShield\\ManaShieldCaster1.flac'
 /** In milliseconds */
 const SHIELD_SOUND_DURATION = 2000
@@ -217,6 +221,7 @@ export const resetRaceSkills = () => {
 
         resetState(states[i])
         lowerShield(i)
+        hideVulnerability(i)
 
         const escaper = getUdgEscapers().get(i)
         const hero = escaper?.getHero()
@@ -347,6 +352,7 @@ const setReady = (escaperId: number, skill: RaceSkill) => {
     state.cooldownTimers[skill]?.destroy()
     state.cooldownTimers[skill] = undefined
     state.isReady[skill] = !!escaper
+    skill === 'reflect' && hideVulnerability(escaperId)
 
     if (escaper) {
         for (const ability of getAbilitiesOf(skill)) {
@@ -477,6 +483,17 @@ type Shield = { kind: RaceShieldKind; effect: effect | undefined; timer: Timer }
 
 const shields: { [escaperId: number]: Shield | undefined } = {}
 
+/**
+ * Hidden first: an effect does not visually disappear the instant it is destroyed. The scale alone is not enough for
+ * some models, whose death leaves them standing where they were: out of sight under the map too.
+ */
+const hideAndDestroyEffect = (whichEffect: effect) => {
+    BlzSetSpecialEffectScale(whichEffect, 0)
+    BlzSetSpecialEffectAlpha(whichEffect, 0)
+    BlzSetSpecialEffectZ(whichEffect, SHIELD_HIDDEN_Z)
+    DestroyEffect(whichEffect)
+}
+
 const lowerShield = (escaperId: number) => {
     const shield = shields[escaperId]
 
@@ -487,14 +504,65 @@ const lowerShield = (escaperId: number) => {
     shields[escaperId] = undefined
     setRaceShielded(escaperId, undefined)
     shield.timer.destroy()
+    shield.effect && hideAndDestroyEffect(shield.effect)
+}
 
-    if (shield.effect) {
-        // Hidden first: an effect does not visually disappear the instant it is destroyed. The scale alone is not
-        // enough for this model, whose death leaves it standing where it was: out of sight under the map too.
-        BlzSetSpecialEffectScale(shield.effect, 0)
-        BlzSetSpecialEffectAlpha(shield.effect, 0)
-        BlzSetSpecialEffectZ(shield.effect, SHIELD_HIDDEN_Z)
-        DestroyEffect(shield.effect)
+/**
+ * Over the heroes whose shield expired while the defense cooldown still runs, until it ends: they can be killed
+ * again, and every player sees it. Made on every machine as a handle is game state, each moving it to where it sees
+ * the hero.
+ */
+const vulnerabilityEffects: { [escaperId: number]: effect | undefined } = {}
+
+const hideVulnerability = (escaperId: number) => {
+    const vulnerabilityEffect = vulnerabilityEffects[escaperId]
+
+    if (vulnerabilityEffect) {
+        vulnerabilityEffects[escaperId] = undefined
+        hideAndDestroyEffect(vulnerabilityEffect)
+    }
+}
+
+/** A shield expired: the hero is shown vulnerable while the defense cooldown runs */
+const showVulnerability = (escaper: Escaper) => {
+    const escaperId = escaper.getId()
+
+    if (vulnerabilityEffects[escaperId] || !states[escaperId]?.cooldownTimers['reflect'] || !escaper.isAlive()) {
+        return
+    }
+
+    vulnerabilityEffects[escaperId] = AddSpecialEffect(VULNERABLE_MODEL, escaper.getHeroX(), escaper.getHeroY())
+    moveVulnerability(escaper)
+}
+
+/** Over the head of the hero where this machine sees it: only a picture */
+const moveVulnerability = (escaper: Escaper) => {
+    const vulnerabilityEffect = vulnerabilityEffects[escaper.getId()]
+
+    vulnerabilityEffect &&
+        BlzSetSpecialEffectPosition(
+            vulnerabilityEffect,
+            escaper.getHeroX(),
+            escaper.getHeroY(),
+            escaper.getHeroZ() + VULNERABLE_EFFECT_HEIGHT
+        )
+}
+
+/** Each vulnerability follows its hero; a hero dead or gone is no longer shown vulnerable */
+const moveVulnerabilities = () => {
+    for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
+        if (!vulnerabilityEffects[i]) {
+            continue
+        }
+
+        const escaper = getUdgEscapers().get(i)
+
+        if (!escaper || !escaper.getHero() || !escaper.isAlive()) {
+            hideVulnerability(i)
+            continue
+        }
+
+        moveVulnerability(escaper)
     }
 }
 
@@ -507,6 +575,7 @@ const raiseShield = (escaper: Escaper, kind: RaceShieldKind) => {
     const duration = kind === 'reflect' ? getRaceSkillReflectShieldDuration() : getRaceSkillPassiveShieldDuration()
 
     lowerShield(escaperId)
+    hideVulnerability(escaperId)
     setRaceShielded(escaperId, kind)
     shields[escaperId] = {
         kind,
@@ -515,7 +584,11 @@ const raiseShield = (escaper: Escaper, kind: RaceShieldKind) => {
             escaper.getHeroX(),
             escaper.getHeroY()
         ),
-        timer: createTimer(duration, false, () => lowerShield(escaperId)),
+        // expired, while the defense cooldown it started still runs: the hero is vulnerable again
+        timer: createTimer(duration, false, () => {
+            lowerShield(escaperId)
+            showVulnerability(escaper)
+        }),
     }
     kind === 'reflect' && escaper.runSoundOnHero(SHIELD_SOUND, SHIELD_SOUND_DURATION)
 }
@@ -1176,6 +1249,7 @@ export const initRaceSkills = () => {
     createTimer(ABILITIES_REFRESH_PERIOD, true, refreshAbilities)
     createTimer(MEETING_PERIOD, true, () => {
         checkShields()
+        moveVulnerabilities()
         checkSkillObjectsMeeting()
     })
 }
