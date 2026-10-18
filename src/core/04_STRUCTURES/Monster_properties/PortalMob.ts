@@ -191,11 +191,17 @@ export class PortalMob {
     }
 
     toJson = () => {
+        // a deleted monster (-deleteMonster, kept for an undo) is not saved: neither is the portal going from it, nor
+        // its way to it, else the next load refers to a monster that no longer exists
+        if (!this.triggerMob || this.triggerMob.isDeleted()) {
+            return false
+        }
+
         const output = MemoryHandler.getEmptyObject<any>()
 
         output['id'] = this.id
-        output['triggerMobId'] = this.triggerMob?.id
-        output['targetMobId'] = this.targetMob?.id
+        output['triggerMobId'] = this.triggerMob.id
+        output['targetMobId'] = this.targetMob?.isDeleted() ? undefined : this.targetMob?.id
         output['freezeDuration'] = this.freezeDuration
         output['portalEffect'] = this.portalEffect
         output['portalEffectDuration'] = this.portalEffectDuration

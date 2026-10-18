@@ -268,6 +268,11 @@ export class ClearMob {
     }
 
     toJson = () => {
+        // a deleted trigger mob (-deleteMonster, kept for an undo) is not saved, so neither is its clear mob
+        if (this.triggerMob.isDeleted()) {
+            return false
+        }
+
         const blockMobIds: number[] = []
 
         for (const [_, monster] of pairs(this.blockMobs.getAll())) {

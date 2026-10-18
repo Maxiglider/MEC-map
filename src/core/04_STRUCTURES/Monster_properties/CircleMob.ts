@@ -437,6 +437,11 @@ export class CircleMob {
     }
 
     toJson = () => {
+        // a deleted main mob (-deleteMonster, kept for an undo) is not saved, so neither is its circle mob
+        if (this.triggerMob.isDeleted()) {
+            return false
+        }
+
         const blockMobIds: number[] = []
 
         for (const monsterId of this.mobs) {
