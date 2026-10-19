@@ -78,6 +78,11 @@ import { setDesyncProbeEnabled } from '../../Log/DesyncProbe'
 import { flushLogs, log } from '../../Log/log'
 import { startTurnMeasure } from '../../Log/TurnMeasure'
 import { e2e } from '../../Test/e2e-tests/base/e2e-tests-base'
+import {
+    DEFAULT_LEAKED_TABLES_PER_SECOND,
+    startLuaLeaksSimulation,
+    stopLuaLeaksSimulation,
+} from '../../Test/luaLeaksSimulation'
 import { startWaypointWatchBench, stopWaypointWatchBench } from '../../Test/waypointWatchBench'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { countInLevels, FORCE_FLAG, isPlayerId, resolvePlayerId, USAGE } from '../Helpers/Command_functions'
@@ -1904,6 +1909,40 @@ export const initExecuteCommandMax = () => {
                 () => flushLogs()
             )
             Text.mkP(escaper.getPlayer(), `Memory hand-outs and give-backs traced: ${S2B(param1) ? 'on' : 'off'}`)
+
+            return true
+        },
+    })
+
+    //-simulateLuaLeaks(sll) <boolean> [<tablesPerSecond>] --> makes Lua tables and lets them go at once, as code not using MemoryHandler does, to see what Warcraft III does with that garbage; tells every 5 s the time it takes
+    registerCommand({
+        name: 'simulateLuaLeaks',
+        alias: [''],
+        group,
+        argDescription: '<boolean> [<tablesPerSecond>]',
+        description:
+            'Makes Lua tables and lets them go at once - objects, arrays, closures and strings - as code not using ' +
+            `MemoryHandler does, ${DEFAULT_LEAKED_TABLES_PER_SECOND} a second by default, to see what Warcraft III ` +
+            'does with that garbage. Tells every 5 s the time making them takes, the garbage collector included: ' +
+            'the memory itself is read on the Warcraft III process, collectgarbage being out of reach since patch 1.32.',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam < 1 || nbParam > 2 || !IsBoolString(param1)) {
+                return USAGE
+            }
+
+            if (nbParam === 2 && (!IsPositiveInteger(param2) || S2I(param2) === 0)) {
+                return USAGE
+            }
+
+            if (!S2B(param1)) {
+                stopLuaLeaksSimulation()
+                Text.mkP(escaper.getPlayer(), 'Lua leaks simulation off')
+                return true
+            }
+
+            const tablesPerSecond = nbParam === 2 ? S2I(param2) : DEFAULT_LEAKED_TABLES_PER_SECOND
+            startLuaLeaksSimulation(tablesPerSecond)
+            Text.mkP(escaper.getPlayer(), `Lua leaks simulation on: ${tablesPerSecond} tables a second`)
 
             return true
         },
