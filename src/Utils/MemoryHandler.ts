@@ -70,24 +70,53 @@ const initMemoryHandler = () => {
     const inPool: any = {}
 
     /**
-     * While on (-debugMemoryGiveBacks), a table waiting in the pool keeps where it was given back from, told when it
-     * is given back again: the first place is often an owner that kept a table it gave back, and gave it back a
-     * second time once the pool had handed it to another owner - which only then finds it given back twice. Reads the
-     * stack at every table given back, so it is meant for a test game.
+     * While on (-debugMemoryGiveBacks), each table keeps the last places it was handed out and given back from, told
+     * when it is given back twice: a table given back by an owner that still had it, then handed to another, has two
+     * owners, and only the last one to give it back finds it given back twice - the history shows the first one.
+     * Reads the stack at every table handed out or given back, so it is meant for a test game.
      */
     let traceGiveBacks = false
+    /**
+     * Where the lines of a table given back twice also go while tracing, and what writes them to a file at once:
+     * given by -debugMemoryGiveBacks (the log file), so that none is missed once off the screen
+     */
+    let logLine: ((line: string) => void) | undefined
+    let writeLogs: (() => void) | undefined
+    const HISTORY_LENGTH = 6
+    /** By table, weak: a table the garbage collector takes leaves its history with it */
+    const histories: any = setmetatable({}, { __mode: 'k' })
+
+    const recordHistory = (obj: any, what: string) => {
+        let history: string[] | undefined = histories[obj]
+        if (!history) {
+            history = []
+            histories[obj] = history
+        }
+
+        history.push(what + ': ' + info().GetStackTrace())
+        history.length > HISTORY_LENGTH && history.shift()
+    }
 
     /** False for a table already in the pool, said with where it was given back again from: it is not added twice */
     const takeBack = (self: any) => {
-        const givenBackFrom = inPool[self]
-        if (givenBackFrom) {
-            print('MemoryHandler: a table given back twice, ignored')
-            print(info().GetStackTrace())
-            typeof givenBackFrom === 'string' && print('Given back first from: ' + givenBackFrom)
+        if (inPool[self]) {
+            const tell = traceGiveBacks && logLine ? logLine : print
+            tell('MemoryHandler: a table given back twice, ignored')
+            tell(info().GetStackTrace())
+
+            const history: string[] | undefined = histories[self]
+            if (history) {
+                for (const line of history) {
+                    tell(line)
+                }
+            }
+
+            traceGiveBacks && writeLogs?.()
             return false
         }
 
-        inPool[self] = traceGiveBacks ? info().GetStackTrace() : true
+        inPool[self] = true
+        traceGiveBacks && recordHistory(self, 'back')
         return true
     }
 
@@ -296,6 +325,8 @@ const initMemoryHandler = () => {
             }
         }
 
+        traceGiveBacks && recordHistory(obj, 'out')
+
         if (debugName) {
             if (!debugObjects[debugName]) {
                 debugObjects[debugName] = 0
@@ -351,9 +382,11 @@ const initMemoryHandler = () => {
 
             return newArray
         },
-        /** For -debugMemoryGiveBacks: whether the tables given back keep where from */
-        setTraceGiveBacks: (enabled: boolean) => {
+        /** For -debugMemoryGiveBacks: whether the tables keep where they were handed out and given back from */
+        setTraceGiveBacks: (enabled: boolean, log?: (line: string) => void, write?: () => void) => {
             traceGiveBacks = enabled
+            logLine = log
+            writeLogs = write
         },
         /** For -desyncProbe: tables handed out, given back, and waiting in the pool right now */
         getPoolStats: () => ({

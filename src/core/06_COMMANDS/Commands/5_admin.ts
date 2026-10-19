@@ -75,7 +75,7 @@ import { Globals } from '../../09_From_old_Worldedit_triggers/globals_variables_
 import { MEC_core_API } from '../../API/MEC_core_API'
 import { udg_doubleHeroesEnabled } from '../../Double_heroes/double_heroes_config'
 import { setDesyncProbeEnabled } from '../../Log/DesyncProbe'
-import { flushLogs } from '../../Log/log'
+import { flushLogs, log } from '../../Log/log'
 import { startTurnMeasure } from '../../Log/TurnMeasure'
 import { e2e } from '../../Test/e2e-tests/base/e2e-tests-base'
 import { startWaypointWatchBench, stopWaypointWatchBench } from '../../Test/waypointWatchBench'
@@ -1881,23 +1881,29 @@ export const initExecuteCommandMax = () => {
         },
     })
 
-    //-debugMemoryGiveBacks(debmgb) <boolean> --> a table given back twice to the pool also tells where it was given back first from
+    //-debugMemoryGiveBacks(debmgb) <boolean> --> a table given back twice to the pool also tells the last places it was handed out and given back from
     registerCommand({
         name: 'debugMemoryGiveBacks',
         alias: ['debmemgb'],
         group,
         argDescription: '<boolean>',
         description:
-            'A table given back twice to the pool also tells where it was given back first from: often code that ' +
-            'kept a table it gave back, and gave it back again once another owner had it. Reads the stack at every ' +
-            'table given back, so it is meant for a test game, not for a real one.',
+            'A table given back twice to the pool also tells the last places it was handed out (out) and given ' +
+            'back (back) from: a table given back by code that still had it, then handed to another owner, ' +
+            'shows there. These lines also go to the log file, written at once (MEC/MEC_log.txt, as -logs). ' +
+            'Reads the stack at every table handed out or given back, so it is meant for a test game, not for a ' +
+            'real one.',
         cb: ({ param1, nbParam }, escaper) => {
             if (nbParam !== 1 || !IsBoolString(param1)) {
                 return USAGE
             }
 
-            MemoryHandler.setTraceGiveBacks(S2B(param1))
-            Text.mkP(escaper.getPlayer(), `Memory give backs traced: ${S2B(param1) ? 'on' : 'off'}`)
+            MemoryHandler.setTraceGiveBacks(
+                S2B(param1),
+                line => log(line),
+                () => flushLogs()
+            )
+            Text.mkP(escaper.getPlayer(), `Memory hand-outs and give-backs traced: ${S2B(param1) ? 'on' : 'off'}`)
 
             return true
         },
