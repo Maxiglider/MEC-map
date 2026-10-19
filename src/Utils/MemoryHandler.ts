@@ -69,15 +69,25 @@ const initMemoryHandler = () => {
      */
     const inPool: any = {}
 
+    /**
+     * While on (-debugMemoryGiveBacks), a table waiting in the pool keeps where it was given back from, told when it
+     * is given back again: the first place is often an owner that kept a table it gave back, and gave it back a
+     * second time once the pool had handed it to another owner - which only then finds it given back twice. Reads the
+     * stack at every table given back, so it is meant for a test game.
+     */
+    let traceGiveBacks = false
+
     /** False for a table already in the pool, said with where it was given back again from: it is not added twice */
     const takeBack = (self: any) => {
-        if (inPool[self]) {
+        const givenBackFrom = inPool[self]
+        if (givenBackFrom) {
             print('MemoryHandler: a table given back twice, ignored')
             print(info().GetStackTrace())
+            typeof givenBackFrom === 'string' && print('Given back first from: ' + givenBackFrom)
             return false
         }
 
-        inPool[self] = true
+        inPool[self] = traceGiveBacks ? info().GetStackTrace() : true
         return true
     }
 
@@ -340,6 +350,10 @@ const initMemoryHandler = () => {
             }
 
             return newArray
+        },
+        /** For -debugMemoryGiveBacks: whether the tables given back keep where from */
+        setTraceGiveBacks: (enabled: boolean) => {
+            traceGiveBacks = enabled
         },
         /** For -desyncProbe: tables handed out, given back, and waiting in the pool right now */
         getPoolStats: () => ({

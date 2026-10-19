@@ -10,6 +10,7 @@ import {
     setHeroModelPath,
 } from '../../../../globals'
 import { ServiceManager } from '../../../Services'
+import { MemoryHandler } from '../../../Utils/MemoryHandler'
 import { progressionUtils } from '../../../Utils/ProgressionUtils'
 import { IsBoolString, IsEscaperInGame, jsonDecode, jsonEncode, S2B } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
@@ -1875,6 +1876,28 @@ export const initExecuteCommandMax = () => {
 
             globals.debugLongDistanceMoves = S2B(param1)
             Text.mkP(escaper.getPlayer(), 'debugLongDistanceMoves set to ' + param1)
+
+            return true
+        },
+    })
+
+    //-debugMemoryGiveBacks(debmgb) <boolean> --> a table given back twice to the pool also tells where it was given back first from
+    registerCommand({
+        name: 'debugMemoryGiveBacks',
+        alias: ['debmemgb'],
+        group,
+        argDescription: '<boolean>',
+        description:
+            'A table given back twice to the pool also tells where it was given back first from: often code that ' +
+            'kept a table it gave back, and gave it back again once another owner had it. Reads the stack at every ' +
+            'table given back, so it is meant for a test game, not for a real one.',
+        cb: ({ param1, nbParam }, escaper) => {
+            if (nbParam !== 1 || !IsBoolString(param1)) {
+                return USAGE
+            }
+
+            MemoryHandler.setTraceGiveBacks(S2B(param1))
+            Text.mkP(escaper.getPlayer(), `Memory give backs traced: ${S2B(param1) ? 'on' : 'off'}`)
 
             return true
         },
