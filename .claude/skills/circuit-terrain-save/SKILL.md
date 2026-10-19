@@ -27,7 +27,11 @@ Without `--dry-run`, it backs up the map next to itself (`<map>.bak-<timestamp>`
 
 The script expects an F1-style track map: a dark track (RGB all < 60) with a saturated centre line on it (any colour: sectors, DRS points, speed trap). Labels and dots on the line are bridged (closing of 7 px); spurs shorter than 60 px are pruned (the turn number badges). The scale comes from `<width>`, not from the drawn track width.
 
-If another drawing style is given (no coloured centre line, a light track…), adapt `centre_line_pixels()` rather than drawing by hand, and check `centre-line.png`.
+`--style dark-track` reads another style: a thick dark track without a centre line (dark edges, grey inside, like the Charade drawing). The pixels darker than 140 make the track; an opening of 3 px drops the thinner lines (pit lane) and the labels; the skeleton's gaps (a flag pole drawn across the track) are bridged between two ends at most 40 px apart that are not close along the skeleton (two spurs of the flag).
+
+If yet another drawing style is given (a light track…), adapt `centre_line_pixels()` or `dark_track_pixels()` rather than drawing by hand, and check `centre-line.png`.
+
+`--separate`: where two parts of the track are drawn touching (a hairpin whose sides merge on the grid, a shortcut), it walks the centre line in order (`loop_order()`: at a crossing, into the piece next to the one it came from, never the opposite one) and moves apart, on the grid, the points closer than `--path-width + 1` tiles while far from each other along the line (`separate_parts()`), so that a tilepoint of `--base` lies between them. Check the tight spot on `<label>.png`.
 
 ## The data written
 
@@ -37,3 +41,4 @@ Each save is the format `TerrainSave.toJson()` writes and `TerrainSaveArray.newF
 
 - 2026-10-06, mariokart (`MEC-marioKart/mariokart.w3m`), Shanghai circuit image: `chinaCircuit165` (164×107 tiles, centre line ~684 tiles) and `chinaCircuit190` (189×123, ~791), next to `barcelona` (~460 tiles). Tightest spot: inside the 01-03 spiral at 165, one death tilepoint between the two parts of the track.
 - 2026-10-06 22:53: the same two saves on the new version of the map from Artus.
+- 2026-10-19, mariokart, Charade drawing (Lotus On Track, no centre line): `charade165` (165×93 tiles, centre line ~559 tiles) and `charade190` (189×107, ~647), with `--style dark-track --separate`. The pit lane is left out; the Marlboro hairpin, drawn with its sides touching, gets one death tilepoint between them.

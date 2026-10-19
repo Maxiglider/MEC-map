@@ -10,10 +10,12 @@ the whole map in --base (death grass by default), the track in --path (slide by 
 A save with the same label is replaced. The map is backed up next to itself first (<map>.bak-<timestamp>).
 --dry-run writes only the previews (<out>/<label>.png) and the statistics, the map is left untouched.
 
-See .claude/skills/circuit-terrain-save/SKILL.md.
+See
+.
 """
 import argparse
 import datetime
+import itertools
 import json
 import os
 import shutil
@@ -26,7 +28,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
-from skimage.morphology import closing, dilation, disk, remove_small_holes, skeletonize
+from skimage.morphology import closing, dilation, disk, opening, remove_small_holes, skeletonize
 
 TILE = 128
 MPQCLI = os.path.join(os.path.dirname(__file__), '..', '..', 'bin', 'linux', 'mpqcli')
@@ -66,6 +68,76 @@ def centre_line_pixels(image_path, preview_path=None):
 
     ys, xs = np.nonzero(skeleton)
     return np.column_stack([xs, ys]).astype(float), skeleton
+
+
+def dark_track_pixels(image_path, preview_path=None):
+    """(x, y) pixels of the centre line of a circuit drawn as a thick dark track without a centre line (dark edges,
+    grey inside). The thinner lines (a pit lane) and the labels go with an opening; the skeleton of the biggest piece
+    is the centre line, its gaps (a flag pole drawn across the track) bridged between the close ends, its spurs cut."""
+    im = np.array(Image.open(image_path).convert('RGBA')).astype(int)
+    rgb, alpha = im[..., :3], im[..., 3]
+    dark = (alpha > 128) & (rgb.max(axis=2) < 140)
+
+    track = remove_small_holes(closing(dark, disk(2)), max_size=60)
+    track = opening(track, disk(3))
+    labels, n = ndi.label(track, structure=np.ones((3, 3)))
+    if n == 0:
+        raise SystemExit('No track found in the image (dark pixels)')
+    sizes = ndi.sum(track, labels, range(1, n + 1))
+    track = labels == (np.argmax(sizes) + 1)
+
+    # a gap is two close ends far from each other along the skeleton (not two spurs of the flag)
+    skeleton = skeletonize(track)
+    ends = skeleton_ends(skeleton)
+    joined = set()
+    for i, j in sorted(((i, j) for i in range(len(ends)) for j in range(i + 1, len(ends))),
+                       key=lambda p: np.hypot(*(ends[p[0]] - ends[p[1]]))):
+        if i in joined or j in joined or np.hypot(*(ends[i] - ends[j])) > 40 or \
+                along_skeleton(skeleton, ends[i], ends[j], 100):
+            continue
+        joined |= {i, j}
+        steps = int(np.ceil(np.hypot(*(ends[i] - ends[j])))) + 1
+        for t in np.linspace(0, 1, steps):
+            y, x = np.round(ends[i] + (ends[j] - ends[i]) * t).astype(int)
+            skeleton[y, x] = True
+    skeleton = prune(skeletonize(dilation(skeleton, disk(1))), 60)
+
+    if preview_path:
+        out = np.where(skeleton[..., None], [255, 0, 0], np.where(track[..., None], [60, 60, 60], [0, 0, 0]))
+        Image.fromarray(out.astype(np.uint8)).save(preview_path)
+
+    ys, xs = np.nonzero(skeleton)
+    return np.column_stack([xs, ys]).astype(float), skeleton
+
+
+def along_skeleton(skeleton, start, end, max_steps):
+    """Whether `end` can be reached from `start` in at most max_steps steps along the skeleton."""
+    seen = {tuple(start)}
+    front = [tuple(start)]
+    for _ in range(max_steps):
+        front = [(y + dy, x + dx) for y, x in front for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+                 if 0 <= y + dy < skeleton.shape[0] and 0 <= x + dx < skeleton.shape[1]
+                 and skeleton[y + dy, x + dx] and (y + dy, x + dx) not in seen]
+        front = list(dict.fromkeys(front))
+        seen.update(front)
+        if tuple(end) in seen:
+            return True
+        if not front:
+            return False
+    return False
+
+
+def skeleton_ends(skeleton):
+    """(y, x) of the ends of a skeleton: the pixels whose neighbours make one run around them (an end on a corner
+    has two neighbours)."""
+    padded = np.pad(skeleton, 1)
+    ring = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)]
+    ends = []
+    for y, x in zip(*np.nonzero(skeleton)):
+        around = [padded[y + 1 + dy, x + 1 + dx] for dy, dx in ring]
+        if 0 < sum(around) and sum(a and not around[k - 1] for k, a in enumerate(around)) == 1:
+            ends.append((y, x))
+    return np.array(ends).reshape(-1, 2)
 
 
 def prune(skeleton, iterations):
@@ -218,7 +290,122 @@ class MapFiles:
 # ---------------------------------------------------------------- circuit -> terrain grid
 
 
-def paint(points_px, target_width_tiles, path_width_tiles, grid, centre, base_index, path_index):
+def loop_order(skeleton):
+    """The pixels of a skeleton made of closed loops, in the order of one walk going once through each of its pieces
+    between two crossings: where two parts of the track touch on the drawing (a hairpin), the walk
+    goes through the crossing twice, turning into the other side of the hairpin. None if the skeleton is not one
+    closed walk."""
+    pixels = set(zip(*np.nonzero(skeleton)))
+
+    def neighbours(p):
+        return [(p[0] + dy, p[1] + dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+                if (dy or dx) and (p[0] + dy, p[1] + dx) in pixels]
+
+    crossing_pixels = {p for p in pixels if len(neighbours(p)) > 2}
+    # the touching crossing pixels make one node
+    node_of = {}
+    for p in sorted(crossing_pixels):
+        if p in node_of:
+            continue
+        stack, node_of[p] = [p], p
+        while stack:
+            for q in neighbours(stack.pop()):
+                if q in crossing_pixels and q not in node_of:
+                    node_of[q] = p
+                    stack.append(q)
+
+    # the pieces between the nodes, as pixel chains; a loop without crossing is one piece from and to itself
+    edges, used = [], set()
+    starts = [(n, q) for n in sorted(crossing_pixels) for q in neighbours(n) if q not in crossing_pixels]
+    if not crossing_pixels:
+        first = min(pixels)
+        node_of[first] = first
+        starts = [(first, neighbours(first)[0])]
+    for start, q in starts:
+        if (start, q) in used:
+            continue
+        chain, previous = [start, q], start
+        while q not in node_of or q == start and len(chain) == 2:
+            following = [r for r in neighbours(q) if r != previous and r not in chain[1:-1]]
+            following.sort(key=lambda r: r not in node_of)
+            if not following:
+                return None
+            previous, q = q, following[0]
+            chain.append(q)
+            if q in node_of:
+                break
+        used.add((start, chain[1]))
+        used.add((q, chain[-2]))
+        edges.append((node_of[start], node_of[q], chain))
+
+    # at a crossing, the walk turns into a piece next to the one it came from (the other side of the hairpin), never
+    # into the opposite one, which would cross the track over itself: of these pairings of the pieces around each
+    # crossing, the one making a single walk through every piece
+    ends_at = {}
+    for i, (a, b, chain) in enumerate(edges):
+        for end, node, inward in ((0, a, chain[min(8, len(chain) - 1)]), (1, b, chain[max(-9, -len(chain))])):
+            angle = np.arctan2(inward[0] - node[0], inward[1] - node[1])
+            ends_at.setdefault(node, []).append((angle, i, end))
+    if any(len(e) % 2 for e in ends_at.values()):
+        return None
+    nodes = sorted(ends_at)
+    for node in nodes:
+        ends_at[node] = [(i, end) for _, i, end in sorted(ends_at[node])]
+
+    for shifts in itertools.product((0, 1), repeat=len(nodes)):
+        pair = {}
+        for node, shift in zip(nodes, shifts):
+            around = ends_at[node]
+            for k in range(shift, len(around) + shift, 2):
+                first, second = around[k % len(around)], around[(k + 1) % len(around)]
+                pair[first], pair[second] = second, first
+        ordered, seen, (i, end) = [], set(), (0, 0)
+        while i not in seen:
+            seen.add(i)
+            chain = edges[i][2]
+            ordered += chain if end == 0 else chain[::-1]
+            i, end = pair[(i, 1 - end)]
+        if len(seen) == len(edges):
+            return np.array([(x, y) for y, x in ordered], dtype=float)
+    return None
+
+
+def separate_parts(points, min_distance, iterations=300):
+    """Moves apart the points of a closed centre line (tile units) lying closer than min_distance while far from each
+    other along the line - the two sides of a hairpin drawn touching -, bending the line around them."""
+    points = points.copy()
+    steps = np.hypot(*np.diff(np.vstack([points, points[:1]]), axis=0).T)
+    arc = np.concatenate([[0], np.cumsum(steps)[:-1]])
+    total = steps.sum()
+    for _ in range(iterations):
+        moved = False
+        tree = cKDTree(points)
+        push = np.zeros_like(points)
+        conflicts = np.zeros(len(points))
+        for i, j in tree.query_pairs(min_distance):
+            along = abs(arc[i] - arc[j])
+            if min(along, total - along) < 2 * min_distance:
+                continue
+            delta = points[i] - points[j]
+            distance = np.hypot(*delta)
+            direction = delta / distance if distance > 1e-6 else np.array([0.0, 1.0])
+            push[i] += direction * (min_distance - distance) / 2
+            push[j] -= direction * (min_distance - distance) / 2
+            conflicts[i] += 1
+            conflicts[j] += 1
+            moved = True
+        if not moved:
+            break
+        # each point moves by the mean of its pushes, a fraction at a time: their sum overshoots
+        push = push / np.maximum(conflicts, 1)[:, None] * 0.3
+        # the push spread along the line, so that it bends instead of kinking
+        for _ in range(5):
+            push = 0.5 * push + 0.25 * (np.roll(push, 1, axis=0) + np.roll(push, -1, axis=0))
+        points += push
+    return points
+
+
+def paint(points_px, target_width_tiles, path_width_tiles, grid, centre, base_index, path_index, separate=False):
     """Indices of the terrains of the grid (row 0 = south): the circuit scaled so that its painted bounding box is
     target_width_tiles wide, centred on `centre` (world coordinates). A tilepoint is on the track when it is at most
     (path_width - 1) / 2 tiles from the centre line - path_width tilepoints across a straight one."""
@@ -233,6 +420,15 @@ def paint(points_px, target_width_tiles, path_width_tiles, grid, centre, base_in
     centre_row = (centre[1] - origin_y) / TILE
     cols = centre_col + (points_px[:, 0] - centre_px[0]) / px_per_tile
     rows = centre_row - (points_px[:, 1] - centre_px[1]) / px_per_tile
+    if separate:
+        # the track edges of two parts of the track at least a tilepoint apart
+        line = separate_parts(np.column_stack([cols, rows]), path_width_tiles + 1)
+        # stretched, the line gets points between its points again
+        closed = np.vstack([line, line[:1]])
+        steps = np.hypot(*np.diff(closed, axis=0).T)
+        arc = np.concatenate([[0], np.cumsum(steps)])
+        samples = np.arange(0, arc[-1], 0.25)
+        cols, rows = np.interp(samples, arc, closed[:, 0]), np.interp(samples, arc, closed[:, 1])
 
     grid_cols, grid_rows = np.meshgrid(np.arange(width), np.arange(height))
     distances, _ = cKDTree(np.column_stack([cols, rows])).query(
@@ -279,6 +475,12 @@ def main():
     parser.add_argument('--base', default='Adrg', help='terrain of the whole map (default Adrg)')
     parser.add_argument('--path', default='Ldrt', help='terrain of the track (default Ldrt)')
     parser.add_argument('--path-width', type=int, default=5, help='width of the track in tiles (default 5)')
+    parser.add_argument('--style', choices=['centre-line', 'dark-track'], default='centre-line',
+                        help='centre-line: a dark track with a coloured centre line (default); '
+                             'dark-track: a thick dark track without a centre line')
+    parser.add_argument('--separate', action='store_true',
+                        help='moves apart the parts of the track drawn too close (a hairpin), so that a tilepoint of '
+                             '--base always lies between them')
     parser.add_argument('--out', default='.', help='folder of the previews')
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
@@ -291,8 +493,13 @@ def main():
         saves.append((label, int(size)))
 
     os.makedirs(args.out, exist_ok=True)
-    points, skeleton = centre_line_pixels(args.image, os.path.join(args.out, 'centre-line.png'))
+    read_line = dark_track_pixels if args.style == 'dark-track' else centre_line_pixels
+    points, skeleton = read_line(args.image, os.path.join(args.out, 'centre-line.png'))
     line_length_px = skeleton_length(skeleton)
+    if args.separate:
+        points = loop_order(skeleton)
+        if points is None:
+            raise SystemExit('--separate: the centre line is not one closed walk, see centre-line.png')
 
     map_files = MapFiles(args.map)
     grid = read_w3e_grid(map_files.read('war3map.w3e'))
@@ -316,7 +523,7 @@ def main():
 
     terrain_saves = game_data.setdefault('terrainSaves', [])
     for label, size in saves:
-        terrain, px_per_tile, (c0, c1, r0, r1) = paint(points, size, args.path_width, grid, centre, 0, 1)
+        terrain, px_per_tile, (c0, c1, r0, r1) = paint(points, size, args.path_width, grid, centre, 0, 1, args.separate)
         terrain_save = terrain_save_json(label, grid, terrain, [args.base, args.path])
         preview(os.path.join(args.out, f'{label}.png'), terrain, width, height)
 
