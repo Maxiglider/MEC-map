@@ -186,7 +186,7 @@ export class MonsterTypeArray extends BaseArray<MonsterType> {
     }
 
     displayPaginatedForPlayer = (p: player, cmd: string) => {
-        const { searchTerms, pageNum } = handlePaginationArgs(cmd)
+        const { searchTerms } = handlePaginationArgs(cmd)
         const searchTerm = searchTerms.join(' ')
 
         // the ones whose label or alias holds what was typed, alphabetically
@@ -198,7 +198,7 @@ export class MonsterTypeArray extends BaseArray<MonsterType> {
         }
         matching.sort((a, b) => compareLabels(a.label, b.label))
 
-        if (!displayPaginated(p, 'Monster Types', linesOf(matching), pageNum, Constants.TERRAIN_DATA_DISPLAY_TIME)) {
+        if (!displayPaginated(p, 'Monster Types', linesOf(matching), Constants.TERRAIN_DATA_DISPLAY_TIME)) {
             Text.erP(p, searchTerm.length === 0 ? `no monster type saved` : `no monster type matching "${searchTerm}"`)
         }
     }

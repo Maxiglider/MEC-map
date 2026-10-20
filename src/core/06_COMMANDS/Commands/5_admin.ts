@@ -191,7 +191,7 @@ export const initExecuteCommandMax = () => {
             'skillBananaCooldown, skillShellCooldown, skillDefenseCooldown <time>|default: in seconds, the cooldown of each skill, the shield having the defense one, ' +
             RACE_DEFAULT_SKILL_COOLDOWN +
             ' by default. ' +
-            'Without a param, tells every setting, cut into pages (a page number from 2 shows that page, -page turns them); with a setting alone, tells that one. Applies from the next level start or team revival. Saved by -smic, every setting but enabled only when set',
+            'Without a param, tells every setting, cut into pages that -page turns; with a setting alone, tells that one. Applies from the next level start or team revival. Saved by -smic, every setting but enabled only when set',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             const p = escaper.getPlayer()
 
@@ -399,8 +399,7 @@ export const initExecuteCommandMax = () => {
                 return true
             }
 
-            // a page number, 1 aside: it turns the race mode on, and -setRaceMode alone shows the first page
-            if (nbParam === 0 || (nbParam === 1 && IsPositiveInteger(param1) && param1 !== '1')) {
+            if (nbParam === 0) {
                 const lines = [enabledText(), deathTerrainText(), startSoundText(), autoreviveDelayText()]
                 for (const setting of [
                     'skillBananaMonster',
@@ -418,7 +417,7 @@ export const initExecuteCommandMax = () => {
                 ]) {
                     lines.push(skillSettingText(setting))
                 }
-                displayPaginated(p, 'Race mode', lines, nbParam === 0 ? 1 : S2I(param1))
+                displayPaginated(p, 'Race mode', lines)
                 return true
             }
 

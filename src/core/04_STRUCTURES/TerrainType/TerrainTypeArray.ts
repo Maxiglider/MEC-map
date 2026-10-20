@@ -241,7 +241,7 @@ export class TerrainTypeArray extends BaseArray<TerrainType> {
     }
 
     displayPaginatedForPlayer = (p: player, cmd: string) => {
-        const { searchTerms, pageNum } = handlePaginationArgs(cmd)
+        const { searchTerms } = handlePaginationArgs(cmd)
         const searchTerm = searchTerms.join(' ')
 
         // the ones whose label or alias holds what was typed: slides first, then burn, death, teleport and walk terrains, each
@@ -258,7 +258,7 @@ export class TerrainTypeArray extends BaseArray<TerrainType> {
                 : compareLabels(a.label, b.label)
         )
 
-        if (!displayPaginated(p, 'Terrain Types', linesOf(matching), pageNum, Constants.TERRAIN_DATA_DISPLAY_TIME)) {
+        if (!displayPaginated(p, 'Terrain Types', linesOf(matching), Constants.TERRAIN_DATA_DISPLAY_TIME)) {
             Text.erP(p, searchTerm.length === 0 ? `no terrain type saved` : `no terrain type matching "${searchTerm}"`)
         }
     }

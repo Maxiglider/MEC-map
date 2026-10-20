@@ -180,16 +180,16 @@ export const initExecuteCommandMake_terrain_saves = () => {
         },
     })
 
-    //-displayTerrainSave(dts) [<label>|<levelNum>|global|g|current|c] [page]
+    //-displayTerrainSave(dts) [<label>|<levelNum>|global|g|current|c]
     registerCommand({
         name: 'displayTerrainSave',
         alias: ['dts'],
         group,
-        argDescription: '[<label>|<levelNum>|global|g|current|c] [page]',
+        argDescription: '[<label>|<levelNum>|global|g|current|c]',
         description:
             'Displays terrain saves - a label shows details, otherwise lists them (defaults to every terrain save), filterable and paginated',
-        cb: ({ nbParam, param1, param2 }, escaper) => {
-            if (nbParam > 2) {
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam > 1) {
                 return USAGE
             }
 
@@ -204,10 +204,6 @@ export const initExecuteCommandMake_terrain_saves = () => {
                 IsPositiveInteger(param1)
 
             if (!isSelector) {
-                if (nbParam > 1) {
-                    return USAGE
-                }
-
                 const terrainSave = getUdgTerrainSaves().resolveLabel(param1, currentLevel)
                 if (terrainSave === null) {
                     Text.erP(
@@ -237,11 +233,6 @@ export const initExecuteCommandMake_terrain_saves = () => {
                 }
             }
 
-            if (nbParam === 2 && !IsPositiveInteger(param2)) {
-                return USAGE
-            }
-            const pageNum = nbParam === 2 ? S2I(param2) : 1
-
             const matchingTerrainSaves: TerrainSave[] = []
             if (filterLevel === 'all') {
                 getUdgTerrainSaves().forAll(ts => {
@@ -258,15 +249,7 @@ export const initExecuteCommandMake_terrain_saves = () => {
 
             const lines = matchingTerrainSaves.map(ts => formatTerrainSaveSummaryLine(ts))
 
-            if (
-                !displayPaginated(
-                    escaper.getPlayer(),
-                    'Terrain Saves',
-                    lines,
-                    pageNum,
-                    Constants.TERRAIN_DATA_DISPLAY_TIME
-                )
-            ) {
+            if (!displayPaginated(escaper.getPlayer(), 'Terrain Saves', lines, Constants.TERRAIN_DATA_DISPLAY_TIME)) {
                 Text.erP(escaper.getPlayer(), 'no terrain save found')
             }
             return true
@@ -783,24 +766,20 @@ export const initExecuteCommandMake_terrain_saves = () => {
         },
     })
 
-    //-displayTerrainSaveEvent(dtse) [<terrainSaveLabel>|current|c|lvl<number>|<eventId>] [page]
+    //-displayTerrainSaveEvent(dtse) [<terrainSaveLabel>|current|c|lvl<number>|<eventId>]
     registerCommand({
         name: 'displayTerrainSaveEvent',
         alias: ['dtse'],
         group,
-        argDescription: '[<terrainSaveLabel>|current|c|lvl<number>|<eventId>] [page]',
+        argDescription: '[<terrainSaveLabel>|current|c|lvl<number>|<eventId>]',
         description:
             "Displays terrain save events - an eventId shows details, a label lists that terrainSave's events, lvl<number> lists every event at that level, current/c is shorthand for your current making level, no param lists every event",
-        cb: ({ nbParam, param1, param2 }, escaper) => {
-            if (nbParam > 2) {
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam > 1) {
                 return USAGE
             }
 
-            if (nbParam >= 1 && IsPositiveInteger(param1)) {
-                if (nbParam > 1) {
-                    return USAGE
-                }
-
+            if (nbParam === 1 && IsPositiveInteger(param1)) {
                 const event = getUdgTerrainSaves().findEventById(S2I(param1))
                 if (event === null) {
                     Text.erP(escaper.getPlayer(), "this terrain save event doesn't exist")
@@ -834,11 +813,6 @@ export const initExecuteCommandMake_terrain_saves = () => {
                 }
             }
 
-            if (nbParam === 2 && !IsPositiveInteger(param2)) {
-                return USAGE
-            }
-            const pageNum = nbParam === 2 ? S2I(param2) : 1
-
             const matchingEvents: TerrainSaveEvent[] = []
             const withOwnerLabel = terrainSave === null
             if (terrainSave !== null) {
@@ -869,7 +843,6 @@ export const initExecuteCommandMake_terrain_saves = () => {
                     escaper.getPlayer(),
                     'Terrain Save Events',
                     lines,
-                    pageNum,
                     Constants.TERRAIN_DATA_DISPLAY_TIME
                 )
             ) {

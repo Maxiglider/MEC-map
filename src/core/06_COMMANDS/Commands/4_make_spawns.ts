@@ -650,12 +650,12 @@ export const initExecuteCommandMake_spawns = () => {
         },
     })
 
-    //-displayMonsterSpawns(dms) [<monsterSpawnLabel>] [page]
+    //-displayMonsterSpawns(dms) [<monsterSpawnLabel>]
     registerCommand({
         name: 'displayMonsterSpawns',
         alias: ['dms'],
         group,
-        argDescription: '[<monsterSpawnLabel>] [page]',
+        argDescription: '[<monsterSpawnLabel>]',
         description: 'Displays the monster spawns for this level',
         cb: ({ cmd }, escaper) => {
             escaper.getMakingLevel().monsterSpawns.displayPaginatedForPlayer(escaper.getPlayer(), cmd)
@@ -663,12 +663,12 @@ export const initExecuteCommandMake_spawns = () => {
         },
     })
 
-    //-displayMonsterSpawnsDetailled(dmsd) [<monsterSpawnLabel>] [page]
+    //-displayMonsterSpawnsDetailled(dmsd) [<monsterSpawnLabel>]
     registerCommand({
         name: 'displayMonsterSpawnsDetailled',
         alias: ['dmsd'],
         group,
-        argDescription: '[<monsterSpawnLabel>] [page]',
+        argDescription: '[<monsterSpawnLabel>]',
         description: 'Displays the monster spawns for this level',
         cb: ({ cmd }, escaper) => {
             escaper.getMakingLevel().monsterSpawns.displayPaginatedForPlayer(escaper.getPlayer(), cmd, true)

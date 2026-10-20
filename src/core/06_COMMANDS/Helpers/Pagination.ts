@@ -63,16 +63,11 @@ const showPage = (p: player, display: PaginatedDisplay) => {
 }
 
 /**
- * Shows a page of a list, under its title, and keeps the list for -page. False, nothing shown, for a list without any
- * line: the caller tells what it is the list of. displayTime: how long its messages stay, the default one without.
+ * Shows the first page of a list, under its title, and keeps the list for -page and its keys to turn its pages. False,
+ * nothing shown, for a list without any line: the caller tells what it is the list of. displayTime: how long its
+ * messages stay, the default one without.
  */
-export const displayPaginated = (
-    p: player,
-    title: string,
-    lines: string[],
-    pageNum: number,
-    displayTime?: number
-): boolean => {
+export const displayPaginated = (p: player, title: string, lines: string[], displayTime?: number): boolean => {
     const pages = paginate(lines)
     if (pages.length === 0) {
         return false
@@ -80,7 +75,7 @@ export const displayPaginated = (
 
     const display: PaginatedDisplay = { title, pages, pageNum: 1, displayTime }
     paginatedDisplays[GetPlayerId(p)] = display
-    showPaginatedPage(p, pageNum)
+    showPage(p, display)
     return true
 }
 
@@ -151,25 +146,14 @@ export const compareLabels = (a: string, b: string): number => {
     return a < b ? -1 : a > b ? 1 : 0
 }
 
+/** The search terms of a command listing things, lower case: every param, a number included */
 export const handlePaginationArgs = (cmd: string) => {
     // Get all params by splitting on space and removing first element (command name)
-    const allParts = cmd.split(' ')
-    const params = allParts.slice(1).filter(p => p !== '')
+    const searchTerms = cmd
+        .split(' ')
+        .slice(1)
+        .filter(p => p !== '')
+        .map(p => p.toLowerCase())
 
-    // Separate search terms from page number
-    const searchTerms: string[] = []
-    let pageNum = 1
-
-    for (const param of params) {
-        const paramNum = S2I(param)
-        if (paramNum > 0 && I2S(paramNum) === param) {
-            // It's a number - use as page
-            pageNum = paramNum
-        } else {
-            // It's a search term
-            searchTerms.push(param.toLowerCase())
-        }
-    }
-
-    return { searchTerms, pageNum }
+    return { searchTerms }
 }

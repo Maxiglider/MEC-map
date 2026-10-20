@@ -1797,12 +1797,12 @@ export const initExecuteCommandMake_monsters = () => {
         cb: (_, escaper) => deprecatedForMonsterPicking(escaper, 'setUnitMonsterType (setumt)'),
     })
 
-    //-displayMonsters(dm) [<monsterLabel>] [page]   --> displays the characteristics of the kinds of monsters added by the maker(s)
+    //-displayMonsters(dm) [<monsterLabel>]   --> displays the characteristics of the kinds of monsters added by the maker(s)
     registerCommand({
         name: 'displayMonsters',
         alias: ['dm'],
         group,
-        argDescription: '[<monsterLabel>] [page]',
+        argDescription: '[<monsterLabel>]',
         description: 'Displays the characteristics of the kinds of monsters added by the maker(s)',
         cb: ({ cmd }, escaper) => {
             getUdgMonsterTypes().displayPaginatedForPlayer(escaper.getPlayer(), cmd)
@@ -2353,12 +2353,12 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-displayCasters(dc) [<casterLabel>] [page]
+    //-displayCasters(dc) [<casterLabel>]
     registerCommand({
         name: 'displayCasters',
         alias: ['dc'],
         group,
-        argDescription: '[<casterLabel>] [page]',
+        argDescription: '[<casterLabel>]',
         description: 'Display the casters of the map',
         cb: ({ cmd }, escaper) => {
             getUdgCasterTypes().displayPaginatedForPlayer(escaper.getPlayer(), cmd)

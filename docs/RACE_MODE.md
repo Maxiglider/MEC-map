@@ -61,7 +61,7 @@ The tiles held are marked in `BurningTiles`, as the fire's are. So a fire does n
 
 ## Command
 
-`-setRaceMode(setrm) [<boolean> | <setting> [<value>] | <page>]`. Without a param, it tells every setting, cut into pages (a page number from 2 shows that page); with a setting alone, that one. `default` gives a setting back to the engine's own, which `-smic` then saves nothing for.
+`-setRaceMode(setrm) [<boolean> | <setting> [<value>]]`. Without a param, it tells every setting, cut into pages that `-page` turns; with a setting alone, that one. `default` gives a setting back to the engine's own, which `-smic` then saves nothing for.
 
 | Setting                                      | What it does                                                               |
 | -------------------------------------------- | -------------------------------------------------------------------------- |

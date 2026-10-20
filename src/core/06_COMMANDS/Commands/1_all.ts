@@ -7,7 +7,7 @@ import { createTimer, runInTrigger } from '../../../Utils/mapUtils'
 import { creepData } from '../../../creeps'
 import { B2S, canPlayerControlUnit, ClearTextForPlayer, IsBoolString, S2B } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
-import { IsInteger, IsPositiveInteger, PercentageStringOrX2Integer } from '../../01_libraries/Functions_on_numbers'
+import { IsInteger, PercentageStringOrX2Integer } from '../../01_libraries/Functions_on_numbers'
 import { checkOpacityValue, DrawGrid, SetGridOpacity, SetGridOpacityForAllGrids } from '../../01_libraries/Grid'
 import { ColorString2Id, udg_colorCode, udg_colorStrings } from '../../01_libraries/Init_colorCodes'
 import { Text } from '../../01_libraries/Text'
@@ -1974,35 +1974,35 @@ export const initCommandAll = () => {
         },
     })
 
-    //-myStartCommands(msc) [ <page> | list [<player> [<page>]] | add <command> | del <commandNumber> | ec <commandNumber> | set <commandNumber> <command> | delall ]
+    //-myStartCommands(msc) [ list [<player>] | add <command> | del <commandNumber> | ec <commandNumber> | set <commandNumber> <command> | delall ]
     registerCommand({
         name: 'myStartCommands',
         alias: ['msc'],
         group,
         argDescription:
-            '[ <page> | list [<player> [<page>]] | add <command> | del <commandNumber> | ec <commandNumber> | set <commandNumber> <command> | delall ]',
+            '[ list [<player>] | add <command> | del <commandNumber> | ec <commandNumber> | set <commandNumber> <command> | delall ]',
         description:
-            'Run commands on start of the game. Without a param or with a page number, lists yours, cut into pages; list <player> lists the ones of a player, a page number after it',
-        cb: ({ cmd, nbParam, param1, param2, param3 }, escaper) => {
+            'Run commands on start of the game. Without a param, lists yours, cut into pages; list <player> lists the ones of a player',
+        cb: ({ cmd, nbParam, param1, param2 }, escaper) => {
             if (!escaper.getStartCommandsHandle().isLoaded()) {
                 Text.erP(escaper.getPlayer(), 'Start commands not yet loaded')
                 return true
             }
 
             /** The start commands of a player, numbered, cut into pages */
-            const displayStartCommands = (owner: Escaper, title: string, pageNum: number) => {
+            const displayStartCommands = (owner: Escaper, title: string) => {
                 let i = 0
                 const lines = owner
                     .getStartCommandsHandle()
                     .getStartCommands()
                     .map(startCmd => `${++i}: ${startCmd}`)
 
-                if (!displayPaginated(escaper.getPlayer(), title, lines, pageNum)) {
+                if (!displayPaginated(escaper.getPlayer(), title, lines)) {
                     Text.P(escaper.getPlayer(), title + ': none')
                 }
             }
 
-            if ((nbParam === 2 || nbParam === 3) && param1 === 'list') {
+            if (nbParam === 2 && param1 === 'list') {
                 const resolvedPlayer = getUdgEscapers().get(resolvePlayerId(param2))
 
                 if (!resolvedPlayer) {
@@ -2011,17 +2011,9 @@ export const initCommandAll = () => {
                     return true
                 }
 
-                if (nbParam === 3 && !IsPositiveInteger(param3)) {
-                    return USAGE
-                }
-
-                displayStartCommands(
-                    resolvedPlayer,
-                    `${resolvedPlayer.getDisplayName()}'s start commands`,
-                    nbParam === 3 ? S2I(param3) : 1
-                )
-            } else if (nbParam === 0 || (nbParam === 1 && (param1 === 'list' || IsPositiveInteger(param1)))) {
-                displayStartCommands(escaper, 'My start commands', nbParam === 1 && param1 !== 'list' ? S2I(param1) : 1)
+                displayStartCommands(resolvedPlayer, `${resolvedPlayer.getDisplayName()}'s start commands`)
+            } else if (nbParam === 0 || (nbParam === 1 && param1 === 'list')) {
+                displayStartCommands(escaper, 'My start commands')
             } else if (param1 === 'del' && nbParam === 2) {
                 if (S2I(param2) === 0) {
                     Text.erP(escaper.getPlayer(), 'You must specify a command to delete')

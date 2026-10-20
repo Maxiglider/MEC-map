@@ -373,10 +373,10 @@ export const initCommandExecution = () => {
             name: 'help',
             alias: ['h', '?'],
             group: 'all',
-            argDescription: '[search terms...] [page]',
-            description: 'List commands. Use page number for pagination (10 per page)',
+            argDescription: '[search terms...]',
+            description: 'List commands, cut into pages that -page turns',
             cb: ({ cmd }) => {
-                const { searchTerms, pageNum } = handlePaginationArgs(cmd)
+                const { searchTerms } = handlePaginationArgs(cmd)
 
                 // Filter by all search terms
                 const filtered = commands.filter(cmd => {
@@ -416,8 +416,7 @@ export const initCommandExecution = () => {
                     !displayPaginated(
                         Natives.UGetTriggerPlayer(),
                         'Commands',
-                        filtered.map(d => getCmdMessage(d)),
-                        pageNum
+                        filtered.map(d => getCmdMessage(d))
                     )
                 ) {
                     Text.erP(Natives.UGetTriggerPlayer(), 'no command found')

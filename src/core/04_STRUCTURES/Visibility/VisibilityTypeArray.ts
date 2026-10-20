@@ -102,7 +102,7 @@ export class VisibilityTypeArray extends BaseArray<VisibilityType> {
     }
 
     displayPaginatedForPlayer = (p: player, cmd: string) => {
-        const { searchTerms, pageNum } = handlePaginationArgs(cmd)
+        const { searchTerms } = handlePaginationArgs(cmd)
         const searchTerm = searchTerms.join(' ')
 
         if (searchTerm.length !== 0) {
@@ -117,15 +117,7 @@ export class VisibilityTypeArray extends BaseArray<VisibilityType> {
             return
         }
 
-        if (
-            !displayPaginated(
-                p,
-                'Visibility Types',
-                linesOf(this.getAll()),
-                pageNum,
-                Constants.TERRAIN_DATA_DISPLAY_TIME
-            )
-        ) {
+        if (!displayPaginated(p, 'Visibility Types', linesOf(this.getAll()), Constants.TERRAIN_DATA_DISPLAY_TIME)) {
             Text.erP(p, 'no visibility type')
         }
     }

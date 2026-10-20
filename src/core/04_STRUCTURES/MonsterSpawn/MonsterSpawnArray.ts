@@ -380,7 +380,7 @@ export class MonsterSpawnArray extends BaseArray<MonsterSpawn> {
     }
 
     displayPaginatedForPlayer = (p: player, cmd: string, detailled = false) => {
-        const { searchTerms, pageNum } = handlePaginationArgs(cmd)
+        const { searchTerms } = handlePaginationArgs(cmd)
         const searchTerm = searchTerms.join(' ')
 
         // the ones whose label holds what was typed, alphabetically, then the previous level's spawns kept alive into
@@ -407,15 +407,7 @@ export class MonsterSpawnArray extends BaseArray<MonsterSpawn> {
             })
         }
 
-        if (
-            !displayPaginated(
-                p,
-                'Monster Spawns',
-                linesOf(lines, detailled),
-                pageNum,
-                Constants.TERRAIN_DATA_DISPLAY_TIME
-            )
-        ) {
+        if (!displayPaginated(p, 'Monster Spawns', linesOf(lines, detailled), Constants.TERRAIN_DATA_DISPLAY_TIME)) {
             Text.erP(
                 p,
                 searchTerm.length === 0

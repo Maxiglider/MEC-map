@@ -147,12 +147,12 @@ export const initExecuteCommandMake_doors = () => {
         },
     })
 
-    //-displayDoors(ddr) [<doorLabel>] [page]
+    //-displayDoors(ddr) [<doorLabel>]
     registerCommand({
         name: 'displayDoors',
         alias: ['ddr'],
         group,
-        argDescription: '[<doorLabel>] [page]',
+        argDescription: '[<doorLabel>]',
         description: 'Displays the kinds of doors (-newDoor): destructable and hitbox',
         cb: ({ cmd }, escaper) => {
             doorTypes.displayPaginatedForPlayer(escaper.getPlayer(), cmd)
@@ -160,12 +160,12 @@ export const initExecuteCommandMake_doors = () => {
         },
     })
 
-    //-displayKeys(dk) [<keyForDoorLabel>] [page]
+    //-displayKeys(dk) [<keyForDoorLabel>]
     registerCommand({
         name: 'displayKeys',
         alias: ['dk'],
         group,
-        argDescription: '[<keyForDoorLabel>] [page]',
+        argDescription: '[<keyForDoorLabel>]',
         description: 'Displays the kinds of keys for doors (-newKeyForDoor): their item',
         cb: ({ cmd }, escaper) => {
             keyForDoorTypes.displayPaginatedForPlayer(escaper.getPlayer(), cmd)

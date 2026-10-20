@@ -24,12 +24,12 @@ Tile coordinates come from `TileCoordinates.ts`. The grid is the one the rest of
 
 `VisibilityType` / `VisibilityTypeArray`, game-wide, on the model of `TerrainType`. A type has a `kind`:
 
-| kind | what it does to a tile |
-| --- | --- |
-| `untouched` | nothing — the tile falls through to the level below |
-| `visible` | shown |
-| `masked` | hidden, **even if a lower level reveals it** |
-| `periodic` | alternates, from `startState`, `visibleTime` seconds shown and `maskedTime` seconds hidden |
+| kind        | what it does to a tile                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------ |
+| `untouched` | nothing — the tile falls through to the level below                                        |
+| `visible`   | shown                                                                                      |
+| `masked`    | hidden, **even if a lower level reveals it**                                               |
+| `periodic`  | alternates, from `startState`, `visibleTime` seconds shown and `maskedTime` seconds hidden |
 
 The first three are built in (`u`, `v`, `m`), rebuilt by the array's constructor on every load, so they are neither serialized nor editable nor deletable. Only `periodic` types are made by authors, with `-newvt`.
 
@@ -52,7 +52,7 @@ Then, and this is the part that keeps the fog modifier count down: **only what e
 
 A fog modifier per tile would be unusable, so each type's composed tiles are partitioned into the **minimum** number of rectangles by `VisibilityPartition.ts` (Lipski/Ohtsuki — concave vertices, chords between consecutive ones, maximum independent set through a bipartite matching and König, then the cuts). One `VisibilityZone` per rectangle, one fog modifier per zone.
 
-`VisibilityZoneArray.applyRequests()` diffs rather than rebuilds: a recomposition usually leaves most rectangles where they were. It is worth knowing that the partition is deterministic but not *stable*: painting one tile can change the chords the matching picks and reshuffle a whole connected component, so a small edit can still move many rectangles. What bounds it is that components are partitioned independently, so an edit never disturbs a disjoint area.
+`VisibilityZoneArray.applyRequests()` diffs rather than rebuilds: a recomposition usually leaves most rectangles where they were. It is worth knowing that the partition is deterministic but not _stable_: painting one tile can change the chords the matching picks and reshuffle a whole connected component, so a small edit can still move many rectangles. What bounds it is that components are partitioned independently, so an edit never disturbs a disjoint area.
 
 ### The older fog modifier wins
 
@@ -60,7 +60,7 @@ This is the single least obvious thing about the whole system, and it carried no
 
 **Warcraft III gives precedence to the fog modifier created first.** `udg_hideAll` — `FOG_OF_WAR_MASKED` over `GetWorldBounds()` — is created at init, so it is older than every zone that will ever be built, and it wins over all of them: the map stays black for good, whatever visible modifiers are created afterwards.
 
-That is why `RefreshHideAllVM()` exists. It destroys the world mask and creates it again, making it the *youngest* modifier and therefore the weakest, so everything created before it shows through. The legacy `VisibilityModifier` calls it from its own constructor, right after creating its rectangle; the compositor calls it at the end of a recomposition.
+That is why `RefreshHideAllVM()` exists. It destroys the world mask and creates it again, making it the _youngest_ modifier and therefore the weakest, so everything created before it shows through. The legacy `VisibilityModifier` calls it from its own constructor, right after creating its rectangle; the compositor calls it at the end of a recomposition.
 
 Two consequences to keep in mind when touching this:
 
@@ -106,20 +106,20 @@ Note for the Lua side: `typescript-to-lua` only shifts an index to Lua's 1 based
 
 ## Commands
 
-| Command | Alias | What it does |
-| --- | --- | --- |
-| `-createVisibility <typeLabel> [<brushSize> [<shape>]]` | `crv` | Paints tiles of the making level, two clicks or brush. `-crv u` erases. Without a parameter it explains what the old form became |
-| `-removeVisibilities [<levelId>]` | `remv` | Empties a level, tiles and old rectangles alike |
-| `-convertVisibilities <levelId>\|current\|c\|all` | `convv` | Turns a legacy level's rectangles into `visible` tiles, or every such level with `all`. Cannot be undone |
-| `-newVisibilityType <label> <visibilityTypeStart> <visibleTime> <maskedTime>` | `newvt` | A new periodic type. `visibilityTypeStart` is `visible\|v\|masked\|m` |
-| `-setVisibilityTypeLabel` / `-setVisibilityTypeAlias` | `setvtl` / `setvta` | Rename, alias |
-| `-setVisibilityTypeStart <label> <visibilityTypeStart>` | `setvts` | Which state the cycle starts on |
-| `-setVisibilityTypeTimes <label> <visibleTime> <maskedTime>` | `setvtt` | Both durations |
-| `-deleteVisibilityType <label> [--force]` | `delvt` | `--force` also removes the type's tiles from every level. Not undoable, which is why it is spelled out |
-| `-displayVisibilityTypes [<label>] [page]` | `dvt` | Lists the types |
-| `-debugVisibilityZones <boolean>` | `debvz` | Outlines the zones, and reports their count per type and the partition's duration |
-| `-setLevelResetVisibilities <boolean> [<levelId>]` | `setlrv` | Still truncates the composition stack. Largely superseded by painting `m` |
-| `-viewAll` / `-hideAll` | `va` / `ha` | Untouched: a cheat-tier override sitting above all of this |
+| Command                                                                       | Alias               | What it does                                                                                                                     |
+| ----------------------------------------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `-createVisibility <typeLabel> [<brushSize> [<shape>]]`                       | `crv`               | Paints tiles of the making level, two clicks or brush. `-crv u` erases. Without a parameter it explains what the old form became |
+| `-removeVisibilities [<levelId>]`                                             | `remv`              | Empties a level, tiles and old rectangles alike                                                                                  |
+| `-convertVisibilities <levelId>\|current\|c\|all`                             | `convv`             | Turns a legacy level's rectangles into `visible` tiles, or every such level with `all`. Cannot be undone                         |
+| `-newVisibilityType <label> <visibilityTypeStart> <visibleTime> <maskedTime>` | `newvt`             | A new periodic type. `visibilityTypeStart` is `visible\|v\|masked\|m`                                                            |
+| `-setVisibilityTypeLabel` / `-setVisibilityTypeAlias`                         | `setvtl` / `setvta` | Rename, alias                                                                                                                    |
+| `-setVisibilityTypeStart <label> <visibilityTypeStart>`                       | `setvts`            | Which state the cycle starts on                                                                                                  |
+| `-setVisibilityTypeTimes <label> <visibleTime> <maskedTime>`                  | `setvtt`            | Both durations                                                                                                                   |
+| `-deleteVisibilityType <label> [--force]`                                     | `delvt`             | `--force` also removes the type's tiles from every level. Not undoable, which is why it is spelled out                           |
+| `-displayVisibilityTypes [<label>]`                                           | `dvt`               | Lists the types                                                                                                                  |
+| `-debugVisibilityZones <boolean>`                                             | `debvz`             | Outlines the zones, and reports their count per type and the partition's duration                                                |
+| `-setLevelResetVisibilities <boolean> [<levelId>]`                            | `setlrv`            | Still truncates the composition stack. Largely superseded by painting `m`                                                        |
+| `-viewAll` / `-hideAll`                                                       | `va` / `ha`         | Untouched: a cheat-tier override sitting above all of this                                                                       |
 
 `-debvz` redraws at each recomposition, so it follows the brush too. It is what shows a maker what they are painting, since with `-va` on — which a maker almost always has — the fog itself shows them nothing.
 

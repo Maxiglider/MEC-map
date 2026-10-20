@@ -317,12 +317,12 @@ export const initExecuteCommandMake_visibility = () => {
         },
     })
 
-    //-displayVisibilityTypes(dvt) [<label>] [page]
+    //-displayVisibilityTypes(dvt) [<label>]
     registerCommand({
         name: 'displayVisibilityTypes',
         alias: ['dvt'],
         group,
-        argDescription: '[<label>] [page]',
+        argDescription: '[<label>]',
         description: 'Displays the visibility types of the game',
         cb: ({ cmd }, escaper) => {
             getUdgVisibilityTypes().displayPaginatedForPlayer(escaper.getPlayer(), cmd)

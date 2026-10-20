@@ -117,7 +117,7 @@ export class RegionArray extends BaseArray<Region> {
     }
 
     displayPaginatedForPlayer = (p: player, cmd: string) => {
-        const { searchTerms, pageNum } = handlePaginationArgs(cmd)
+        const { searchTerms } = handlePaginationArgs(cmd)
         const searchTerm = searchTerms.join(' ')
 
         // the ones whose label holds what was typed, alphabetically
@@ -129,7 +129,7 @@ export class RegionArray extends BaseArray<Region> {
         }
         matching.sort((a, b) => compareLabels(a.getLabel(), b.getLabel()))
 
-        if (!displayPaginated(p, 'Regions', linesOf(matching), pageNum, Constants.TERRAIN_DATA_DISPLAY_TIME)) {
+        if (!displayPaginated(p, 'Regions', linesOf(matching), Constants.TERRAIN_DATA_DISPLAY_TIME)) {
             Text.erP(p, searchTerm.length === 0 ? `no region for this level` : `no region matching "${searchTerm}"`)
         }
     }

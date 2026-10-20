@@ -1241,12 +1241,12 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-displayTerrains(dt) [<terrainLabel>] [page]   --> displays the characteristics of the terrains added by the maker(s)
+    //-displayTerrains(dt) [<terrainLabel>]   --> displays the characteristics of the terrains added by the maker(s)
     registerCommand({
         name: 'displayTerrains',
         alias: ['dt'],
         group,
-        argDescription: ' [<terrainLabel>] [page]',
+        argDescription: ' [<terrainLabel>]',
         description: 'Displays the characteristics of the terrains added by the maker(s)',
         cb: ({ cmd }, escaper) => {
             getUdgTerrainTypes().displayPaginatedForPlayer(escaper.getPlayer(), cmd)

@@ -342,24 +342,20 @@ export const initExecuteCommandMake_spawn_events = () => {
         },
     })
 
-    //-displayMonsterSpawnEvent(dmse) [<monsterSpawnLabel>|current|c|lvl<number>|<eventId>] [page]
+    //-displayMonsterSpawnEvent(dmse) [<monsterSpawnLabel>|current|c|lvl<number>|<eventId>]
     registerCommand({
         name: 'displayMonsterSpawnEvent',
         alias: ['dmse'],
         group,
-        argDescription: '[<monsterSpawnLabel>|current|c|lvl<number>|<eventId>] [page]',
+        argDescription: '[<monsterSpawnLabel>|current|c|lvl<number>|<eventId>]',
         description:
             "Displays monster spawn events - an eventId shows details, a label lists that spawn's events in your level, lvl<number> lists every event of that level's spawns, current/c is shorthand for your current making level, no param lists every event",
-        cb: ({ nbParam, param1, param2 }, escaper) => {
-            if (nbParam > 2) {
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam > 1) {
                 return USAGE
             }
 
-            if (nbParam >= 1 && IsPositiveInteger(param1)) {
-                if (nbParam > 1) {
-                    return USAGE
-                }
-
+            if (nbParam === 1 && IsPositiveInteger(param1)) {
                 const event = getUdgLevels().findMonsterSpawnEventById(S2I(param1))
                 if (event === null) {
                     Text.erP(escaper.getPlayer(), UNKNOWN_EVENT)
@@ -390,11 +386,6 @@ export const initExecuteCommandMake_spawn_events = () => {
                 }
             }
 
-            if (nbParam === 2 && !IsPositiveInteger(param2)) {
-                return USAGE
-            }
-            const pageNum = nbParam === 2 ? S2I(param2) : 1
-
             const matchingEvents: MonsterSpawnEvent[] = []
             const addEventsOf = (ms: MonsterSpawn) => {
                 ms.getEvents().forAll(event => {
@@ -422,7 +413,6 @@ export const initExecuteCommandMake_spawn_events = () => {
                     escaper.getPlayer(),
                     'Monster Spawn Events',
                     lines,
-                    pageNum,
                     Constants.TERRAIN_DATA_DISPLAY_TIME
                 )
             ) {

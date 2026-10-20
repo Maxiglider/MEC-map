@@ -114,9 +114,9 @@ class TypeList<T extends { label: string; alias: string; toText: () => string; t
 
     toJson = () => this.types.map(t => t.toJson())
 
-    /** -displayDoors / -displayKeys [<label>] [page] */
+    /** -displayDoors / -displayKeys [<label>] */
     displayPaginatedForPlayer = (p: player, cmd: string) => {
-        const { searchTerms, pageNum } = handlePaginationArgs(cmd)
+        const { searchTerms } = handlePaginationArgs(cmd)
         const searchTerm = searchTerms.join(' ')
 
         if (searchTerm.length !== 0) {
@@ -128,7 +128,7 @@ class TypeList<T extends { label: string; alias: string; toText: () => string; t
         }
 
         const title = this.kind === 'door' ? 'Doors' : 'Keys for doors'
-        if (!displayPaginated(p, title, linesOf(this.types), pageNum, Constants.TERRAIN_DATA_DISPLAY_TIME)) {
+        if (!displayPaginated(p, title, linesOf(this.types), Constants.TERRAIN_DATA_DISPLAY_TIME)) {
             Text.erP(p, `no ${this.kind} saved`)
         }
     }

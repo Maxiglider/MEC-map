@@ -73,12 +73,12 @@ export const initExecuteCommandMake = () => {
         },
     })
 
-    //-displayRegions(drs) [<regionLabel>] [page]
+    //-displayRegions(drs) [<regionLabel>]
     registerCommand({
         name: 'displayRegions',
         alias: ['drs'],
         group,
-        argDescription: '[<regionLabel>] [page]',
+        argDescription: '[<regionLabel>]',
         description: 'Displays the regions for this level',
         cb: ({ cmd }, escaper) => {
             escaper.getMakingLevel().regions.displayPaginatedForPlayer(escaper.getPlayer(), cmd)
