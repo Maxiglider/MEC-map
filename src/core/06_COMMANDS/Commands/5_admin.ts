@@ -20,6 +20,13 @@ import { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
 import { GetMirrorEscaper } from '../../04_STRUCTURES/Escaper/Escaper_functions'
 import { SaveLoad } from '../../04_STRUCTURES/Escaper/Escaper_StartCommands'
 import {
+    findGameConstantName,
+    GAME_CONSTANT_NAMES,
+    gameConstantDescriptionText,
+    gameConstantText,
+    setGameConstantFromText,
+} from '../../04_STRUCTURES/GameConstants/GameConstants'
+import {
     auditContactChunks,
     getContactChunkStats,
     getContactChunkTierSizes,
@@ -484,6 +491,52 @@ export const initExecuteCommandMax = () => {
             }
 
             return USAGE
+        },
+    })
+
+    //-setGameConstant(setgc) [<constant> [<value>|default]]   --> the constants of the game (saved by -smic)
+    registerCommand({
+        name: 'setGameConstant',
+        alias: ['setgc'],
+        group,
+        argDescription: '[<constant> [<value>|default]]',
+        description:
+            'The constants of the game. Without a param, tells every constant. With a constant alone, tells its value and what it does. "default" gives a constant back to the engine\'s own',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            const p = escaper.getPlayer()
+
+            if (nbParam === 0) {
+                displayPaginated(
+                    p,
+                    'Game constants',
+                    GAME_CONSTANT_NAMES.map(name => gameConstantText(name))
+                )
+                return true
+            }
+
+            if (nbParam > 2) {
+                return USAGE
+            }
+
+            const name = findGameConstantName(param1)
+
+            if (!name) {
+                Text.erP(p, 'unknown game constant "' + param1 + '"')
+                return true
+            }
+
+            if (nbParam === 1) {
+                Text.mkP(p, gameConstantText(name))
+                Text.P(p, gameConstantDescriptionText(name))
+                return true
+            }
+
+            if (!setGameConstantFromText(name, param2)) {
+                return USAGE
+            }
+
+            Text.mkP(p, gameConstantText(name))
+            return true
         },
     })
 

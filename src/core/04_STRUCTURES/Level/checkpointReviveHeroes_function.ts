@@ -4,8 +4,19 @@ import { getUdgEscapers, globals } from '../../../../globals'
 import { StopUnit } from '../../01_libraries/Basic_functions'
 import { ChangeAllTerrains } from '../../07_TRIGGERS/Triggers_to_modify_terrains/Change_all_terrains'
 import { Escaper } from '../Escaper/Escaper'
+import { getGameConstant } from '../GameConstants/GameConstants'
 import type { Level } from './Level'
 import { sameLevelProgression } from './LevelProgression'
+
+/**
+ * Whether the hero is taken back to the start: every one but the hero who finished the level, unless
+ * MEC_core.setForceReviveAtStart or -setGameConstant teleportWinnerAtEndOfLevels sends it too
+ */
+const isTakenToStart = (escaper: Escaper, revivingFinisher: Escaper | undefined, finished?: boolean) =>
+    escaper !== revivingFinisher ||
+    !finished ||
+    globals.forceReviveAtStart ||
+    getGameConstant('teleportWinnerAtEndOfLevels')
 
 export const checkPointReviveHeroes = (
     levelForRevining: Level,
@@ -22,7 +33,7 @@ export const checkPointReviveHeroes = (
                 SetUnitState(hero, UNIT_STATE_LIFE, GetUnitState(hero, UNIT_STATE_MAX_LIFE))
             }
 
-            if (escaper !== revivingFinisher || !finished || globals.forceReviveAtStart) {
+            if (isTakenToStart(escaper, revivingFinisher, finished)) {
                 const unit = escaper.getHero()
 
                 if (revivingFinisher && !sameLevelProgression(revivingFinisher, escaper)) {
@@ -58,7 +69,7 @@ export const checkPointReviveHeroes = (
 
     for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
         const escaper = getUdgEscapers().get(i)
-        if (escaper && (escaper !== revivingFinisher || !finished || globals.forceReviveAtStart)) {
+        if (escaper && isTakenToStart(escaper, revivingFinisher, finished)) {
             escaper.pause(false)
         }
     }

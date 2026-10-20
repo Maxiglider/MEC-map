@@ -13,6 +13,7 @@ import {
 } from '../../../../globals'
 import { jsonDecode } from '../../01_libraries/Basic_functions'
 import { Text } from '../../01_libraries/Text'
+import { gameConstantsFromJson } from '../../04_STRUCTURES/GameConstants/GameConstants'
 import {
     doorTypes,
     doorTypesFromJson,
@@ -179,6 +180,9 @@ export class LoadMapFromCache {
                         setFavouriteMinimap(gameData.gameData.favouriteMinimap)
                     }
                 }
+
+                //game constants
+                gameConstantsFromJson(gameData.gameConstants)
 
                 //terrain types MEC
                 if (gameData.terrainTypesMec) {

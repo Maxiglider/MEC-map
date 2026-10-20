@@ -12,6 +12,7 @@ import {
 } from '../../../../globals'
 import { jsonEncode } from '../../01_libraries/Basic_functions'
 import { Text } from '../../01_libraries/Text'
+import { gameConstantsToJson } from '../../04_STRUCTURES/GameConstants/GameConstants'
 import { doorTypes, keyForDoorTypes } from '../../04_STRUCTURES/KeyAndDoor/KeyAndDoorTypes'
 import { raceModeToJson } from '../../04_STRUCTURES/RaceMode/RaceMode'
 import { getFavouriteMinimap } from '../../04_STRUCTURES/TerrainSave/TerrainSaveMinimaps'
@@ -71,6 +72,9 @@ export class SaveMapInCache {
 
         //race mode, its death terrain by label
         jsonGameData.raceMode = raceModeToJson()
+
+        //game constants, only the ones set
+        jsonGameData.gameConstants = gameConstantsToJson()
 
         //visibility types, before the levels whose tiles reference them by label
         jsonGameData.visibilityTypes = getUdgVisibilityTypes().toJson()
