@@ -35,7 +35,7 @@ If yet another drawing style is given (a light track…), adapt `centre_line_pix
 
 ## The data written
 
-Each save is the format `TerrainSave.toJson()` writes and `TerrainSaveArray.newFromJson()` reads (`src/core/04_STRUCTURES/TerrainSave/`): `level: null`, `zone: null` (whole map), `originX/originY/width/height` of the tilepoint grid of `war3map.w3e` (241×241 from -15360 on mariokart, like its `barcelona` save), `terrainsUsed: [base, path]` and `capturedTerrain`, one `I2CustomBase64String` character per tilepoint (`0` base, `1` path), rows from the south.
+Each save is the format `TerrainSave.toJson()` writes and `TerrainSaveArray.newFromJson()` reads (`src/core/04_STRUCTURES/TerrainSave/`): `level: null`, `zone: null` (whole map), `originX/originY/width/height` of the tilepoint grid of `war3map.w3e` (241×241 from -15360 on mariokart, like its `barcelona` save), `terrainsUsed: [base, path]` and `capturedTerrain`, one `I2CustomBase64String` character per tilepoint (`0` base, `1` path), rows from the south: the plain format, which `decodeTerrainTiles` (`src/core/01_libraries/TerrainTilesString.ts`) still reads, MEC itself writing it shortened (`+<count><tile>`, `^<count>`, `:<tiles>`).
 
 ## History
 

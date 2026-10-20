@@ -6,6 +6,7 @@ import type { TerrainType } from 'core/04_STRUCTURES/TerrainType/TerrainType'
 import { getUdgTerrainTypes, globals } from '../../../../globals'
 import { arrayPush } from '../../01_libraries/Basic_functions'
 import { I2CustomBase64String } from '../../01_libraries/Functions_on_numbers'
+import { encodeTerrainTiles } from '../../01_libraries/TerrainTilesString'
 import { terrainHeightModifications } from '../../04_STRUCTURES/TerrainHeight/TerrainHeightModifications'
 import { logSmicStep } from './smicLog'
 
@@ -89,7 +90,9 @@ const GererOrdreTerrains = () => {
 }
 
 const SaveTerrain = (json: { [x: string]: any }) => {
-    const terrainTypesArr = MemoryHandler.getEmptyArray()
+    const terrainTypesArr = MemoryHandler.getEmptyArray<string>()
+    // the tiles of a row, counted on the first one: what a copy of the row below goes back by
+    let width = 0
 
     let y = globals.MAP_MIN_Y
     while (y <= globals.MAP_MAX_Y) {
@@ -98,10 +101,13 @@ const SaveTerrain = (json: { [x: string]: any }) => {
             arrayPush(terrainTypesArr, GetTerrainId(x, y))
             x = x + Constants.LARGEUR_CASE
         }
+        if (width === 0) {
+            width = terrainTypesArr.length
+        }
         y = y + Constants.LARGEUR_CASE
     }
 
-    json.terrainTypes = terrainTypesArr.join('')
+    json.terrainTypes = encodeTerrainTiles(terrainTypesArr, width)
     MemoryHandler.destroyArray(terrainTypesArr)
 
     logSmicStep('terrain saved')
