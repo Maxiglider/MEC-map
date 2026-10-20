@@ -51,7 +51,8 @@ import {
  * The skills of the race mode, Mario Kart style: a banana laid behind the hero, a shell thrown in front of it, a shield
  * around it. Each a Warcraft III ability of the map, given to every hero while the race mode is played: 'Aban' for
  * the banana and 'Ashe' for the shell while their monster is set, 'Aref' for the shield. Each its own cooldown, the
- * shield's being skillDefenseCooldown, started at the "Go!" of each race start and again at each use of that skill.
+ * shield's being skillDefenseCooldown, started at the "Go!" of each race start and again at each use of that skill -
+ * but the shield's, ready at the "Go!".
  * The banana and the shell only while the hero slides, alive; the shield while it is alive.
  *
  * A passive shield, the ability 'Apsd', sharing the reflect cooldown, is raised for skillPassiveShieldDuration by
@@ -103,10 +104,6 @@ const WAITING_FOR_COUNTDOWN_COOLDOWN = 3600
 
 const SHIELD_MODEL = 'Abilities\\Spells\\Human\\ManaShield\\ManaShieldCaster.mdl'
 const PASSIVE_SHIELD_MODEL = 'Abilities\\Spells\\NightElf\\TrueshotAura\\TrueshotAura.mdl'
-/** Over a hero whose shield expired while the defense cooldown still runs: it can be killed again */
-const VULNERABLE_MODEL = 'Abilities\\Spells\\NightElf\\FaerieFire\\FaerieFireTarget.mdl'
-/** How high over the ground the vulnerability is shown, over the head of the hero as the art of Faerie Fire is */
-const VULNERABLE_EFFECT_HEIGHT = 220
 const SHIELD_SOUND = 'Abilities\\Spells\\Human\\ManaShield\\ManaShieldCaster1.flac'
 /** In milliseconds */
 const SHIELD_SOUND_DURATION = 2000
@@ -221,7 +218,7 @@ export const resetRaceSkills = () => {
 
         resetState(states[i])
         lowerShield(i)
-        hideVulnerability(i)
+        hideReadyProtection(i)
 
         const escaper = getUdgEscapers().get(i)
         const hero = escaper?.getHero()
@@ -297,7 +294,8 @@ const showWaitingCooldown = (hero: unit, ability: RaceAbility) => {
         return
     }
 
-    const cooldown = getCooldownOf(getSkillOf(ability))
+    const skill = getSkillOf(ability)
+    const cooldown = isReadyAtGo(skill) ? 0 : getCooldownOf(skill)
 
     showCooldown(hero, getAbilityId(ability), countdown.length + cooldown, countdown.timer.remaining + cooldown)
 }
@@ -352,7 +350,6 @@ const setReady = (escaperId: number, skill: RaceSkill) => {
     state.cooldownTimers[skill]?.destroy()
     state.cooldownTimers[skill] = undefined
     state.isReady[skill] = !!escaper
-    skill === 'reflect' && hideVulnerability(escaperId)
 
     if (escaper) {
         for (const ability of getAbilitiesOf(skill)) {
@@ -380,7 +377,10 @@ const startCooldown = (escaper: Escaper, skill: RaceSkill, waited = 0) => {
     }
 }
 
-/** The race starts: every hero waits for each of its skills */
+/** The defense, the shields, is ready at the "Go!": its cooldown only starts as a shield is raised */
+const isReadyAtGo = (skill: RaceSkill) => skill === 'reflect'
+
+/** The race starts: every hero waits for each of its skills, but the ones ready at once (isReadyAtGo) */
 export const startRaceSkillCooldowns = () => {
     const waited = countdown?.length ?? 0
 
@@ -393,7 +393,7 @@ export const startRaceSkillCooldowns = () => {
             resetState(getState(i))
 
             for (const skill of SKILLS) {
-                startCooldown(escaper, skill, waited)
+                isReadyAtGo(skill) ? setReady(i, skill) : startCooldown(escaper, skill, waited)
             }
         }
     }
@@ -508,61 +508,42 @@ const lowerShield = (escaperId: number) => {
 }
 
 /**
- * Over the heroes whose shield expired while the defense cooldown still runs, until it ends: they can be killed
- * again, and every player sees it. Made on every machine as a handle is game state, each moving it to where it sees
- * the hero.
+ * Around the heroes whose passive shield is ready (isPassiveShieldReady), the model of that shield: they are protected,
+ * and every player sees it. Shown and hidden from synced state, on every machine as a handle is game state, each moving
+ * it to where it sees the hero.
  */
-const vulnerabilityEffects: { [escaperId: number]: effect | undefined } = {}
+const readyProtectionEffects: { [escaperId: number]: effect | undefined } = {}
 
-const hideVulnerability = (escaperId: number) => {
-    const vulnerabilityEffect = vulnerabilityEffects[escaperId]
+const hideReadyProtection = (escaperId: number) => {
+    const readyProtectionEffect = readyProtectionEffects[escaperId]
 
-    if (vulnerabilityEffect) {
-        vulnerabilityEffects[escaperId] = undefined
-        hideAndDestroyEffect(vulnerabilityEffect)
+    if (readyProtectionEffect) {
+        readyProtectionEffects[escaperId] = undefined
+        hideAndDestroyEffect(readyProtectionEffect)
     }
 }
 
-/** A shield expired: the hero is shown vulnerable while the defense cooldown runs */
-const showVulnerability = (escaper: Escaper) => {
-    const escaperId = escaper.getId()
-
-    if (vulnerabilityEffects[escaperId] || !states[escaperId]?.cooldownTimers['reflect'] || !escaper.isAlive()) {
-        return
-    }
-
-    vulnerabilityEffects[escaperId] = AddSpecialEffect(VULNERABLE_MODEL, escaper.getHeroX(), escaper.getHeroY())
-    moveVulnerability(escaper)
-}
-
-/** Over the head of the hero where this machine sees it: only a picture */
-const moveVulnerability = (escaper: Escaper) => {
-    const vulnerabilityEffect = vulnerabilityEffects[escaper.getId()]
-
-    vulnerabilityEffect &&
-        BlzSetSpecialEffectPosition(
-            vulnerabilityEffect,
-            escaper.getHeroX(),
-            escaper.getHeroY(),
-            escaper.getHeroZ() + VULNERABLE_EFFECT_HEIGHT
-        )
-}
-
-/** Each vulnerability follows its hero; a hero dead or gone is no longer shown vulnerable */
-const moveVulnerabilities = () => {
+/** Each ready protection shown or hidden as the passive shield is ready or not, and following its hero */
+const refreshReadyProtections = () => {
     for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
-        if (!vulnerabilityEffects[i]) {
+        if (!isPassiveShieldReady(i)) {
+            hideReadyProtection(i)
             continue
         }
 
         const escaper = getUdgEscapers().get(i)
 
-        if (!escaper || !escaper.getHero() || !escaper.isAlive()) {
-            hideVulnerability(i)
+        if (!escaper) {
             continue
         }
 
-        moveVulnerability(escaper)
+        const x = escaper.getHeroX()
+        const y = escaper.getHeroY()
+        const readyProtectionEffect = readyProtectionEffects[i] ?? AddSpecialEffect(PASSIVE_SHIELD_MODEL, x, y)
+
+        readyProtectionEffects[i] = readyProtectionEffect
+        // where this machine sees the hero: only a picture
+        readyProtectionEffect && BlzSetSpecialEffectPosition(readyProtectionEffect, x, y, escaper.getHeroZ())
     }
 }
 
@@ -575,7 +556,6 @@ const raiseShield = (escaper: Escaper, kind: RaceShieldKind) => {
     const duration = kind === 'reflect' ? getRaceSkillReflectShieldDuration() : getRaceSkillPassiveShieldDuration()
 
     lowerShield(escaperId)
-    hideVulnerability(escaperId)
     setRaceShielded(escaperId, kind)
     shields[escaperId] = {
         kind,
@@ -584,11 +564,7 @@ const raiseShield = (escaper: Escaper, kind: RaceShieldKind) => {
             escaper.getHeroX(),
             escaper.getHeroY()
         ),
-        // expired, while the defense cooldown it started still runs: the hero is vulnerable again
-        timer: createTimer(duration, false, () => {
-            lowerShield(escaperId)
-            showVulnerability(escaper)
-        }),
+        timer: createTimer(duration, false, () => lowerShield(escaperId)),
     }
     kind === 'reflect' && escaper.runSoundOnHero(SHIELD_SOUND, SHIELD_SOUND_DURATION)
 }
@@ -1249,7 +1225,7 @@ export const initRaceSkills = () => {
     createTimer(ABILITIES_REFRESH_PERIOD, true, refreshAbilities)
     createTimer(MEETING_PERIOD, true, () => {
         checkShields()
-        moveVulnerabilities()
+        refreshReadyProtections()
         checkSkillObjectsMeeting()
     })
 }
