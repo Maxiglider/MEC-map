@@ -1231,7 +1231,7 @@ export const initRaceSkills = () => {
     setRacePassiveShield({ isReady: isPassiveShieldReady, raise: raisePassiveShield })
 
     createEvent({
-        events: [t => TriggerRegisterAnyUnitEventBJ(t, EVENT_PLAYER_UNIT_SPELL_EFFECT)],
+        events: [t => TriggerRegisterAnyUnitEventBJ(t, EVENT_PLAYER_UNIT_SPELL_CHANNEL)],
         actions: [onSkillCast],
     })
 
