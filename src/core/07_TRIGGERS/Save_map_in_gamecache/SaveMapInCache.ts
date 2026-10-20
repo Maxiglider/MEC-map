@@ -18,7 +18,7 @@ import { raceModeToJson } from '../../04_STRUCTURES/RaceMode/RaceMode'
 import { getFavouriteMinimap } from '../../04_STRUCTURES/TerrainSave/TerrainSaveMinimaps'
 import { Gravity } from '../Slide_and_CheckTerrain_triggers/Gravity'
 import { PushTerrainDataIntoJson } from './Save_terrain'
-import { logSmicStep, smicLog } from './smicLog'
+import { logSmicStep, smicLevelPartsText, smicLog, startSmicSteps } from './smicLog'
 
 export class SaveMapInCache {
     public static lastSaveFile = ''
@@ -93,7 +93,7 @@ export class SaveMapInCache {
 
         //save levels
         jsonGameData.levels = getUdgLevels().toJson()
-        logSmicStep('levels saved')
+        logSmicStep('levels saved', smicLevelPartsText())
 
         //terrain saves
         jsonGameData.terrainSaves = getUdgTerrainSaves().toJson()
@@ -106,6 +106,7 @@ export class SaveMapInCache {
 
         const output = jsonEncode(objData)
         MemoryHandler.destroyObject(objData)
+        logSmicStep('JSON encoded')
 
         return output
     }
@@ -139,20 +140,22 @@ export class SaveMapInCache {
             const startTime = os.clock()
 
             smicLog.quiet = quiet
+            startSmicSteps()
             try {
                 SaveMapInCache.smicStringObj.str = MemoryHandler.withLocalTables(() =>
                     SaveMapInCache.gameAsJsonString(withTerrain)
                 )
+                fileName =
+                    fileName || Constants.MEC_SMIC_DATA_FILE_DATE_TPL.replace('[date]', os.date('%Y-%m-%d_%H-%M-%S'))
+
+                SaveLoad.saveFile(fileName, p, SaveMapInCache.smicStringObj.str, false)
+
+                SaveMapInCache.lastSaveFile = fileName
+
+                logSmicStep('saving game data to file "' + fileName + '" done')
             } finally {
                 smicLog.quiet = false
             }
-            fileName = fileName || Constants.MEC_SMIC_DATA_FILE_DATE_TPL.replace('[date]', os.date('%Y-%m-%d_%H-%M-%S'))
-
-            SaveLoad.saveFile(fileName, p, SaveMapInCache.smicStringObj.str, false)
-
-            SaveMapInCache.lastSaveFile = fileName
-
-            !quiet && Text.A('saving game data to file "' + fileName + '" done')
 
             const time = os.clock() - startTime
 

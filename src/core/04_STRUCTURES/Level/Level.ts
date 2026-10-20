@@ -11,6 +11,7 @@ import { getUdgEscapers, getUdgLevels, getUdgTerrainTypes } from '../../../../gl
 import { DefineDrawLineType, DrawLine } from '../../01_libraries/Draw_lines'
 import { createDiagonalRegions } from '../../01_libraries/Regions_functions'
 import { ChangeTerrainType } from '../../07_TRIGGERS/Modify_terrain_Functions/Modify_terrain_functions'
+import { timeSmicLevelPart } from '../../07_TRIGGERS/Save_map_in_gamecache/smicLog'
 import { refreshStartZoneHints } from '../../08_GAME/Init_game/Start_zone_hints'
 import { MecHookArray } from '../../API/MecHookArray'
 import type { CasterType } from '../Caster/CasterType'
@@ -578,6 +579,7 @@ export class Level {
         getUdgLevels().refreshVisibilities()
     }
 
+    // each part timed, the -smic telling which take long
     toJson = () => {
         const json = MemoryHandler.getEmptyObject<any>()
 
@@ -593,48 +595,48 @@ export class Level {
         json.nbLives = this.getNbLives()
 
         //start
-        json.start = this.getStart()?.toJson()
+        json.start = timeSmicLevelPart('start', () => this.getStart()?.toJson())
 
         //end
-        json.end = this.getEnd()?.toJson()
+        json.end = timeSmicLevelPart('end', () => this.getEnd()?.toJson())
 
         //tpForEnd
-        json.tpForEnd = this.getTpForEnd()?.toJson()
+        json.tpForEnd = timeSmicLevelPart('tpForEnd', () => this.getTpForEnd()?.toJson())
 
         //visibilities
-        json.visibilities = this.visibilities.toJson()
-        json.visibilityTiles = this.visibilityTiles.toJson()
+        json.visibilities = timeSmicLevelPart('visibilities', () => this.visibilities.toJson())
+        json.visibilityTiles = timeSmicLevelPart('visibilityTiles', () => this.visibilityTiles.toJson())
         json.resetVisiblitiesAtStart = this.resetVisiblitiesAtStart
 
         //monsters
-        json.monsters = this.monsters.toJson()
+        json.monsters = timeSmicLevelPart('monsters', () => this.monsters.toJson())
 
         //monsterSpawns
-        json.monsterSpawns = this.monsterSpawns.toJson()
+        json.monsterSpawns = timeSmicLevelPart('monsterSpawns', () => this.monsterSpawns.toJson())
 
         //meteors
-        json.meteors = this.meteors.toJson()
+        json.meteors = timeSmicLevelPart('meteors', () => this.meteors.toJson())
 
         //clearMobs
-        json.clearMobs = this.clearMobs.toJson()
+        json.clearMobs = timeSmicLevelPart('clearMobs', () => this.clearMobs.toJson())
 
         //portalMobs
-        json.portalMobs = this.portalMobs.toJson()
+        json.portalMobs = timeSmicLevelPart('portalMobs', () => this.portalMobs.toJson())
 
         //key and door pairs
-        json.keyAndDoors = this.keyAndDoors.toJson()
+        json.keyAndDoors = timeSmicLevelPart('keyAndDoors', () => this.keyAndDoors.toJson())
 
         //text tags
-        json.textTags = this.textTags.toJson()
+        json.textTags = timeSmicLevelPart('textTags', () => this.textTags.toJson())
 
         //circleMobs
-        json.circleMobs = this.circleMobs.toJson()
+        json.circleMobs = timeSmicLevelPart('circleMobs', () => this.circleMobs.toJson())
 
         //staticSlides
-        json.staticSlides = this.staticSlides.toJson()
+        json.staticSlides = timeSmicLevelPart('staticSlides', () => this.staticSlides.toJson())
 
         //regions
-        json.regions = this.regions.toJson()
+        json.regions = timeSmicLevelPart('regions', () => this.regions.toJson())
 
         return json
     }
