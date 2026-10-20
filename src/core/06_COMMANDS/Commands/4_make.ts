@@ -25,6 +25,7 @@ import { MonsterNoMove } from '../../04_STRUCTURES/Monster/MonsterNoMove'
 import { MonsterSimplePatrol } from '../../04_STRUCTURES/Monster/MonsterSimplePatrol'
 import { PORTAL_MOB_MAX_FREEZE_DURATION } from '../../04_STRUCTURES/Monster_properties/PortalMob'
 import { TEXT_TAG_MAX_SIZE, TEXT_TAG_MIN_SIZE } from '../../04_STRUCTURES/TextTag/LevelTextTag'
+import { setSlideTurnDebugEnabled } from '../../Async_slide/SlideTurnDebug'
 import { CmdParam, deprecatedForMonsterPicking, parseText, USAGE } from '../Helpers/Command_functions'
 import { adaptMonstersImmolation, snapPatrolsToSlideOffsetMap, snapPointToSlide } from '../Helpers/commands-helpers'
 
@@ -864,6 +865,48 @@ export const initExecuteCommandMake = () => {
             }
 
             Text.mkP(escaper.getPlayer(), `debugRegions ${S2B(param1) ? 'on' : 'off'}`)
+            return true
+        },
+    })
+
+    // -debugCollisions
+    registerCommand({
+        name: 'debugCollisions',
+        alias: ['debc'],
+        group,
+        argDescription: '<boolean>',
+        description:
+            'Enable of debug collisions for yourself. Shows collisions circles around units, and the hitboxes of the immobile monsters in green.',
+        cb: ({ param1, nbParam }, escaper) => {
+            if (nbParam !== 1 || !IsBoolString(param1)) {
+                return USAGE
+            }
+
+            escaper.setDisplayCollisionLandmarks(S2B(param1))
+            Text.mkP(escaper.getPlayer(), `Debug collisions ${S2B(param1) ? 'enabled' : 'disabled'}`)
+
+            return true
+        },
+    })
+
+    // -debugSlideInertia
+    registerCommand({
+        name: 'debugSlideInertia',
+        alias: ['debsi'],
+        group,
+        argDescription: '<boolean>',
+        description:
+            'Shows two rays from your sliding hero, 700 long, the acceleration degrees of -physicalTurn times the inertia on each side of where it heads: ' +
+            'how far your hero turns from no rotation before reaching its maximum rotation speed. Red while your cursor is between them, green otherwise, none while your cursor is not known. ' +
+            'Only you see them. Nothing is shown while -legacySlideInertia is on.',
+        cb: ({ param1, nbParam }, escaper) => {
+            if (nbParam !== 1 || !IsBoolString(param1)) {
+                return USAGE
+            }
+
+            setSlideTurnDebugEnabled(escaper.getId(), S2B(param1))
+            Text.mkP(escaper.getPlayer(), `Debug slide inertia ${S2B(param1) ? 'enabled' : 'disabled'}`)
+
             return true
         },
     })
