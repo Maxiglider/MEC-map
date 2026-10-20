@@ -63,6 +63,9 @@ export const encodeTerrainTiles = (tiles: string[], width: number): string => {
     return parts.join('')
 }
 
+/** Whether a string is one of encodeTerrainTiles, not one character per tile: it starts with an element */
+export const isShortenedTerrainTiles = (encoded: string) => isMarker(encoded.substring(0, 1))
+
 /** The tiles of a string of encodeTerrainTiles, or of one character per tile */
 export const decodeTerrainTiles = (encoded: string, width: number): string[] => {
     const tiles: string[] = []

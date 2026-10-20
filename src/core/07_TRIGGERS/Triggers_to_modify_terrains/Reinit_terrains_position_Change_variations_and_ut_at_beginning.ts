@@ -6,6 +6,7 @@ import { globals } from '../../../../globals'
 import { createTimer } from '../../../Utils/mapUtils'
 import { ChangeTerrainType } from '../Modify_terrain_Functions/Modify_terrain_functions'
 import { AddNewTerrain } from '../Modify_terrain_Functions/Terrain_functions'
+import { cacheMapTerrain } from '../Save_map_in_gamecache/Save_terrain'
 
 const initReinitTerrainsPositions = () => {
     let TERRAIN_SAVE: (TerrainType | null)[] = []
@@ -17,6 +18,9 @@ const initReinitTerrainsPositions = () => {
             let y = globals.MAP_MIN_Y
 
             let terrainType: number
+            // the terrain of the -smic, cached from these tiles
+            const tileTerrainTypeIds: number[] = []
+            let width = 0
 
             while (y <= globals.MAP_MAX_Y) {
                 let x = globals.MAP_MIN_X
@@ -29,12 +33,18 @@ const initReinitTerrainsPositions = () => {
                     ChangeTerrainType(x, y, terrainType, true)
                     //sauvegarde du terrain
                     TERRAIN_SAVE[terrainSave_id] = TerrainTypeId2TerrainType(terrainType)
+                    tileTerrainTypeIds[terrainSave_id] = terrainType
                     terrainSave_id = terrainSave_id + 1
                     x = x + Constants.LARGEUR_CASE
                 }
 
+                if (width === 0) {
+                    width = terrainSave_id
+                }
                 y = y + Constants.LARGEUR_CASE
             }
+
+            cacheMapTerrain(tileTerrainTypeIds, width)
         })
     }
 

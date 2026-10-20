@@ -1,4 +1,6 @@
 import { Constants } from 'core/01_libraries/Constants'
+import { getRealTerrainTypeId } from '../../04_STRUCTURES/TerrainType/TerrainBurn/BurningTiles'
+import { invalidateMapTerrainCache, isMapTerrainCached } from '../Save_map_in_gamecache/MapTerrainCache'
 import { CanUseTerrain } from './Terrain_functions'
 
 export const GetNbCaseBetween = (minX: number, minY: number, maxX: number, maxY: number): number => {
@@ -12,7 +14,15 @@ export const ChangeTerrainType = (x: number, y: number, terrainTypeId: number, f
     }
 
     if (doUpdate) {
+        // a fire or a race start's countdown leaves the real terrain under it as it was, and the -smic one cached
+        const isCached = isMapTerrainCached()
+        const realTerrainTypeIdBefore = isCached ? getRealTerrainTypeId(x, y) : 0
+
         SetTerrainType(x, y, terrainTypeId, -1, 1, 0)
+
+        if (isCached && getRealTerrainTypeId(x, y) !== realTerrainTypeIdBefore) {
+            invalidateMapTerrainCache()
+        }
     }
 }
 

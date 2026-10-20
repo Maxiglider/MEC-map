@@ -3,7 +3,7 @@ import { Constants } from 'core/01_libraries/Constants'
 import { getUdgTerrainSaves, getUdgTerrainTypes, globals } from '../../../../globals'
 import { Ascii2String } from '../../01_libraries/Ascii'
 import { I2CustomBase64String } from '../../01_libraries/Functions_on_numbers'
-import { decodeTerrainTiles, encodeTerrainTiles } from '../../01_libraries/TerrainTilesString'
+import { decodeTerrainTiles, encodeTerrainTiles, isShortenedTerrainTiles } from '../../01_libraries/TerrainTilesString'
 import { ChangeTerrainType } from '../../07_TRIGGERS/Modify_terrain_Functions/Modify_terrain_functions'
 import { TerrainTypeMax } from '../../07_TRIGGERS/Modify_terrain_Functions/Terrain_type_max'
 import type { Level } from '../Level/Level'
@@ -33,6 +33,12 @@ export class TerrainSave {
     private originY = 0
     private width = 0
     private height = 0
+
+    /**
+     * capturedTerrain as the game data gave it, shortened, with the terrain types its characters index: written again as
+     * it is by toJson until the terrain is captured again, instead of encoding every tile at each -smic
+     */
+    private capturedTerrainJsonCache: { capturedTerrain: string; terrainTypes: TerrainType[] } | undefined = undefined
 
     private previousTerrain: TerrainType[] | null = null
     private applied = false
@@ -202,6 +208,7 @@ export class TerrainSave {
         this.width = newWidth
         this.height = newHeight
         this.capturedTerrain = newCapturedTerrain
+        this.capturedTerrainJsonCache = undefined
     }
 
     apply = (): boolean => {
@@ -268,6 +275,7 @@ export class TerrainSave {
         terrainsUsed: string[] | undefined
     ) => {
         const newCapturedTerrain: TerrainType[] = []
+        let newCapturedTerrainJsonCache: typeof this.capturedTerrainJsonCache = undefined
 
         const getTerrainTypeFromAsciiString = (terrainTypeAsciiString: string): TerrainType => {
             const terrainTypeId = TerrainTypeMax.TerrainTypeAsciiString2TerrainTypeId(terrainTypeAsciiString)
@@ -284,8 +292,10 @@ export class TerrainSave {
             }
 
             const terrainTypeByChar: { [char: string]: TerrainType } = {}
+            const terrainTypesUsed: TerrainType[] = []
             for (let i = 0; i < terrainsUsed.length; i++) {
-                terrainTypeByChar[I2CustomBase64String(i)] = getTerrainTypeFromAsciiString(terrainsUsed[i])
+                terrainTypesUsed[i] = getTerrainTypeFromAsciiString(terrainsUsed[i])
+                terrainTypeByChar[I2CustomBase64String(i)] = terrainTypesUsed[i]
             }
 
             const chars = decodeTerrainTiles(capturedTerrain, width)
@@ -297,6 +307,11 @@ export class TerrainSave {
                 }
                 newCapturedTerrain[i] = terrainType
             }
+
+            // one character per tile, as before, is shortened by the next -smic, then cached when loaded again
+            newCapturedTerrainJsonCache = isShortenedTerrainTiles(capturedTerrain)
+                ? { capturedTerrain, terrainTypes: terrainTypesUsed }
+                : undefined
         } else {
             for (let i = 0; i < capturedTerrain.length; i++) {
                 newCapturedTerrain[i] = getTerrainTypeFromAsciiString(capturedTerrain[i])
@@ -308,6 +323,7 @@ export class TerrainSave {
         this.width = width
         this.height = height
         this.capturedTerrain = newCapturedTerrain
+        this.capturedTerrainJsonCache = newCapturedTerrainJsonCache
     }
 
     // Used by TerrainSaveArray.newFromJson - registers each reconstructed event (re-hooks level conditions).
@@ -326,6 +342,14 @@ export class TerrainSave {
         output.originY = this.originY
         output.width = this.width
         output.height = this.height
+
+        const cache = this.capturedTerrainJsonCache
+        if (cache !== undefined) {
+            output.terrainsUsed = cache.terrainTypes.map(terrainType => Ascii2String(terrainType.getTerrainTypeId()))
+            output.capturedTerrain = cache.capturedTerrain
+            output.events = this.events.toJson()
+            return output
+        }
 
         // Like the map terrain of the smic (Save_terrain.ts): the terrain types used, in the order they first appear,
         // and one custom base64 character per tile giving its index among them, shortened by encodeTerrainTiles - a

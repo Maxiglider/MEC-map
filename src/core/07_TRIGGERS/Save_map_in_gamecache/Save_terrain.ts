@@ -8,6 +8,7 @@ import { arrayPush } from '../../01_libraries/Basic_functions'
 import { I2CustomBase64String } from '../../01_libraries/Functions_on_numbers'
 import { encodeTerrainTiles } from '../../01_libraries/TerrainTilesString'
 import { terrainHeightModifications } from '../../04_STRUCTURES/TerrainHeight/TerrainHeightModifications'
+import { getMapTerrainCache, setMapTerrainCache, type MapTerrainCache } from './MapTerrainCache'
 import { logSmicStep } from './smicLog'
 
 let terrainTypeIds: number[] = []
@@ -39,10 +40,7 @@ const SaveMapDimensionsAndCenterOffset = (json: { [x: string]: any }) => {
 }
 
 //crée si besoin une nouvelle instance dans le tableau et retourne l'id de cet élément de tableau
-const GetTerrainId = (x: number, y: number): string => {
-    // a burning tile is saved as the slide it really is: the fire is not part of the map
-    let terrainTypeId = getRealTerrainTypeId(x, y)
-
+const GetTerrainId = (terrainTypeId: number): string => {
     for (let i = 0; i < nbTerrainTypesUsed; i++) {
         if (terrainTypeId === terrainTypeIds[i]) {
             return I2CustomBase64String(i)
@@ -89,8 +87,9 @@ const GererOrdreTerrains = () => {
     }
 }
 
-const SaveTerrain = (json: { [x: string]: any }) => {
-    const terrainTypesArr = MemoryHandler.getEmptyArray<string>()
+/** The terrain type id of each tile, rows from the south, and how many tiles a row has */
+const readMapTerrainTypeIds = () => {
+    const tileTerrainTypeIds: number[] = []
     // the tiles of a row, counted on the first one: what a copy of the row below goes back by
     let width = 0
 
@@ -98,17 +97,73 @@ const SaveTerrain = (json: { [x: string]: any }) => {
     while (y <= globals.MAP_MAX_Y) {
         let x = globals.MAP_MIN_X
         while (x <= globals.MAP_MAX_X) {
-            arrayPush(terrainTypesArr, GetTerrainId(x, y))
+            // a burning tile is saved as the slide it really is: the fire is not part of the map
+            tileTerrainTypeIds.push(getRealTerrainTypeId(x, y))
             x = x + Constants.LARGEUR_CASE
         }
         if (width === 0) {
-            width = terrainTypesArr.length
+            width = tileTerrainTypeIds.length
         }
         y = y + Constants.LARGEUR_CASE
     }
 
-    json.terrainTypes = encodeTerrainTiles(terrainTypesArr, width)
-    MemoryHandler.destroyArray(terrainTypesArr)
+    return { tileTerrainTypeIds, width }
+}
+
+/**
+ * Caches the terrain of the map as the -smic writes it (MapTerrainCache), from the terrain type id of each tile, rows
+ * from the south, width tiles a row. Also given them by ReinitTerrainsPositions at the start, which reads them anyway.
+ */
+export const cacheMapTerrain = (tileTerrainTypeIds: number[], width: number) => {
+    GererOrdreTerrains()
+    const orderedTerrainTypeIds = terrainTypeIds.slice(0, nbTerrainTypesUsed)
+
+    const chars: string[] = []
+    for (let i = 0; i < tileTerrainTypeIds.length; i++) {
+        chars[i] = GetTerrainId(tileTerrainTypeIds[i])
+    }
+
+    setMapTerrainCache({
+        orderedTerrainTypeIds,
+        terrainTypeIds: terrainTypeIds.slice(0, nbTerrainTypesUsed),
+        terrainTypes: encodeTerrainTiles(chars, width),
+    })
+}
+
+/** Whether the terrain types ordered now are the ones the cache was made with */
+const isCacheOfThisOrder = (cache: MapTerrainCache) => {
+    GererOrdreTerrains()
+
+    if (cache.orderedTerrainTypeIds.length !== nbTerrainTypesUsed) {
+        return false
+    }
+
+    for (let i = 0; i < nbTerrainTypesUsed; i++) {
+        if (cache.orderedTerrainTypeIds[i] !== terrainTypeIds[i]) {
+            return false
+        }
+    }
+
+    return true
+}
+
+const SaveTerrain = (json: { [x: string]: any }) => {
+    let cache = getMapTerrainCache()
+
+    if (cache === undefined || !isCacheOfThisOrder(cache)) {
+        const { tileTerrainTypeIds, width } = readMapTerrainTypeIds()
+        cacheMapTerrain(tileTerrainTypeIds, width)
+        cache = getMapTerrainCache()!
+        logSmicStep('terrain read')
+    } else {
+        logSmicStep('terrain taken from its cache')
+    }
+
+    // the terrain types its characters index, which SaveTerrainsUsed lists
+    terrainTypeIds = cache.terrainTypeIds.slice()
+    nbTerrainTypesUsed = terrainTypeIds.length
+
+    json.terrainTypes = cache.terrainTypes
 
     logSmicStep('terrain saved')
 }
@@ -147,8 +202,7 @@ const TERRAIN_FORMAT_VERSION = 2
 export const PushTerrainDataIntoJson = (json: { [x: string]: any }) => {
     json.formatVersion = TERRAIN_FORMAT_VERSION
     json.mainTileset = getUdgTerrainTypes().getMainTileset()
-    GererOrdreTerrains()
-    SaveTerrain(json) //2 MB leak
+    SaveTerrain(json)
     SaveTerrainsUsed(json)
     SaveMapDimensionsAndCenterOffset(json)
     json.terrainHeightModifications = terrainHeightModifications.toJson()
