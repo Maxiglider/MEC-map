@@ -98,7 +98,7 @@ Per level, `json.visibilityTiles` — not the tiles but the rectangles they part
 ]
 ```
 
-`newFromJson()` expands them back into tiles, which stay the runtime source of truth. The old `json.visibilities` is written and read exactly as before, beside it.
+`newFromJson()` expands them back into tiles, which stay the runtime source of truth. The rectangles themselves are kept as what `toJson()` writes until a tile of the level changes: partitioning the tens of thousands of tiles of a few large levels took most of a `-smic` (about 260 ms out of 380 on mariokart). Once a tile changes, the next `-smic` partitions again and keeps that result. The old `json.visibilities` is written and read exactly as before, beside it.
 
 `mec-smic-loader` needs no change: it re-injects the JSON verbatim (see [SMIC_PIPELINE.md](./SMIC_PIPELINE.md)).
 

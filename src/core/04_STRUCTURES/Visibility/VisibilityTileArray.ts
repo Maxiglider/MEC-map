@@ -23,6 +23,10 @@ type TileBox = {
  * The serialized form is not the tiles but the rectangles they partition into, grouped by type: far smaller, and the
  * compositor wants rectangles anyway.
  */
+
+/** The rectangles of one type, as toJson writes them */
+type RectsOfType = { visibilityType: VisibilityType; rects: number[][] }
+
 export class VisibilityTileArray {
     private types: { [index: number]: VisibilityType | undefined } = {}
     private nbTiles = 0
@@ -30,6 +34,12 @@ export class VisibilityTileArray {
     private box: TileBox = { minTx: 0, minTy: 0, maxTx: -1, maxTy: -1 }
     /** Deletions can only ever leave the box too wide, which costs a wider sweep but never a wrong result */
     private boxDirty = false
+
+    /**
+     * The rectangles toJson writes, kept until a tile changes: partitioning tens of thousands of tiles took most of a
+     * -smic. Given by the game data the tiles were loaded from, or by the last partition.
+     */
+    private jsonCache: RectsOfType[] | undefined = undefined
 
     isEmpty = () => this.nbTiles === 0
 
@@ -50,6 +60,7 @@ export class VisibilityTileArray {
                 delete this.types[index]
                 this.nbTiles--
                 this.boxDirty = true
+                this.jsonCache = undefined
             }
 
             return previous
@@ -58,6 +69,10 @@ export class VisibilityTileArray {
         if (previous === null) {
             this.nbTiles++
             this.growBox(tx, ty)
+        }
+
+        if (previous !== visibilityType) {
+            this.jsonCache = undefined
         }
 
         this.types[index] = visibilityType
@@ -79,6 +94,7 @@ export class VisibilityTileArray {
         this.types[index] = visibilityType
         this.nbTiles++
         this.growBox(tx, ty)
+        this.jsonCache = undefined
     }
 
     /**
@@ -109,6 +125,7 @@ export class VisibilityTileArray {
         this.nbTiles = 0
         this.box = { minTx: 0, minTy: 0, maxTx: -1, maxTy: -1 }
         this.boxDirty = false
+        this.jsonCache = undefined
     }
 
     countByType = (visibilityType: VisibilityType) => {
@@ -139,6 +156,7 @@ export class VisibilityTileArray {
         if (removed > 0) {
             this.nbTiles -= removed
             this.boxDirty = true
+            this.jsonCache = undefined
         }
 
         return removed
@@ -193,14 +211,14 @@ export class VisibilityTileArray {
     })
 
     /**
-     * Rectangles grouped by type, in tile coordinates. The groups come out in visibility type id order, so the same
-     * level always serializes the same way.
+     * Rectangles grouped by type, in visibility type id order, so the same level always serializes the same way, or
+     * in the order of the game data the tiles were loaded from
      */
-    toJson = () => {
-        const output = MemoryHandler.getEmptyArray()
+    private partition = (): RectsOfType[] => {
+        const rectsOfTypes: RectsOfType[] = []
 
         if (this.nbTiles === 0) {
-            return output
+            return rectsOfTypes
         }
 
         const visibilityTypes = getUdgVisibilityTypes()
@@ -216,17 +234,35 @@ export class VisibilityTileArray {
 
             const rects = partitionTiles(this.maskFor(visibilityType, box))
 
-            if (rects.length === 0) {
-                continue
+            if (rects.length > 0) {
+                rectsOfTypes.push({
+                    visibilityType,
+                    rects: rects.map(rect => [rect.tx1, rect.ty1, rect.tx2, rect.ty2]),
+                })
             }
+        }
 
+        return rectsOfTypes
+    }
+
+    /** Rectangles grouped by type, in tile coordinates (partition), partitioned again only after a tile changed */
+    toJson = () => {
+        const output = MemoryHandler.getEmptyArray()
+
+        if (this.jsonCache === undefined) {
+            this.jsonCache = this.partition()
+        }
+
+        for (const { visibilityType, rects } of this.jsonCache) {
+            // copies: the export may give its tables back to the pool, the cache keeps its own
             const rectsJson = MemoryHandler.getEmptyArray()
 
             for (const rect of rects) {
-                arrayPush(rectsJson, [rect.tx1, rect.ty1, rect.tx2, rect.ty2])
+                arrayPush(rectsJson, [rect[0], rect[1], rect[2], rect[3]])
             }
 
             const group = MemoryHandler.getEmptyObject<any>()
+            // the label it has now: a type renamed since is written under its new one
             group['type'] = visibilityType.label
             group['rects'] = rectsJson
 
@@ -237,6 +273,10 @@ export class VisibilityTileArray {
     }
 
     newFromJson = (tilesJson: { [x: string]: any }[]) => {
+        // loaded into no tiles, the rectangles given are the tiles: they are what toJson writes until one changes
+        let isLoadedAlone = this.nbTiles === 0
+        const loaded: RectsOfType[] = []
+
         for (const group of tilesJson) {
             const visibilityType = getUdgVisibilityTypes().getByLabel(group.type)
 
@@ -253,6 +293,16 @@ export class VisibilityTileArray {
             for (const rect of rects) {
                 this.setRect(rect[0], rect[1], rect[2], rect[3], visibilityType)
             }
+
+            // an untouched one erases the tiles of the groups before it: they would not be the tiles any more
+            if (visibilityType.isUntouched()) {
+                isLoadedAlone = false
+            }
+            loaded.push({ visibilityType, rects: rects.map(rect => [rect[0], rect[1], rect[2], rect[3]]) })
+        }
+
+        if (isLoadedAlone) {
+            this.jsonCache = loaded
         }
     }
 
