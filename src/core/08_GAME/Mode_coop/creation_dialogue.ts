@@ -1,6 +1,7 @@
 import { ServiceManager } from 'Services'
 import { createEvent, createTimer } from 'Utils/mapUtils'
 import { Constants } from 'core/01_libraries/Constants'
+import { isRaceModeActive } from 'core/04_STRUCTURES/RaceMode/RaceMode'
 import { hooks } from 'core/API/GeneralHooks'
 import { globals } from '../../../../globals'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
@@ -92,6 +93,15 @@ export const gg_trg_apparition_dialogue_et_fermeture_automatique = createEvent({
                 i = i + 1
             }
             if (i > Constants.NB_PLAYERS_MAX - 1) {
+                return
+            }
+
+            // no choice in the race mode: coop, whatever -coopModeChoice says, every dead hero reviving by itself there
+            // anyway
+            if (isRaceModeActive()) {
+                globals.coopModeActive = true
+                runModeSelectionHooks()
+                ServiceManager.getService('Multiboard').resetRoundScores()
                 return
             }
 

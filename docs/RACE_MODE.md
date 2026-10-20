@@ -19,18 +19,18 @@ Every tile of the 5 rings takes the death terrain. Then, once a second, the fart
 
 ## When
 
-| Moment                                       | What happens                                                                                       |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `goToLevel` / `goToNextLevel`                | `begin()`: tiles and countdown at once                                                             |
-| team revival (`loseALifeAndRes`)             | `begin()`, once per level, after the fires are reset. Never in coop, where no team revival happens |
-| game start                                   | `prepare()` with level 0's activation, `startCountdown()` once the last hero has appeared          |
-| level ended or destroyed, `-setRaceMode off` | `stop()`: every tile still held gets its slide back, the text tag goes                             |
+| Moment                                       | What happens                                                                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `goToLevel` / `goToNextLevel`                | `begin()`: tiles and countdown at once                                                                                   |
+| team revival (`loseALifeAndRes`)             | `begin()`, once per level, after the fires are reset. Never while the race mode is played, where no team revival happens |
+| game start                                   | `prepare()` with level 0's activation, `startCountdown()` once the last hero has appeared                                |
+| level ended or destroyed, `-setRaceMode off` | `stop()`: every tile still held gets its slide back, the text tag goes                                                   |
 
 The race mode starts in the `all` level progression only, never in `allied` nor `solo`. A single hero's revival (`-revive`, autorevive) does not start it. A maker refreshing levels (`reloadAllLevels`, a `-smic` reload) does not start it either.
 
-## Revival in coop
+## Revival
 
-In coop (`globals.coopModeActive`), while the race mode is played, no hero revives another: no power circle, no revive by standing where a hero died. A dead hero revives by itself `autoreviveDelay` seconds after its death (1 s by default), as if another hero had saved it (`coopReviveHero`): at the last place it was seen alive on the ground of a slide or walk terrain (`Escaper.getLastSafeGround`, forgotten as it is taken elsewhere than by its own move, but for the cheat teleport `-t`; for a hero sliding async, read by its own machine and carried in its packets, so every machine has the same one once its death is applied; a hero that died in a static slide is first taken out of it, without the speed the lane gives back, so that the entry of the lane takes it again) - for want of one, where it died, moved out of the death terrain it died on - with the coop freeze, sound and invulnerability. It never counts among the dead heroes, so no life is lost and the team is never revived at the start: the countdown only comes back at a level start. The race mode turned off before the delay ends, the hero gets the usual power circle instead.
+While the race mode is played, coop or solo alike (`isRaceAutoreviveActive`), no hero revives another: no power circle, no revive by standing where a hero died. A dead hero revives by itself `autoreviveDelay` seconds after its death (1 s by default), as if another hero had saved it (`coopReviveHero`): at the last place it was seen alive on the ground of a slide or walk terrain (`Escaper.getLastSafeGround`, forgotten as it is taken elsewhere than by its own move, but for the cheat teleport `-t`; for a hero sliding async, read by its own machine and carried in its packets, so every machine has the same one once its death is applied; a hero that died in a static slide is first taken out of it, without the speed the lane gives back, so that the entry of the lane takes it again) - for want of one, where it died, moved out of the death terrain it died on - with the coop freeze, sound and invulnerability. It never counts among the dead heroes, so no life is lost and the team is never revived at the start: the countdown only comes back at a level start. The race mode turned off before the delay ends, the hero gets the usual power circle instead.
 
 When the freeze ends and its slide is given back, the hero sets off again at the speed it died at, limited to 100% of the normal speed of the slide it is on (`Escaper.keepSpeedAfterRaceRevive`): a boost is lost, a slow speed kept, to win back with the slide speed control. The speed is the one it had when the revival began, which neither its death nor its revive changes. There is no setting for it any more: the former `speedAtRevive` of a save is ignored. Only when its speed answers that control (`isSlideSpeedControlled`: the control on, the hero sliding async, no static slide): otherwise nothing would bring it back up before the next slide terrain, so it keeps the normal speed.
 
@@ -63,21 +63,21 @@ The tiles held are marked in `BurningTiles`, as the fire's are. So a fire does n
 
 `-setRaceMode(setrm) [<boolean> | <setting> [<value>]]`. Without a param, it tells every setting, cut into pages that `-page` turns; with a setting alone, that one. `default` gives a setting back to the engine's own, which `-smic` then saves nothing for.
 
-| Setting                                      | What it does                                                               |
-| -------------------------------------------- | -------------------------------------------------------------------------- |
-| `enabled <boolean>`, or `<boolean>` alone    | Off by default. Off, the countdowns going on stop at once                  |
-| `deathTerrain <deathTerrainLabel>\|default`  | A death or burn terrain. Default: the first one registered                 |
-| `startSound <soundFile>\|default`            | The sound at `Go!`. Default: `Sound\Interface\GameFound.wav`               |
-| `autoreviveDelay <time>\|default`            | In coop, how long after its death a hero revives by itself. Default: `1` s |
-| `skillBananaMonster <monsterLabel>\|default` | The banana. Default: none, no banana                                       |
-| `skillBananaLifeTime <time>\|default`        | In seconds, for a banana that kills nobody. Default: 60                    |
-| `skillShellMonster <monsterLabel>\|default`  | The shell. Default: none, no shell                                         |
-| `skillShellSpeed <ratio>\|default`           | At least 1.1. Default: 1.5                                                 |
-| `skillShellMinimumSpeed <ratio>\|default`    | Above 0, of the normal slide speed. Default: 1                             |
-| `skillShellLifeTime <time>\|default`         | In seconds. Default: 3                                                     |
-| `skillShellCanPierce <boolean>\|default`     | Default: off                                                               |
-| `skillReflectShieldDuration <time>\|default` | In seconds, how long the shield lasts. Default: 3                          |
-| `skillPassiveShieldDuration <time>\|default` | In seconds, how long the passive shield lasts. Default: 2                  |
-| `skillBananaCooldown <time>\|default`        | In seconds. Default: 20                                                    |
-| `skillShellCooldown <time>\|default`         | In seconds. Default: 20                                                    |
-| `skillDefenseCooldown <time>\|default`       | In seconds, both shields'. Default: 20                                     |
+| Setting                                      | What it does                                                      |
+| -------------------------------------------- | ----------------------------------------------------------------- |
+| `enabled <boolean>`, or `<boolean>` alone    | Off by default. Off, the countdowns going on stop at once         |
+| `deathTerrain <deathTerrainLabel>\|default`  | A death or burn terrain. Default: the first one registered        |
+| `startSound <soundFile>\|default`            | The sound at `Go!`. Default: `Sound\Interface\GameFound.wav`      |
+| `autoreviveDelay <time>\|default`            | How long after its death a hero revives by itself. Default: `1` s |
+| `skillBananaMonster <monsterLabel>\|default` | The banana. Default: none, no banana                              |
+| `skillBananaLifeTime <time>\|default`        | In seconds, for a banana that kills nobody. Default: 60           |
+| `skillShellMonster <monsterLabel>\|default`  | The shell. Default: none, no shell                                |
+| `skillShellSpeed <ratio>\|default`           | At least 1.1. Default: 1.5                                        |
+| `skillShellMinimumSpeed <ratio>\|default`    | Above 0, of the normal slide speed. Default: 1                    |
+| `skillShellLifeTime <time>\|default`         | In seconds. Default: 3                                            |
+| `skillShellCanPierce <boolean>\|default`     | Default: off                                                      |
+| `skillReflectShieldDuration <time>\|default` | In seconds, how long the shield lasts. Default: 3                 |
+| `skillPassiveShieldDuration <time>\|default` | In seconds, how long the passive shield lasts. Default: 2         |
+| `skillBananaCooldown <time>\|default`        | In seconds. Default: 20                                           |
+| `skillShellCooldown <time>\|default`         | In seconds. Default: 20                                           |
+| `skillDefenseCooldown <time>\|default`       | In seconds, both shields'. Default: 20                            |

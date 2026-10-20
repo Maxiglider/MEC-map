@@ -100,7 +100,7 @@ export const initExecuteCommandMax = () => {
         group,
         argDescription: 'on | off',
         description:
-            'Whether the first player chooses coop or solo at the start of the game (on by default); off: no choice, solo. Saved by -smic',
+            'Whether the first player chooses coop or solo at the start of the game (on by default); off: no choice, solo. With the race mode played, never asked: coop. Saved by -smic',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam === 0) {
                 Text.P(escaper.getPlayer(), 'Coop mode choice is ' + (globals.coopModeChoice ? 'on' : 'off'))
@@ -161,7 +161,7 @@ export const initExecuteCommandMax = () => {
             'startSound <soundFile>|default: the sound at "Go!", ' +
             RACE_DEFAULT_START_SOUND +
             ' by default. ' +
-            'autoreviveDelay <time>|default: in coop, no revive by another hero, a dead hero revives by itself that many seconds after its death, where it died, as if saved (' +
+            'autoreviveDelay <time>|default: coop or solo, no revive by another hero, a dead hero revives by itself that many seconds after its death, where it died, as if saved (' +
             RACE_DEFAULT_AUTOREVIVE_DELAY +
             ' s by default); no life is lost. ' +
             'Skills, cast with the abilities of the map Aban for the banana and Ashe for the shell, thrown while sliding and given to every hero while the race mode is played and the monster of the skill set, and Aref for the shield, given to every hero while the race mode is played, each its own cooldown, started at "Go!": ' +

@@ -1,4 +1,4 @@
-import { getUdgLevels, getUdgMonsterTypes, getUdgTerrainTypes, globals } from '../../../../globals'
+import { getUdgLevels, getUdgMonsterTypes, getUdgTerrainTypes } from '../../../../globals'
 import { ReplaceBackslahsesInLinks } from '../../01_libraries/Basic_functions'
 import type { MonsterType } from '../Monster/MonsterType'
 import type { TerrainTypeDeath } from '../TerrainType/TerrainTypeDeath'
@@ -205,8 +205,8 @@ export const RACE_DEFAULT_AUTOREVIVE_DELAY = 1
 /** Played in the all level progression only, never allied nor solo */
 export const isRaceModeActive = () => raceMode.enabled && getUdgLevels().getLevelProgression() === 'all'
 
-/** The race mode in coop: no revive by another hero, every dead hero revives by itself */
-export const isRaceAutoreviveActive = () => isRaceModeActive() && globals.coopModeActive
+/** The race mode, coop or solo alike: no revive by another hero, every dead hero revives by itself */
+export const isRaceAutoreviveActive = () => isRaceModeActive()
 
 export const getRaceModeAutoreviveDelay = () => raceMode.autoreviveDelay ?? RACE_DEFAULT_AUTOREVIVE_DELAY
 
