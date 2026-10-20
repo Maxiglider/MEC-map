@@ -46,6 +46,8 @@ class CommandParser {
     private srcPath: string
     private nextStartLine: number = 0
     private nextFilePath: string = ''
+    /** `export const NAME = <literal>` found in src, NAME => literal source text, so descriptions can use them */
+    private literalConstants = new Map<string, string>()
 
     constructor(srcPath: string) {
         this.srcPath = srcPath
@@ -91,9 +93,55 @@ class CommandParser {
         const typeScriptFiles = this.getAllTsFiles(this.srcPath)
         console.log(`Found ${typeScriptFiles.length} TypeScript files to analyze`)
 
+        this.collectLiteralConstants(typeScriptFiles)
+
         for (const filePath of typeScriptFiles) {
             await this.parseFile(filePath)
         }
+    }
+
+    /**
+     * Collect the exported constants whose value is a plain literal (number, string without interpolation, boolean),
+     * so a command block using one in its description can be evaluated without the rest of the code base.
+     * A name exported with different values by several files is left out: which one is meant can't be told.
+     */
+    private collectLiteralConstants(filePaths: string[]) {
+        const literalConstantRegex =
+            /^export const ([A-Za-z_$][\w$]*)(?:\s*:\s*\w+)?\s*=\s*(-?\d[\d_.eE+-]*|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|true|false)\s*(?:\/\/.*)?$/
+        const ambiguousNames = new Set<string>()
+
+        for (const filePath of filePaths) {
+            for (const line of fs.readFileSync(filePath, 'utf8').split('\n')) {
+                const match = literalConstantRegex.exec(line.trim())
+                if (!match) continue
+
+                const [, name, value] = match
+                const knownValue = this.literalConstants.get(name)
+                if (knownValue !== undefined && knownValue !== value) {
+                    ambiguousNames.add(name)
+                }
+                this.literalConstants.set(name, value)
+            }
+        }
+
+        for (const name of ambiguousNames) {
+            this.literalConstants.delete(name)
+        }
+    }
+
+    /**
+     * Declarations of the literal constants the block uses, to prepend to it before its evaluation
+     */
+    private getLiteralConstantDeclarations(commandBlock: string): string {
+        let declarations = ''
+
+        for (const [name, value] of this.literalConstants) {
+            if (new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}(?![\\w$])`).test(commandBlock)) {
+                declarations += `const ${name} = ${value}\n`
+            }
+        }
+
+        return declarations
     }
 
     /**
@@ -168,7 +216,8 @@ class CommandParser {
                 i++
             }
 
-            const preamble = this.getGroupDeclaration(lines, startLine)
+            const preamble =
+                this.getGroupDeclaration(lines, startLine) + this.getLiteralConstantDeclarations(commandBlock)
 
             const nbRegisteredCommandsBefore = this.commands.length
 
