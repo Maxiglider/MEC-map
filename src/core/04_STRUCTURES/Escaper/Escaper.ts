@@ -463,6 +463,8 @@ export class Escaper extends EscaperMake {
     private showSlideSpeed = false
     /** What the text tag of this hero says on this machine: it depends on what the player watching chose */
     private textTagShownText: string | undefined
+    /** Whether the text tag of this hero is shown on this machine: it has something to say, where the player sees */
+    private isTextTagShown: boolean | undefined
     /** Counts the text tag moves, which are too frequent to build its text at each */
     private textTagRefreshTicks = 0
     private staticSliding: StaticSlide | undefined
@@ -918,6 +920,7 @@ export class Escaper extends EscaperMake {
         SetTextTagPermanent(this.textTag, true)
         SetTextTagVisibility(this.textTag, false)
         this.textTagShownText = undefined
+        this.isTextTagShown = false
         this.textTagTimer = createTimer(0.01, true, this.updateTextTagPos)
 
         this.refreshTextTag()
@@ -2823,6 +2826,7 @@ export class Escaper extends EscaperMake {
         }
 
         SetTextTagPos(this.textTag, this.getHeroX() - 64, this.getHeroY() + 192, 0)
+        this.refreshTextTagVisibility()
 
         // the speed it may show changes all the time, but a tenth of a second is plenty to read it
         this.textTagRefreshTicks++
@@ -2871,7 +2875,29 @@ export class Escaper extends EscaperMake {
             SetTextTagTextBJ(this.textTag, text, 10)
         }
 
-        SetTextTagVisibility(this.textTag, text !== '')
+        this.refreshTextTagVisibility()
+    }
+
+    /**
+     * The text tag shown when it has something to say, and only where the player watching sees the hero: a text tag
+     * is drawn through the fog and through the black mask, which the hero is not. Asked of the hero's position at
+     * each move of the tag, so it comes and goes exactly where the hero does. Local, as its text is.
+     */
+    private refreshTextTagVisibility = () => {
+        if (!this.textTag) {
+            return
+        }
+
+        // compared, not !!: an empty string is true in Lua
+        const isShown =
+            this.textTagShownText !== undefined &&
+            this.textTagShownText !== '' &&
+            IsVisibleToPlayer(this.getHeroX(), this.getHeroY(), GetLocalPlayer())
+
+        if (isShown !== this.isTextTagShown) {
+            this.isTextTagShown = isShown
+            SetTextTagVisibility(this.textTag, isShown)
+        }
     }
 
     /**
