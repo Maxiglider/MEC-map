@@ -539,7 +539,7 @@ export class Escaper extends EscaperMake {
 
     //keyboard shortcuts
     private keyboardShortcutsArray = new KeyboardShortcutArray(this)
-    /** Whether a click of the mouse wheel moves a monster as -moveMonster does: -unassign mouseWheelClick turns it off */
+    /** Whether a click of the mouse wheel moves a monster as -moveMonster does: -assignSpecialCommand mouseWheelClick off turns it off */
     private mouseWheelClickOn = true
 
     public oldAngle = 0

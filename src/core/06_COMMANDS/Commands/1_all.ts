@@ -69,6 +69,18 @@ const TOGGLE_PLACEHOLDER = '<bool>'
 /** What -assign and -unassign take for the click of the mouse wheel moving a monster, lower case */
 const MOUSE_WHEEL_CLICK = 'mousewheelclick'
 
+/** What "-assign --help" shows: every key of OsKeys, by kind */
+const ASSIGN_KEYS_HELP = [
+    'Keys, preceded or not by the modifiers c (ctrl), s (shift) or cs, e.g. cesc, sf5, cs1:',
+    'letters a to z, digits 0 to 9 (on an AZERTY keyboard, the keys of the digit row)',
+    'numpad: n0 to n9, n+ n- n* n/ n.',
+    'function keys: f1 to f24',
+    'esc, space, tab, backspace, ins, del, home, end, pageup, pagedown, up, down, left, right',
+    'shift, lshift, rshift, ctrl, lctrl, rctrl, alt, lalt, ralt, capslock, numlock, scrolllock, pause, menu',
+    'the other keys, by name: oem1 to oem8, oem102, comma, period, minus, plus',
+    'or by character, QWERTY or AZERTY: $ / : ` ù [ ) \\ * ] ^ ² ! < , . =',
+]
+
 export const initCommandAll = () => {
     const { registerCommand } = ServiceManager.getService('Cmd')
     const group = 'all'
@@ -1180,14 +1192,15 @@ export const initCommandAll = () => {
         name: 'assign',
         alias: ['as'],
         group,
-        argDescription: '[<modifier>]<key> <command> | mouseWheelClick',
+        argDescription: '[<modifier>]<key> <command> | --help',
         description:
-            'puts a command into any alphanumeric key, numpad key (n0 to n9) or escape (esc) with or without modifiers ctrl (C) or shift (S) or both (CS), e.g. cesc. ' +
-            '"mouseWheelClick" alone gives back to the click of the mouse wheel the move of the monster clicked (-moveMonster)',
+            'puts a command into a key with or without modifiers ctrl (C) or shift (S) or both (CS), e.g. cesc, sf5: a letter, a digit, the numpad n0 to n9, f1 to f24, esc, space. ' +
+            '"--help" lists all the keys',
         cb: ({ cmd, nbParam, param1 }, escaper) => {
-            if (nbParam === 1 && param1.toLowerCase() === MOUSE_WHEEL_CLICK) {
-                escaper.setMouseWheelClickOn(true)
-                Text.mkP(escaper.getPlayer(), 'mouse wheel click moves monsters again')
+            if (nbParam === 1 && param1 === '--help') {
+                for (const line of ASSIGN_KEYS_HELP) {
+                    Text.P(escaper.getPlayer(), line)
+                }
                 return true
             }
 
@@ -1207,16 +1220,39 @@ export const initCommandAll = () => {
         },
     })
 
-    //-assignSpecialCommand(assc) <command> [<key>] | defaults   --> chooses the key held for a special command
+    //-unassign(uas) <shortcut>   --> removes the command put into a key
+    registerCommand({
+        name: 'unassign',
+        alias: ['uas'],
+        group,
+        argDescription: '[<modifier>]<key>',
+        description: 'Removes the command put into a key',
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (!(nbParam === 1)) {
+                return USAGE
+            }
+
+            if (escaper.getKeyboardShortcutsArray().destroyOneByKey(param1)) {
+                Text.mkP(escaper.getPlayer(), 'shortcut removed')
+            } else {
+                Text.erP(escaper.getPlayer(), 'you have no such shortcut')
+            }
+
+            return true
+        },
+    })
+
+    //-assignSpecialCommand(assc) <command> [<key>] | mouseWheelClick [on|off] | defaults   --> chooses the key held for a special command
     registerCommand({
         name: 'assignSpecialCommand',
         alias: ['assc'],
         group,
-        argDescription: '<command> [<key>] | defaults',
+        argDescription: '<command> [<key>] | mouseWheelClick [<boolean>] | defaults',
         description:
             'Chooses the key to hold for a special command: "accelerate" (right mouse button "rmb" by default) or "brake" (left mouse button "lmb" by default). ' +
-            'The key is "lmb", "rmb" or any key avaiable with -assign command. Type "-as /?" to know available keys. ' +
-            '"defaults" alone gives every special command its default key back',
+            'The key is "lmb", "rmb" or any key avaiable with -assign command. Type "-as --help" to know available keys. ' +
+            '"mouseWheelClick <boolean>": whether the click of the mouse wheel moves the monster clicked (-moveMonster), on by default. ' +
+            '"defaults" alone gives every special command its default key back, and the mouse wheel click its move of monsters',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam < 1 || nbParam > 2) {
                 return USAGE
@@ -1227,12 +1263,34 @@ export const initCommandAll = () => {
 
             if (nbParam === 1 && command === 'defaults') {
                 resetSpecialCommandKeys(playerId)
+                escaper.setMouseWheelClickOn(true)
                 Text.mkP(escaper.getPlayer(), 'special commands back to their default keys')
                 return true
             }
 
+            if (command === MOUSE_WHEEL_CLICK) {
+                if (nbParam === 1) {
+                    Text.P(
+                        escaper.getPlayer(),
+                        'mouse wheel click ' + (escaper.isMouseWheelClickOn() ? 'moves monsters' : 'does nothing')
+                    )
+                    return true
+                }
+
+                if (!IsBoolString(param2)) {
+                    return USAGE
+                }
+
+                escaper.setMouseWheelClickOn(S2B(param2))
+                Text.mkP(
+                    escaper.getPlayer(),
+                    'mouse wheel click ' + (S2B(param2) ? 'moves monsters' : 'no longer moves monsters')
+                )
+                return true
+            }
+
             if (!isSpecialCommand(command)) {
-                Text.erP(escaper.getPlayer(), 'special commands: ' + SPECIAL_COMMANDS.join(', '))
+                Text.erP(escaper.getPlayer(), 'special commands: ' + SPECIAL_COMMANDS.join(', ') + ', mouseWheelClick')
                 return true
             }
 
@@ -1244,41 +1302,15 @@ export const initCommandAll = () => {
             const key = toSpecialCommandKey(param2)
 
             if (!key) {
-                Text.erP(escaper.getPlayer(), 'wrong key: lmb, rmb, a letter, a digit, n0 to n9 or esc')
+                Text.erP(
+                    escaper.getPlayer(),
+                    'wrong key: lmb, rmb, or a key of -assign without modifier (-as --help lists them)'
+                )
                 return true
             }
 
             setSpecialCommandKey(playerId, command, key)
             Text.mkP(escaper.getPlayer(), command + ' assigned to ' + key)
-            return true
-        },
-    })
-
-    //-unassign(uas) <shortcut>   --> removes the command put into a key
-    registerCommand({
-        name: 'unassign',
-        alias: ['uas'],
-        group,
-        argDescription: '[<modifier>]<key> | mouseWheelClick',
-        description:
-            'Removes the command put into a key. "mouseWheelClick" stops the click of the mouse wheel moving the monster clicked (-moveMonster); -assign mouseWheelClick gives it back',
-        cb: ({ nbParam, param1 }, escaper) => {
-            if (!(nbParam === 1)) {
-                return USAGE
-            }
-
-            if (param1.toLowerCase() === MOUSE_WHEEL_CLICK) {
-                escaper.setMouseWheelClickOn(false)
-                Text.mkP(escaper.getPlayer(), 'mouse wheel click no longer moves monsters')
-                return true
-            }
-
-            if (escaper.getKeyboardShortcutsArray().destroyOneByKey(param1)) {
-                Text.mkP(escaper.getPlayer(), 'shortcut removed')
-            } else {
-                Text.erP(escaper.getPlayer(), 'you have no such shortcut')
-            }
-
             return true
         },
     })

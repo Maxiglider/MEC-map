@@ -1,7 +1,7 @@
 import { ServiceManager } from '../../Services'
 import { createEvent } from '../../Utils/mapUtils'
 import { Escaper } from '../04_STRUCTURES/Escaper/Escaper'
-import { string2AcceptedOsKey } from './OsKeys'
+import { findOsKeyNameAtEnd, string2AcceptedOsKey } from './OsKeys'
 
 export const GetStringAssignedFromCommand = (command: string) => {
     let outputStr: string
@@ -28,9 +28,6 @@ export const GetStringAssignedFromCommand = (command: string) => {
     }
     return null
 }
-
-/** The keys named with more than one character, after their modifiers: "n0" to "n9", "esc" */
-const MULTI_CHAR_KEYS = ['esc']
 
 const string2AllowedKeyModifier: { [x: string]: number } = {
     c: 2, //ctrl
@@ -62,41 +59,29 @@ export class KeyboardShortcut {
         shortcutString = shortcutString.toLowerCase()
         const len = shortcutString.length
 
-        let charKey: string = ''
         let modifier: number = 0
 
-        //first find the charKey
-        if (len >= 1) {
-            let lastModifierCharPos = len - 2
-            charKey = shortcutString[len - 1]
-            if (len >= 2) {
-                const prevChar = shortcutString[len - 2]
-                if (prevChar == 'n') {
-                    charKey = prevChar + charKey
-                    lastModifierCharPos = len - 3
-                }
-            }
+        //the longest key name ending the string ("f12", "esc", "n1"), the modifiers before it
+        const charKey = findOsKeyNameAtEnd(shortcutString)
 
-            for (const key of MULTI_CHAR_KEYS) {
-                if (len >= key.length && shortcutString.substring(len - key.length) === key) {
-                    charKey = key
-                    lastModifierCharPos = len - key.length - 1
-                }
-            }
-
-            if (lastModifierCharPos >= 0) {
-                const modifiersStr = shortcutString.substring(0, lastModifierCharPos + 1).split('')
-                for (let modifierStr of modifiersStr) {
-                    if (!string2AllowedKeyModifier[modifierStr]) {
-                        throw shortcutKeyDefinitionErrorMsg
-                    }
-
-                    modifier += string2AllowedKeyModifier[modifierStr]
-                }
-            }
+        if (charKey === undefined) {
+            throw shortcutKeyDefinitionErrorMsg
         }
 
-        if (!string2AcceptedOsKey[charKey] || !keyModifier2String[modifier]) {
+        const modifiersStr = shortcutString.substring(0, len - charKey.length).split('')
+        for (let modifierStr of modifiersStr) {
+            //a modifier given twice ("ss") would add up to another one
+            if (
+                !string2AllowedKeyModifier[modifierStr] ||
+                BlzBitAnd(modifier, string2AllowedKeyModifier[modifierStr]) !== 0
+            ) {
+                throw shortcutKeyDefinitionErrorMsg
+            }
+
+            modifier += string2AllowedKeyModifier[modifierStr]
+        }
+
+        if (keyModifier2String[modifier] === undefined) {
             throw shortcutKeyDefinitionErrorMsg
         }
 

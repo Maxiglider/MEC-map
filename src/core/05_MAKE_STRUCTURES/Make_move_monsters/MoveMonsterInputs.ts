@@ -10,7 +10,7 @@ import { MakeMoveMonster } from './MakeMoveMonster'
  * The mouse and keys of -moveMonster beyond its clicks (see MakeMoveMonster; shift held to turn the monsters is read
  * there, as the mouse moves):
  * - a click of the mouse wheel picks a monster of the making level without -moveMonster, and places the one held
- *   (-unassign mouseWheelClick turns it off for whoever does not want it, -assign mouseWheelClick back on);
+ *   (-assignSpecialCommand mouseWheelClick off turns it off for whoever does not want it, on back on);
  * - End makes it a half-turn as in a mirror: it faces the other way, its patrol mirrored. A group held is mirrored across the
  *   line going north through its centre.
  *
