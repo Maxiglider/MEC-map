@@ -1,6 +1,7 @@
 import { ServiceManager } from '../../Services'
 import { createEvent } from '../../Utils/mapUtils'
 import { Escaper } from '../04_STRUCTURES/Escaper/Escaper'
+import { string2AcceptedOsKey } from './OsKeys'
 
 export const GetStringAssignedFromCommand = (command: string) => {
     let outputStr: string
@@ -26,56 +27,6 @@ export const GetStringAssignedFromCommand = (command: string) => {
         charId = charId + 1
     }
     return null
-}
-
-const string2AcceptedOsKey: { [x: string]: oskeytype } = {
-    '0': OSKEY_0,
-    '1': OSKEY_1,
-    '2': OSKEY_2,
-    '3': OSKEY_3,
-    '4': OSKEY_4,
-    '5': OSKEY_5,
-    '6': OSKEY_6,
-    '7': OSKEY_7,
-    '8': OSKEY_8,
-    '9': OSKEY_9,
-    a: OSKEY_A,
-    b: OSKEY_B,
-    c: OSKEY_C,
-    d: OSKEY_D,
-    e: OSKEY_E,
-    f: OSKEY_F,
-    g: OSKEY_G,
-    h: OSKEY_H,
-    i: OSKEY_I,
-    j: OSKEY_J,
-    k: OSKEY_K,
-    l: OSKEY_L,
-    m: OSKEY_M,
-    n: OSKEY_N,
-    o: OSKEY_O,
-    p: OSKEY_P,
-    q: OSKEY_Q,
-    r: OSKEY_R,
-    s: OSKEY_S,
-    t: OSKEY_T,
-    u: OSKEY_U,
-    v: OSKEY_V,
-    w: OSKEY_W,
-    x: OSKEY_X,
-    y: OSKEY_Y,
-    z: OSKEY_Z,
-    n0: OSKEY_NUMPAD0,
-    n1: OSKEY_NUMPAD1,
-    n2: OSKEY_NUMPAD2,
-    n3: OSKEY_NUMPAD3,
-    n4: OSKEY_NUMPAD4,
-    n5: OSKEY_NUMPAD5,
-    n6: OSKEY_NUMPAD6,
-    n7: OSKEY_NUMPAD7,
-    n8: OSKEY_NUMPAD8,
-    n9: OSKEY_NUMPAD9,
-    esc: OSKEY_ESCAPE,
 }
 
 /** The keys named with more than one character, after their modifiers: "n0" to "n9", "esc" */

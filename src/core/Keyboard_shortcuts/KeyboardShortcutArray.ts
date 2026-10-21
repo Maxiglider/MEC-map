@@ -1,7 +1,7 @@
-import { BaseArray } from '../04_STRUCTURES/BaseArray'
-import { KeyboardShortcut } from './KeyboardShortcut'
-import { Escaper } from '../04_STRUCTURES/Escaper/Escaper'
 import { Text } from '../01_libraries/Text'
+import { BaseArray } from '../04_STRUCTURES/BaseArray'
+import { Escaper } from '../04_STRUCTURES/Escaper/Escaper'
+import { KeyboardShortcut } from './KeyboardShortcut'
 
 export class KeyboardShortcutArray extends BaseArray<KeyboardShortcut> {
     private escaper: Escaper

@@ -32,6 +32,14 @@ import { AutoTurnMode, getAutoTurnMode, setAutoTurnMode } from '../../Async_slid
 import { isTestingAsyncClicks, setTestAsyncClicks } from '../../Async_slide/HeroEffect'
 import { PRESS_TIME_TO_ENABLE_FOLLOW_MOUSE } from '../../Follow_mouse/Follow_mouse'
 import { GetStringAssignedFromCommand, KeyboardShortcut } from '../../Keyboard_shortcuts/KeyboardShortcut'
+import {
+    getSpecialCommandKey,
+    isSpecialCommand,
+    resetSpecialCommandKeys,
+    setSpecialCommandKey,
+    SPECIAL_COMMANDS,
+    toSpecialCommandKey,
+} from '../../Keyboard_shortcuts/SpecialCommandKeys'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { glowCb, isPlayerId, parseText, resolvePlayerId, resolvePlayerIds, USAGE } from '../Helpers/Command_functions'
 import { displayPaginated, PageRequest, showPaginatedPage } from '../Helpers/Pagination'
@@ -1195,6 +1203,53 @@ export const initCommandAll = () => {
                 Text.mkP(escaper.getPlayer(), 'command assigned')
             }
 
+            return true
+        },
+    })
+
+    //-assignSpecialCommand(assc) <command> [<key>] | defaults   --> chooses the key held for a special command
+    registerCommand({
+        name: 'assignSpecialCommand',
+        alias: ['assc'],
+        group,
+        argDescription: '<command> [<key>] | defaults',
+        description:
+            'Chooses the key to hold for a special command: "accelerate" (right mouse button "rmb" by default) or "brake" (left mouse button "lmb" by default). ' +
+            'The key is "lmb", "rmb" or any key avaiable with -assign command. Type "-as /?" to know available keys. ' +
+            '"defaults" alone gives every special command its default key back',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam < 1 || nbParam > 2) {
+                return USAGE
+            }
+
+            const command = param1.toLowerCase()
+            const playerId = GetPlayerId(escaper.getPlayer())
+
+            if (nbParam === 1 && command === 'defaults') {
+                resetSpecialCommandKeys(playerId)
+                Text.mkP(escaper.getPlayer(), 'special commands back to their default keys')
+                return true
+            }
+
+            if (!isSpecialCommand(command)) {
+                Text.erP(escaper.getPlayer(), 'special commands: ' + SPECIAL_COMMANDS.join(', '))
+                return true
+            }
+
+            if (nbParam === 1) {
+                Text.P(escaper.getPlayer(), command + ': ' + getSpecialCommandKey(playerId, command))
+                return true
+            }
+
+            const key = toSpecialCommandKey(param2)
+
+            if (!key) {
+                Text.erP(escaper.getPlayer(), 'wrong key: lmb, rmb, a letter, a digit, n0 to n9 or esc')
+                return true
+            }
+
+            setSpecialCommandKey(playerId, command, key)
+            Text.mkP(escaper.getPlayer(), command + ' assigned to ' + key)
             return true
         },
     })

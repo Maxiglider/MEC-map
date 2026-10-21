@@ -2,25 +2,38 @@ import { Constants } from 'core/01_libraries/Constants'
 import type { Escaper } from 'core/04_STRUCTURES/Escaper/Escaper'
 import { globals } from '../../../../globals'
 import { setLocalDragSelectEnabled } from '../../08_GAME/Init_game/Drag_select'
+import { AutoTurnMode, getAutoTurnMode } from '../../Async_slide/AutoTurn'
+import {
+    getSpecialCommandKey,
+    isSpecialCommandKeyAMouseButton,
+    isSpecialCommandKeyPressed,
+    SpecialCommand,
+} from '../../Keyboard_shortcuts/SpecialCommandKeys'
 
 /**
- * The slide speed control: a hero sliding async speeds up while its player holds the right click, and slows down
- * while they hold the left one, within bounds and at rates the game constants give as ratios of the base slide
+ * The slide speed control: a hero sliding async speeds up while its player holds the key of "accelerate", the right
+ * click unless -assignSpecialCommand chose another, and slows down while they hold the one of "brake", the left click
+ * by default, within bounds and at rates the game constants give as ratios of the base slide
  * speed - the one of the slide terrain under the hero, or the one -setSlideSpeed gave it.
  *
- * Async only, on purpose: the buttons are read by BlzIsMouseButtonPressed on the machine of the player, at once,
+ * Async only, on purpose: the keys are read by BlzIsMouseButtonPressed or BlzIsKeyPressed on the machine of the
+ * player, at once,
  * and the speed they give travels to the others in the movement packets like any speed of an async hero. The
  * synchronized mouse events a sync hero would need cost too much of the network and raise the ping of everybody.
  */
 
-/** How long a button has to be held before it acts, so that a click turning the hero does not also speed it up */
+/**
+ * How long a mouse button has to be held before it acts, so that a click turning the hero does not also speed it up:
+ * only in the slide modes where a click turns it (CLICK_TURN_MODES). A key of the keyboard turns nothing, and acts at
+ * once.
+ */
 export const SLIDE_SPEED_CONTROL_HOLD_TIME = 0.2
 
 /** What the player is doing with the slide speed, which the effect of the hero shows */
 export const SLIDE_SPEED_CONTROL = { braking: -1, none: 0, accelerating: 1 }
 
-/** How long each button of the player of this machine has been held while sliding, in seconds */
-const held = { right: 0, left: 0 }
+/** How long each key of the player of this machine has been held while sliding, in seconds */
+const held = { accelerate: 0, brake: 0 }
 
 /**
  * Whether the speed of that hero answers the buttons: the control is on, the hero slides as an effect, no static
@@ -46,6 +59,18 @@ export const clampSlideSpeedToControlBounds = (speed: number, baseSpeed: number)
     return baseSpeed < 0 ? -value : value
 }
 
+const isLeftMouseButtonKey = (playerId: number, command: SpecialCommand) =>
+    getSpecialCommandKey(playerId, command) === 'lmb'
+
+/** The slide modes where a click turns the hero: asyncClicks, and legacy ("off") */
+const CLICK_TURN_MODES: AutoTurnMode[] = ['asyncClicks', 'off']
+
+const isHeldLongEnough = (playerId: number, command: SpecialCommand) =>
+    held[command] > 0 &&
+    (!isSpecialCommandKeyAMouseButton(playerId, command) ||
+        !CLICK_TURN_MODES.includes(getAutoTurnMode(playerId)) ||
+        held[command] >= SLIDE_SPEED_CONTROL_HOLD_TIME)
+
 /**
  * Run at every slide period for the hero of this machine's player only, while it slides as an effect. It changes
  * nothing but that hero's own speed and the animation of its effect, which this machine alone decides while the
@@ -53,22 +78,24 @@ export const clampSlideSpeedToControlBounds = (speed: number, baseSpeed: number)
  */
 export const updateLocalSlideSpeedControl = (escaper: Escaper) => {
     if (!isSlideSpeedControlled(escaper)) {
-        held.right = 0
-        held.left = 0
+        held.accelerate = 0
+        held.brake = 0
         escaper.setSlideSpeedControlState(SLIDE_SPEED_CONTROL.none, 1)
         setLocalDragSelectEnabled(true)
 
         return
     }
 
-    // the left click held brakes: it must not draw the selection box too
-    setLocalDragSelectEnabled(false)
+    const playerId = GetPlayerId(escaper.getPlayer())
 
-    held.right = BlzIsMouseButtonPressed(MOUSE_BUTTON_TYPE_RIGHT) ? held.right + Constants.SLIDE_PERIOD : 0
-    held.left = BlzIsMouseButtonPressed(MOUSE_BUTTON_TYPE_LEFT) ? held.left + Constants.SLIDE_PERIOD : 0
+    // a left click held for a special command must not draw the selection box too
+    setLocalDragSelectEnabled(!isLeftMouseButtonKey(playerId, 'accelerate') && !isLeftMouseButtonKey(playerId, 'brake'))
 
-    const isAccelerating = held.right >= SLIDE_SPEED_CONTROL_HOLD_TIME
-    const isBraking = held.left >= SLIDE_SPEED_CONTROL_HOLD_TIME
+    held.accelerate = isSpecialCommandKeyPressed(playerId, 'accelerate') ? held.accelerate + Constants.SLIDE_PERIOD : 0
+    held.brake = isSpecialCommandKeyPressed(playerId, 'brake') ? held.brake + Constants.SLIDE_PERIOD : 0
+
+    const isAccelerating = isHeldLongEnough(playerId, 'accelerate')
+    const isBraking = isHeldLongEnough(playerId, 'brake')
 
     // both held: neither wins
     const state =
