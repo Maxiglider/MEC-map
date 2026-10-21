@@ -28,6 +28,8 @@ import { MakeExchangeTerrains } from '../../05_MAKE_STRUCTURES/Make_exchange_ter
 import { MakeGetDoorAndKeyInfo } from '../../05_MAKE_STRUCTURES/Make_get_info/MakeGetDoorAndKeyInfo'
 import { MakeGetMonsterInfo } from '../../05_MAKE_STRUCTURES/Make_get_info/MakeGetMonsterInfo'
 import { MakeGetTerrainType } from '../../05_MAKE_STRUCTURES/Make_get_info/MakeGetTerrainType'
+import { MakeHeroStartsAdd } from '../../05_MAKE_STRUCTURES/Make_hero_starts/MakeHeroStartsAdd'
+import { MakeHeroStartsDelete } from '../../05_MAKE_STRUCTURES/Make_hero_starts/MakeHeroStartsDelete'
 import { MakeDeleteKeyAndDoor } from '../../05_MAKE_STRUCTURES/Make_key_and_door/MakeDeleteKeyAndDoor'
 import { MakeDoor } from '../../05_MAKE_STRUCTURES/Make_key_and_door/MakeDoor'
 import { MakeKeyAndDoor } from '../../05_MAKE_STRUCTURES/Make_key_and_door/MakeKeyAndDoor'
@@ -369,6 +371,23 @@ export abstract class EscaperMake {
     }
 
     /** mode: a key of DELETE_MODES */
+    makeHeroStartsAdd() {
+        this.destroyMake()
+        if (this.hero) this.make = new MakeHeroStartsAdd(this.hero)
+    }
+
+    makeHeroStartsDelete() {
+        this.destroyMake()
+        if (this.hero) this.make = new MakeHeroStartsDelete(this.hero)
+    }
+
+    /** The fake heroes of -placeHeroesForStart shown again, if it is being made: its positions changed */
+    refreshHeroStartMarkers() {
+        if (this.make instanceof MakeHeroStartsAdd || this.make instanceof MakeHeroStartsDelete) {
+            this.make.refreshMarkers()
+        }
+    }
+
     makeDeleteMonsters(mode = 'all') {
         this.destroyMake()
         if (this.hero) this.make = new MakeDeleteMonsters(this.hero, mode)

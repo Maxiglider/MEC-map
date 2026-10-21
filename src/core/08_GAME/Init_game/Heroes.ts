@@ -207,9 +207,16 @@ const spawnHeroesNow = () => {
         }
     }
 
+    // the positions of -placeHeroesForStart of the first level, given to heroes drawn at random
+    const firstLevelHeroStarts = getUdgLevels().get(0)?.heroStarts
+    firstLevelHeroStarts?.draw()
+
     for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
         const n = playerIdsRandomized[i]
-        if (getUdgEscapers().get(n)) {
+        const heroStart = firstLevelHeroStarts?.getOf(n)
+        if (getUdgEscapers().get(n) && heroStart) {
+            getUdgEscapers().get(n)?.createHero(heroStart.x, heroStart.y, heroStart.facing)
+        } else if (getUdgEscapers().get(n)) {
             getUdgEscapers()
                 .get(n)
                 ?.createHero(

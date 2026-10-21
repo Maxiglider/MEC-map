@@ -29,6 +29,7 @@ import { RegionArray } from '../Region/RegionArray'
 import { LevelTerrainBurns } from '../TerrainType/TerrainBurn/LevelTerrainBurns'
 import { LevelTextTagArray } from '../TextTag/LevelTextTagArray'
 import { VisibilityTileArray } from '../Visibility/VisibilityTileArray'
+import { LevelHeroStarts } from './LevelHeroStarts'
 import { calculateProgressionLevelMap, clearProgressionLevelMap } from './Progression/ProgressionLevelMap'
 import { End, Start, TpForEnd } from './StartAndEnd'
 import { StaticSlideArray } from './StaticSlideArray'
@@ -86,6 +87,8 @@ export class Level {
     textTags: LevelTextTagArray
     terrainBurns: LevelTerrainBurns
     raceStart: LevelRaceStart
+    /** The start positions placed with -placeHeroesForStart */
+    heroStarts = new LevelHeroStarts()
 
     //hooks
     public hooks_onStart = new MecHookArray<(level: Level) => void>()
@@ -596,6 +599,7 @@ export class Level {
 
         //start
         json.start = timeSmicLevelPart('start', () => this.getStart()?.toJson())
+        json.heroStarts = this.heroStarts.toJson()
 
         //end
         json.end = timeSmicLevelPart('end', () => this.getEnd()?.toJson())

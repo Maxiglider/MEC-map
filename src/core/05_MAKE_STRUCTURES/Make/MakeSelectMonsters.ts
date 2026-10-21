@@ -144,7 +144,8 @@ export abstract class MakeSelectMonsters extends Make {
         return true
     }
 
-    private selectInRect = (x1: number, y1: number, x2: number, y2: number) => {
+    /** The monsters in the rectangle picked: a subclass picking something else replaces it, as selectNear */
+    protected selectInRect = (x1: number, y1: number, x2: number, y2: number) => {
         const classNames = this.pickedClassNames
         const monsters = this.escaper
             .getMakingLevel()

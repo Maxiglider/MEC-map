@@ -1,15 +1,9 @@
 import { createEvent } from '../../../Utils/mapUtils'
 import { DrawLine, setLineAlpha } from '../../01_libraries/Draw_lines'
 import type { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
-import type { MonsterType } from '../../04_STRUCTURES/Monster/MonsterType'
 import { turnFacing } from '../../04_STRUCTURES/Monster/TurnAround'
 import { isShiftHeld } from '../../Keyboard_shortcuts/ModifierKeys'
-import {
-    ghostModelOfMonsterType,
-    MonsterGhost,
-    PATROL_LINE_COLOR,
-    PATROL_LINE_WIDTH,
-} from '../Make_move_monsters/MonsterGhost'
+import { GhostModel, MonsterGhost, PATROL_LINE_COLOR, PATROL_LINE_WIDTH } from '../Make_move_monsters/MonsterGhost'
 
 /** The way a ghost faces while the way its monster will face is not known yet: the one the game gives a unit */
 export const GHOST_DEFAULT_FACING = 270
@@ -38,7 +32,7 @@ export type PatrolPreviewer = (x: number, y: number) => number[] | undefined
  */
 export class MonsterCreationGhost {
     private escaper: Escaper
-    private mt: MonsterType
+    private model: GhostModel
     private placer: GhostPlacer
     /**
      * With shift held, the ghost stops following the mouse and faces the cursor, as with -moveMonster: the way it faces
@@ -63,13 +57,13 @@ export class MonsterCreationGhost {
 
     constructor(
         escaper: Escaper,
-        mt: MonsterType,
+        model: GhostModel,
         placer?: GhostPlacer,
         onAim?: (facing: number) => void,
         previewPatrol?: PatrolPreviewer
     ) {
         this.escaper = escaper
-        this.mt = mt
+        this.model = model
         this.placer = placer ?? ((x, y) => ({ x, y, facing: GHOST_DEFAULT_FACING }))
         this.onAim = onAim
         this.previewPatrol = previewPatrol
@@ -169,7 +163,7 @@ export class MonsterCreationGhost {
         if (this.ghost) {
             this.ghost.place(x, y, facing)
         } else {
-            this.ghost = new MonsterGhost(ghostModelOfMonsterType(this.mt), x, y, facing, this.escaper.getPlayer())
+            this.ghost = new MonsterGhost(this.model, x, y, facing, this.escaper.getPlayer())
         }
     }
 

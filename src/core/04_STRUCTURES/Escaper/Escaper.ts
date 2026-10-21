@@ -72,6 +72,7 @@ import { KeyboardShortcutArray } from '../../Keyboard_shortcuts/KeyboardShortcut
 import { clearDeathCause, reportHeroDeath, setDeathCauseIfUnknown, setDeathOriginIfUnknown } from '../../Log/DeathCause'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import { Level } from '../Level/Level'
+import type { HeroStart } from '../Level/LevelHeroStarts'
 import { DEPART_PAR_DEFAUT } from '../Level/StartAndEnd'
 import { StaticSlide } from '../Level/StaticSlide'
 import { METEOR_NORMAL, udg_meteors } from '../Meteor/Meteor'
@@ -1801,16 +1802,22 @@ export class Escaper extends EscaperMake {
         }
     }
 
-    reviveAtStart = () => {
-        const x: number = getUdgLevels().getCurrentLevel(this).getStartRandomX()
-        const y: number = getUdgLevels().getCurrentLevel(this).getStartRandomY()
+    /** At heroStart, a position of -placeHeroesForStart drawn for it at a level transition, or in the start rect */
+    reviveAtStart = (heroStart?: HeroStart) => {
+        const level = getUdgLevels().getCurrentLevel(this)
+        const x: number = heroStart ? heroStart.x : level.getStartRandomX()
+        const y: number = heroStart ? heroStart.y : level.getStartRandomY()
 
         if (!this.isEscaperSecondary()) {
             GetMirrorEscaper(this)?.reviveAtStart()
         }
 
-        const startFacing = getUdgLevels().getCurrentLevel(this).getStart()?.getFacing()
-        startFacing && this.turnInstantly(startFacing)
+        if (heroStart) {
+            this.turnInstantly(heroStart.facing)
+        } else {
+            const startFacing = level.getStart()?.getFacing()
+            startFacing && this.turnInstantly(startFacing)
+        }
 
         return this.revive(x, y)
     }

@@ -43,6 +43,10 @@ export type GhostModel = {
     unit: unit | undefined
     isDestructable: boolean
     destructableVariation: number
+    /** A unit of that type, neither a monster nor a monster type: a hero (-placeHeroesForStart) */
+    unitTypeId?: number
+    /** The scale of that unit, undefined for the one of its type */
+    unitScale?: number
 }
 
 export const ghostModelOfMonster = (monster: Monster): GhostModel => ({
@@ -50,6 +54,16 @@ export const ghostModelOfMonster = (monster: Monster): GhostModel => ({
     unit: monster.u,
     isDestructable: !monster.u && !!monster.d,
     destructableVariation: monster.getDestructableVariation(),
+})
+
+/** A unit of that type as it will be made, a hero say */
+export const ghostModelOfUnitType = (unitTypeId: number, unitScale?: number): GhostModel => ({
+    mt: undefined,
+    unit: undefined,
+    isDestructable: false,
+    destructableVariation: 0,
+    unitTypeId,
+    unitScale,
 })
 
 /** A monster of that type as it will be made: its first variation for a destructable, drawn at random then */
@@ -86,7 +100,7 @@ export class MonsterGhost {
 
         if (model.isDestructable) {
             this.d = this.createDestructable()
-        } else if (model.unit || model.mt) {
+        } else if (model.unit || model.mt || model.unitTypeId !== undefined) {
             this.u = this.createUnit()
         }
     }
@@ -123,7 +137,7 @@ export class MonsterGhost {
         const { mt, unit: u } = this.model
         const ghost = Natives.UCreateUnit(
             Natives.UPlayer(PLAYER_NEUTRAL_PASSIVE),
-            u ? GetUnitTypeId(u) : mt!.getUnitTypeId(),
+            u ? GetUnitTypeId(u) : mt ? mt.getUnitTypeId() : this.model.unitTypeId!,
             this.x,
             this.y,
             this.facing
@@ -155,7 +169,7 @@ export class MonsterGhost {
         SetUnitInvulnerable(ghost, true)
         PauseUnit(ghost, true)
 
-        const scale = mt?.getScale() ?? -1
+        const scale = mt?.getScale() ?? this.model.unitScale ?? -1
         if (scale !== -1) {
             SetUnitScale(ghost, scale, scale, scale)
         }

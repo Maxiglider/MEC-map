@@ -23,6 +23,9 @@ export const checkPointReviveHeroes = (
     revivingFinisher: Escaper | undefined,
     finished?: boolean
 ) => {
+    // a level transition: the positions of -placeHeroesForStart given anew to heroes drawn at random
+    levelForRevining.heroStarts.draw()
+
     for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
         const escaper = getUdgEscapers().get(i)
 
@@ -45,8 +48,15 @@ export const checkPointReviveHeroes = (
                 // facing each machine saw that effect with, and its player was kicked.
                 escaper.setHeroAsEffect(false)
 
-                if (!escaper.reviveAtStart()) {
-                    escaper.moveHero(levelForRevining.getStartRandomX(), levelForRevining.getStartRandomY())
+                const heroStart = levelForRevining.heroStarts.getOf(escaper.getId())
+
+                if (!escaper.reviveAtStart(heroStart)) {
+                    if (heroStart) {
+                        escaper.moveHero(heroStart.x, heroStart.y)
+                        escaper.turnInstantly(heroStart.facing)
+                    } else {
+                        escaper.moveHero(levelForRevining.getStartRandomX(), levelForRevining.getStartRandomY())
+                    }
                     escaper.moveCameraToHeroIfNecessary()
 
                     unit && StopUnit(unit)

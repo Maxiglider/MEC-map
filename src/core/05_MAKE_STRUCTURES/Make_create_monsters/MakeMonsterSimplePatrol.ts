@@ -6,6 +6,7 @@ import { createMonsterSmartPatrol } from '../../04_STRUCTURES/Monster/MonsterSim
 import { MonsterType } from '../../04_STRUCTURES/Monster/MonsterType'
 import { IsTerrainTypeOfKind } from '../../04_STRUCTURES/TerrainType/Terrain_type_functions'
 import { MakeOneByOneOrTwoClicks } from '../Make/MakeOneByOneOrTwoClicks'
+import { ghostModelOfMonsterType } from '../Make_move_monsters/MonsterGhost'
 import { MakeMonsterAction } from '../MakeLastActions/MakeMonsterAction'
 import { MonsterCreationGhost } from './MonsterCreationGhost'
 
@@ -43,7 +44,7 @@ export class MakeMonsterSimplePatrol extends MakeOneByOneOrTwoClicks {
         this.forcedAngle = angle
         this.ghost = new MonsterCreationGhost(
             this.escaper,
-            mt,
+            ghostModelOfMonsterType(mt),
             mode === 'auto' ? (x, y) => this.placeAutoGhost(x, y) : undefined,
             undefined,
             mode === 'auto'

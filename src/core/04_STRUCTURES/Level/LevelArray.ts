@@ -417,6 +417,11 @@ export class LevelArray extends BaseArray<Level> {
                 level.newStart(x1, y1, x2, y2)
             }
 
+            //start positions of -placeHeroesForStart
+            if (levelJson.heroStarts) {
+                level.heroStarts.newFromJson(levelJson.heroStarts)
+            }
+
             //end
             if (levelJson.end) {
                 level.newEndFromJson(levelJson.end)

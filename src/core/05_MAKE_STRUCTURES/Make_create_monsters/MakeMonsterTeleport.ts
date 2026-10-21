@@ -8,6 +8,7 @@ import {
 import { MonsterType } from '../../04_STRUCTURES/Monster/MonsterType'
 import { LandmarkForMake } from '../Make/LandmarkForMake'
 import { Make } from '../Make/Make'
+import { ghostModelOfMonsterType } from '../Make_move_monsters/MonsterGhost'
 import { MakeMonsterAction } from '../MakeLastActions/MakeMonsterAction'
 import { MonsterCreationGhost } from './MonsterCreationGhost'
 
@@ -46,7 +47,7 @@ export class MakeMonsterTeleport extends Make {
         // as -createMonsterImmobile: shift with the mouse turns the ghost, the way of every monster made next
         this.ghost = new MonsterCreationGhost(
             this.escaper,
-            mt,
+            ghostModelOfMonsterType(mt),
             (x, y) => ({ x, y, facing: this.nextFacing }),
             facing => {
                 this.angle = facing

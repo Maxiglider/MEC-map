@@ -1,6 +1,7 @@
 import { MonsterNoMove } from '../../04_STRUCTURES/Monster/MonsterNoMove'
 import { MonsterType } from '../../04_STRUCTURES/Monster/MonsterType'
 import { Make } from '../Make/Make'
+import { ghostModelOfMonsterType } from '../Make_move_monsters/MonsterGhost'
 import { MakeDeleteMonstersAction } from '../MakeLastActions/MakeDeleteMonstersAction'
 import { MakeMonsterAction } from '../MakeLastActions/MakeMonsterAction'
 import { MonsterCreationGhost } from './MonsterCreationGhost'
@@ -27,7 +28,7 @@ export class MakeMonsterNoMove extends Make {
         this.nextFacing = this.drawNextFacing()
         this.ghost = new MonsterCreationGhost(
             this.escaper,
-            mt,
+            ghostModelOfMonsterType(mt),
             (x, y) => ({ x, y, facing: this.nextFacing }),
             facing => {
                 this.facingAngle = facing

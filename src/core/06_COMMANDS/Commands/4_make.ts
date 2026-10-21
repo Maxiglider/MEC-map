@@ -20,11 +20,18 @@ import { ColorString2Id, udg_colorCode } from '../../01_libraries/Init_colorCode
 import { Text } from '../../01_libraries/Text'
 import { IsHeroCollisionSizeValid } from '../../04_STRUCTURES/Escaper/Escaper'
 import { Level } from '../../04_STRUCTURES/Level/Level'
+import { MAX_HERO_STARTS } from '../../04_STRUCTURES/Level/LevelHeroStarts'
 import { MonsterMultiplePatrols } from '../../04_STRUCTURES/Monster/MonsterMultiplePatrols'
 import { MonsterNoMove } from '../../04_STRUCTURES/Monster/MonsterNoMove'
 import { MonsterSimplePatrol } from '../../04_STRUCTURES/Monster/MonsterSimplePatrol'
 import { PORTAL_MOB_MAX_FREEZE_DURATION } from '../../04_STRUCTURES/Monster_properties/PortalMob'
 import { TEXT_TAG_MAX_SIZE, TEXT_TAG_MIN_SIZE } from '../../04_STRUCTURES/TextTag/LevelTextTag'
+import {
+    HeroStartsChange,
+    MakeHeroStartsAction,
+    refreshAllHeroStartMarkers,
+    snapshotHeroStarts,
+} from '../../05_MAKE_STRUCTURES/MakeLastActions/MakeHeroStartsAction'
 import { setSlideTurnDebugEnabled } from '../../Async_slide/SlideTurnDebug'
 import { CmdParam, deprecatedForMonsterPicking, parseText, USAGE } from '../Helpers/Command_functions'
 import { adaptMonstersImmolation, snapPatrolsToSlideOffsetMap, snapPointToSlide } from '../Helpers/commands-helpers'
@@ -32,6 +39,75 @@ import { adaptMonstersImmolation, snapPatrolsToSlideOffsetMap, snapPointToSlide 
 export const initExecuteCommandMake = () => {
     const { registerCommand } = ServiceManager.getService('Cmd')
     const group = 'make'
+
+    //-placeHeroesForStart(phfs) [add|del|delAll|delAllFromAllLevels]
+    registerCommand({
+        name: 'placeHeroesForStart',
+        alias: ['phfs'],
+        group,
+        argDescription: '[add|del|delAll|delAllFromAllLevels]',
+        description:
+            'Start positions of the making level, up to ' +
+            MAX_HERO_STARTS +
+            ', shown by fake heroes until -stop. ' +
+            'add (default): a right click places a hero, as -crmi: facing a random way, or with shift held the way the ghost is turned to. ' +
+            'del: the positions picked as with -deleteMonster go. delAll: every position of the level goes, delAllFromAllLevels: of every level.',
+        cb: ({ noParam, nbParam, param1 }, escaper) => {
+            if (nbParam > 1) {
+                return USAGE
+            }
+
+            const mode = noParam ? 'add' : param1.toLowerCase()
+            const level = escaper.getMakingLevel()
+
+            if (mode === 'add') {
+                escaper.makeHeroStartsAdd()
+                Text.mkP(
+                    escaper.getPlayer(),
+                    'start positions placing on (' + level.heroStarts.count() + '/' + MAX_HERO_STARTS + ')'
+                )
+                return true
+            }
+
+            if (mode === 'del') {
+                escaper.makeHeroStartsDelete()
+                Text.mkP(escaper.getPlayer(), 'start positions deleting on')
+                return true
+            }
+
+            if (mode === 'delall') {
+                const count = level.heroStarts.count()
+                const before = snapshotHeroStarts(level)
+                level.heroStarts.removeAll()
+                refreshAllHeroStartMarkers()
+                count > 0 &&
+                    escaper.newAction(
+                        new MakeHeroStartsAction([{ level, before, after: [] }], 'start positions deleting')
+                    )
+                Text.mkP(escaper.getPlayer(), count + ' start positions removed from level ' + level.getId())
+                return true
+            }
+
+            if (mode === 'delallfromalllevels') {
+                let count = 0
+                const changes: HeroStartsChange[] = []
+                getUdgLevels().forAll(level => {
+                    if (level.heroStarts.count() > 0) {
+                        count += level.heroStarts.count()
+                        changes.push({ level, before: snapshotHeroStarts(level), after: [] })
+                        level.heroStarts.removeAll()
+                    }
+                })
+                refreshAllHeroStartMarkers()
+                changes.length > 0 &&
+                    escaper.newAction(new MakeHeroStartsAction(changes, 'start positions deleting of all levels'))
+                Text.mkP(escaper.getPlayer(), count + ' start positions removed from all levels')
+                return true
+            }
+
+            return USAGE
+        },
+    })
 
     //-createRegion(crr) <regionLabel>
     registerCommand({
