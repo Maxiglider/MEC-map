@@ -1039,6 +1039,48 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
+    //-setMonsterKillableWithSkills(setmkws) <monsterLabel> [<boolean>]
+    registerCommand({
+        name: 'setMonsterKillableWithSkills',
+        alias: ['setmkws'],
+        group,
+        argDescription: '<monsterLabel> [<boolean>]',
+        description:
+            'A race banana or shell touching a monster of this type kills it. A trigger mob killed sets its clear mob off. Off by default; without a boolean, tells whether it is',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam < 1 || nbParam > 2 || (nbParam === 2 && !IsBoolString(param2))) {
+                return USAGE
+            }
+            const monsterType = getUdgMonsterTypes().getByLabel(param1)
+            if (!monsterType) {
+                Text.erP(escaper.getPlayer(), 'unknown monster type "' + param1 + '"')
+                return true
+            }
+            if (nbParam === 1) {
+                Text.P(
+                    escaper.getPlayer(),
+                    'monster type ' +
+                        (monsterType.isKillableWithSkills() ? 'killable' : 'not killable') +
+                        ' with skills'
+                )
+                return true
+            }
+            const killable = S2B(param2)
+            if (!monsterType.setKillableWithSkills(killable)) {
+                Text.erP(
+                    escaper.getPlayer(),
+                    'this monster type is already ' + (killable ? 'killable' : 'not killable') + ' with skills'
+                )
+                return true
+            }
+            Text.mkP(
+                escaper.getPlayer(),
+                'monster type now ' + (killable ? 'killable' : 'not killable') + ' with skills'
+            )
+            return true
+        },
+    })
+
     //-setMonsterImprovedShellTrigger(setmist) <monsterLabel> <boolean> [<improvedShellMonsterLabel>]
     registerCommand({
         name: 'setMonsterImprovedShellTrigger',

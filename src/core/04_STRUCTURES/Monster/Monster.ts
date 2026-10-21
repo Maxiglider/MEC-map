@@ -93,6 +93,8 @@ export abstract class Monster {
     protected disablingTimer?: timer
     private isDisabledB = false
     private deleted = false
+    /** Its unit made again as dead as it was (createUnit, changeDestructableVariation): not a death, nothing set off */
+    private isRestoringDeath = false
 
     //clear mob that this mob is trigger mob
     protected clearMob?: ClearMob
@@ -337,6 +339,8 @@ export abstract class Monster {
     }
 
     killUnit() {
+        const wasAlive = this.hasWidget() && this.isWidgetAlive()
+
         if (this.u && IsUnitAliveBJ(this.u)) {
             KillUnit(this.u)
             this.refreshCollisionLandmark()
@@ -347,6 +351,19 @@ export abstract class Monster {
             KillDestructable(this.d)
             this.refreshCollisionLandmark()
         }
+
+        // a trigger mob killed (a race banana or shell, its clicks, another clear mob) sets its clear mob off, as
+        // touching it does; a clear mob with a disable duration brings it back to life when it comes back
+        if (wasAlive && !this.isRestoringDeath && this.clearMob) {
+            this.clearMob.activate()
+        }
+    }
+
+    /** Kills the unit made again, which was dead: not a death */
+    private restoreDeath() {
+        this.isRestoringDeath = true
+        this.killUnit()
+        this.isRestoringDeath = false
     }
 
     /** What it stands as on the map: its unit, or its destructable when its type is one */
@@ -479,7 +496,7 @@ export abstract class Monster {
             const isAlive = this.isWidgetAlive()
             this.removeUnit()
             this.createUnit()
-            isAlive || this.killUnit()
+            isAlive || this.restoreDeath()
         }
     }
 
@@ -587,7 +604,7 @@ export abstract class Monster {
                 this.temporarilyDisable(this.disablingTimer)
             }
             if (!isMonsterAlive) {
-                this.killUnit()
+                this.restoreDeath()
             }
             if (this.baseColorId !== -1) {
                 if (this.baseColorId === 0) {

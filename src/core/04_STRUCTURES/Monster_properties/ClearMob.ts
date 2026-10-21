@@ -20,6 +20,7 @@ const ClearMobTimerExpires = () => {
     const clearMob = ClearMob.anyTimerActivatedId2ClearMob.get(GetHandleId(Natives.UGetExpiredTimer()))
 
     if (clearMob) {
+        clearMob.reviveTriggerMob()
         clearMob.initialize() //réinitialise la couleur du trigger mob
         udp_currentTimer = Natives.UGetExpiredTimer()
         clearMob.getBlockMobs().forAll(TemporarilyEnableMonster)
@@ -157,6 +158,17 @@ export class ClearMob {
             )
         }
         this.enabled = true
+    }
+
+    /** The trigger mob killed (see Monster.killUnit) comes back to life, as the clear mob comes back */
+    reviveTriggerMob = () => {
+        const triggerMob = this.triggerMob
+
+        if (triggerMob.hasWidget() && !triggerMob.isWidgetAlive()) {
+            // made again from nothing, so alive: createUnit keeps the death of a unit it replaces
+            triggerMob.removeUnit()
+            triggerMob.createUnit()
+        }
     }
 
     close = () => {

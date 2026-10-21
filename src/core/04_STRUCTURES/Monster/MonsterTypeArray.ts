@@ -116,6 +116,9 @@ export class MonsterTypeArray extends BaseArray<MonsterType> {
             if (mt.obstacle) {
                 monsterType.setObstacle(true)
             }
+            if (mt.killableWithSkills) {
+                monsterType.setKillableWithSkills(true)
+            }
             if (mt.improvedShellMonster) {
                 improvedShellLabels.push({ monsterType, label: mt.improvedShellMonster })
             }

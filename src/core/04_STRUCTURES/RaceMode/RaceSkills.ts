@@ -20,6 +20,7 @@ import {
 import type { ChunkEntry } from '../Monster/ContactChunks'
 import { forEachMonsterAround, forgetSpawnedUnitInChunks, registerSpawnedUnitInChunks } from '../Monster/ContactChunks'
 import { hitboxCenter } from '../Monster/HitboxOffset'
+import type { Monster } from '../Monster/Monster'
 import { NewImmobileMonster } from '../Monster/Monster_functions'
 import type { MonsterType } from '../Monster/MonsterType'
 import { isMonsterWidgetStanding } from '../Monster/MonsterWidget'
@@ -40,6 +41,7 @@ import {
 import type { RaceShieldKind } from './RaceSkillKills'
 import {
     clearOnKillHandler,
+    isRaceSkillUnit,
     setOnKillHandler,
     setRacePassiveShield,
     setRaceShielded,
@@ -73,6 +75,9 @@ import {
  * everywhere - with the ground the hero covered meanwhile, read on a game clock every machine agrees on.
  *
  * Two of them meeting, a shell hitting a banana or another shell, both die there.
+ *
+ * A monster of a type killable with skills (-setMonsterKillableWithSkills) that a banana or a shell touches dies, and
+ * the banana or the shell with it, but a piercing shell. A trigger mob killed sets its clear mob off (see ClearMob).
  *
  * A shell hitting a monster of a type with an improved shell (-setMonsterImprovedShellTrigger) turns into it: a monster
  * homing in on the hero just ahead of its thrower in the level. The thrower first, the shell only goes.
@@ -178,6 +183,8 @@ type SkillObject = {
     /** Neither dead nor gone: a body waiting to go meets nothing */
     isActive: (this: void) => boolean
     hit: (this: void) => void
+    /** Whether it dies where it kills a monster killable with skills: a piercing shell goes on */
+    diesOnMonsterKill: boolean
     /**
      * What a shield does to it, a circle around a hero it may have gone into, given for its unit (the hitbox offset
      * taken off the centre): a shell bounces off it, a banana is pushed out of it slowly
@@ -431,7 +438,8 @@ const makeSkillObject = (
     unit: unit,
     destroy: () => void,
     isActive: () => boolean,
-    hit: () => void
+    hit: () => void,
+    diesOnMonsterKill = true
 ): SkillObject => ({
     destroy,
     unit,
@@ -440,6 +448,7 @@ const makeSkillObject = (
     offsetY: monsterType.getHitboxOffsetY(),
     isActive,
     hit,
+    diesOnMonsterKill,
 })
 
 const doSkillObjectsMeet = (a: SkillObject, b: SkillObject) => {
@@ -471,6 +480,98 @@ const checkSkillObjectsMeeting = () => {
                     b.hit()
                 }
             }
+        }
+    }
+}
+
+/**
+ * The monsters a banana or a shell kills at this step, gathered before any of them dies: a death changes the chunks
+ * being walked, and sets off the clear mob of a trigger mob, which kills or disables others
+ */
+const skillKills = {
+    object: undefined as SkillObject | undefined,
+    x: 0,
+    y: 0,
+    count: 0,
+    widgets: [] as widget[],
+    /** The monster of a level of each widget, false for a spawned unit */
+    monsters: [] as (Monster | false)[],
+}
+
+/** A monster of a type killable with skills, standing and enabled, that the banana or shell touches */
+const findMonsterKilledBySkill = (entry: ChunkEntry) => {
+    const object = skillKills.object
+
+    if (!object || entry.monster?.isDisabled() || isRaceSkillUnit(entry.widget)) {
+        return
+    }
+
+    const monsterType = entry.monster?.getMonsterType() ?? udg_spawned_monsters[GetHandleId(entry.widget)]
+
+    if (!monsterType?.isKillableWithSkills() || !isMonsterWidgetStanding(entry.widget)) {
+        return
+    }
+
+    const center = hitboxCenter(entry.widget, entry.offsetX, entry.offsetY)
+    const dx = skillKills.x - center.x
+    const dy = skillKills.y - center.y
+    const reach = object.radius + RMaxBJ(entry.reach, MIN_MEETING_RADIUS)
+
+    if (dx * dx + dy * dy <= reach * reach) {
+        skillKills.widgets[skillKills.count] = entry.widget
+        skillKills.monsters[skillKills.count] = entry.monster ?? false
+        skillKills.count++
+    }
+}
+
+/**
+ * The monsters of a type killable with skills a banana or a shell touches die, and it dies there too, unless it is a
+ * piercing shell. A monster of a level dies as god mode kills it (Monster.killUnit), which sets off its clear mob if it
+ * is a trigger mob; a spawned unit simply dies. Run on every machine alike, as checkSkillObjectsMeeting.
+ */
+const checkSkillObjectsKillingMonsters = () => {
+    for (const [_, objects] of pairs(objectsByLevelId)) {
+        if (!objects) {
+            continue
+        }
+
+        for (const object of objects) {
+            if (!object.isActive()) {
+                continue
+            }
+
+            skillKills.object = object
+            skillKills.x = GetUnitX(object.unit) + object.offsetX
+            skillKills.y = GetUnitY(object.unit) + object.offsetY
+            skillKills.count = 0
+            forEachMonsterAround(
+                skillKills.x,
+                skillKills.y,
+                skillKills.x,
+                skillKills.y,
+                object.radius,
+                findMonsterKilledBySkill
+            )
+            skillKills.object = undefined
+
+            const count = skillKills.count
+
+            if (count === 0) {
+                continue
+            }
+
+            for (let i = 0; i < count; i++) {
+                const monster = skillKills.monsters[i]
+
+                if (monster) {
+                    monster.killUnit()
+                } else {
+                    // a spawned unit: a monster standing as a destructable is always a monster of a level
+                    KillUnit(skillKills.widgets[i] as unit)
+                }
+            }
+
+            object.diesOnMonsterKill && object.hit()
         }
     }
 }
@@ -1034,7 +1135,14 @@ const throwShell = (
         }
     }
 
-    const object = makeSkillObject(monsterType, shellUnit, destroy, () => !isDead && !shell.isDestroyed(), hit)
+    const object = makeSkillObject(
+        monsterType,
+        shellUnit,
+        destroy,
+        () => !isDead && !shell.isDestroyed(),
+        hit,
+        !getRaceSkillShellCanPierce()
+    )
     object.repel = (centerX, centerY, radius) => {
         shell.reflectOffCircle(centerX, centerY, radius)
     }
@@ -1227,5 +1335,6 @@ export const initRaceSkills = () => {
         checkShields()
         refreshReadyProtections()
         checkSkillObjectsMeeting()
+        checkSkillObjectsKillingMonsters()
     })
 }

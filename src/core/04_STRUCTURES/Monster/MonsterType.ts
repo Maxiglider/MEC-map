@@ -146,6 +146,9 @@ export class MonsterType {
      */
     private obstacle = false
 
+    /** A race banana or shell touching a monster of this type kills it (see RaceSkills), dying there as on a hero */
+    private killableWithSkills = false
+
     /**
      * A race shell hitting a monster of this type turns into a monster of that type, homing in on the hero just ahead
      * of its thrower (see RaceSkills). Forgotten when that type is removed (MonsterTypeArray.remove).
@@ -416,6 +419,16 @@ export class MonsterType {
     }
 
     isObstacle = () => this.obstacle
+
+    setKillableWithSkills = (killableWithSkills: boolean): boolean => {
+        if (this.killableWithSkills === killableWithSkills) {
+            return false
+        }
+        this.killableWithSkills = killableWithSkills
+        return true
+    }
+
+    isKillableWithSkills = () => this.killableWithSkills
 
     getImprovedShellMonsterType = () => this.improvedShellMonsterType
     /** undefined: a shell hitting it only dies there */
@@ -742,6 +755,9 @@ export class MonsterType {
         if (this.obstacle) {
             display = display + space + 'obstacle'
         }
+        if (this.killableWithSkills) {
+            display = display + space + 'killableWithSkills'
+        }
         if (this.improvedShellMonsterType) {
             display =
                 display +
@@ -842,6 +858,10 @@ export class MonsterType {
 
         if (this.obstacle) {
             output['obstacle'] = true
+        }
+
+        if (this.killableWithSkills) {
+            output['killableWithSkills'] = true
         }
 
         // by label: the type it points to is saved apart
