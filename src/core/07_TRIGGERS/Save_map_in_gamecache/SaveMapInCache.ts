@@ -96,8 +96,13 @@ export class SaveMapInCache {
         logSmicStep('levels saved', smicLevelPartsText())
 
         //terrain saves
-        jsonGameData.terrainSaves = getUdgTerrainSaves().toJson()
-        logSmicStep('terrain saves saved')
+        // typed: TSTL turns .length into # only on an array it knows, on an any it reads a field length, nil
+        const terrainSavesJson: unknown[] = getUdgTerrainSaves().toJson()
+        jsonGameData.terrainSaves = terrainSavesJson
+        logSmicStep(
+            'terrain saves saved',
+            terrainSavesJson.length + ' terrain saves, ' + smicLog.nbTerrainSavesEncoded + ' encoded'
+        )
 
         //output
         const objData = MemoryHandler.getEmptyObject<{ [x: string]: any }>()

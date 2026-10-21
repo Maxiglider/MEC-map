@@ -1,10 +1,11 @@
 import { Text } from '../../01_libraries/Text'
 
 /**
- * Whether the export tells its steps: not for an automatic one (-autosmic), which only tells it is done. And when the
- * last step ended (os.clock, the machine exporting alone reads it), which the next one tells its time from.
+ * Whether the export tells its steps: not for an automatic one (-autosmic), which only tells it is done. When the last
+ * step ended (os.clock, the machine exporting alone reads it), which the next one tells its time from. And how many
+ * terrain saves had no cache of their terrain (TerrainSave.toJson), told with them.
  */
-export const smicLog = { quiet: false, lastStepTime: 0 }
+export const smicLog = { quiet: false, lastStepTime: 0, nbTerrainSavesEncoded: 0 }
 
 /**
  * The time each part of a level took (Level.toJson), summed over all the levels, told with them. The names in the
@@ -16,6 +17,7 @@ let levelPartNames: string[] = []
 /** Where the steps start their time from */
 export const startSmicSteps = () => {
     smicLog.lastStepTime = os.clock()
+    smicLog.nbTerrainSavesEncoded = 0
     levelPartTimes = {}
     levelPartNames = []
 }

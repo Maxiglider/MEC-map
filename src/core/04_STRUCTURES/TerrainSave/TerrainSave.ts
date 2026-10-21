@@ -6,6 +6,7 @@ import { I2CustomBase64String } from '../../01_libraries/Functions_on_numbers'
 import { decodeTerrainTiles, encodeTerrainTiles, isShortenedTerrainTiles } from '../../01_libraries/TerrainTilesString'
 import { ChangeTerrainType } from '../../07_TRIGGERS/Modify_terrain_Functions/Modify_terrain_functions'
 import { TerrainTypeMax } from '../../07_TRIGGERS/Modify_terrain_Functions/Terrain_type_max'
+import { smicLog } from '../../07_TRIGGERS/Save_map_in_gamecache/smicLog'
 import type { Level } from '../Level/Level'
 import { HorizontalRectangleRegion } from '../Region/HorizontalRectangleRegion'
 import { getBurningTileOriginal } from '../TerrainType/TerrainBurn/BurningTiles'
@@ -35,8 +36,9 @@ export class TerrainSave {
     private height = 0
 
     /**
-     * capturedTerrain as the game data gave it, shortened, with the terrain types its characters index: written again as
-     * it is by toJson until the terrain is captured again, instead of encoding every tile at each -smic
+     * capturedTerrain as toJson writes it, shortened, with the terrain types its characters index: written again as it
+     * is until the terrain is captured again, instead of encoding every tile at each -smic. Given by the game data, or
+     * by the first toJson.
      */
     private capturedTerrainJsonCache: { capturedTerrain: string; terrainTypes: TerrainType[] } | undefined = undefined
 
@@ -331,6 +333,31 @@ export class TerrainSave {
         this.events.newFromJson(this, eventsJson)
     }
 
+    // Like the map terrain of the smic (Save_terrain.ts): the terrain types used, in the order they first appear, and one
+    // custom base64 character per tile giving its index among them, shortened by encodeTerrainTiles - a single string,
+    // far quicker to build and to encode than a string per tile. NB_MAX_OF_TERRAINS (64) is the most this one character
+    // can index. Keyed by terrain type, not by tile: the cache keeps telling each one's tile when it changes.
+    private encodeCapturedTerrain = () => {
+        const terrainTypes: TerrainType[] = []
+        const charByTerrainType = new LuaMap<TerrainType, string>()
+        const chars: string[] = []
+        for (let i = 0; i < this.capturedTerrain.length; i++) {
+            const terrainType = this.capturedTerrain[i]
+            let char = charByTerrainType.get(terrainType)
+            if (char === undefined) {
+                if (terrainTypes.length >= Constants.NB_MAX_OF_TERRAINS) {
+                    throw `TerrainSave: toJson: more than ${Constants.NB_MAX_OF_TERRAINS} terrain types in "${this.label}"`
+                }
+                char = I2CustomBase64String(terrainTypes.length)
+                charByTerrainType.set(terrainType, char)
+                terrainTypes.push(terrainType)
+            }
+            chars[i] = char
+        }
+
+        return { capturedTerrain: encodeTerrainTiles(chars, this.width), terrainTypes }
+    }
+
     toJson = () => {
         const output = MemoryHandler.getEmptyObject<any>()
 
@@ -343,36 +370,15 @@ export class TerrainSave {
         output.width = this.width
         output.height = this.height
 
-        const cache = this.capturedTerrainJsonCache
-        if (cache !== undefined) {
-            output.terrainsUsed = cache.terrainTypes.map(terrainType => Ascii2String(terrainType.getTerrainTypeId()))
-            output.capturedTerrain = cache.capturedTerrain
-            output.events = this.events.toJson()
-            return output
+        if (this.capturedTerrainJsonCache === undefined) {
+            this.capturedTerrainJsonCache = this.encodeCapturedTerrain()
+            smicLog.nbTerrainSavesEncoded++
         }
 
-        // Like the map terrain of the smic (Save_terrain.ts): the terrain types used, in the order they first appear,
-        // and one custom base64 character per tile giving its index among them, shortened by encodeTerrainTiles - a
-        // single string, far quicker to build and to encode than a string per tile. NB_MAX_OF_TERRAINS (64) is the most
-        // this one character can index.
-        const terrainsUsed: string[] = []
-        const charByTerrainTypeId: { [terrainTypeId: number]: string } = {}
-        const chars: string[] = []
-        for (let i = 0; i < this.capturedTerrain.length; i++) {
-            const terrainTypeId = this.capturedTerrain[i].getTerrainTypeId()
-            let char = charByTerrainTypeId[terrainTypeId]
-            if (char === undefined) {
-                if (terrainsUsed.length >= Constants.NB_MAX_OF_TERRAINS) {
-                    throw `TerrainSave: toJson: more than ${Constants.NB_MAX_OF_TERRAINS} terrain types in "${this.label}"`
-                }
-                char = I2CustomBase64String(terrainsUsed.length)
-                charByTerrainTypeId[terrainTypeId] = char
-                terrainsUsed.push(Ascii2String(terrainTypeId))
-            }
-            chars[i] = char
-        }
-        output.terrainsUsed = terrainsUsed
-        output.capturedTerrain = encodeTerrainTiles(chars, this.width)
+        const cache = this.capturedTerrainJsonCache
+        // the tile each terrain type has now: one given another since is written with it
+        output.terrainsUsed = cache.terrainTypes.map(terrainType => Ascii2String(terrainType.getTerrainTypeId()))
+        output.capturedTerrain = cache.capturedTerrain
         output.events = this.events.toJson()
 
         return output
