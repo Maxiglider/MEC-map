@@ -93,7 +93,7 @@ Une variable de module ou un champ qu'un appel local écrit et qu'un appel synch
 `os.clock()` est l'horloge d'une machine. Elle peut décider de quelque chose de local (combien de temps un effet joue, si le propriétaire d'un héros async ne répond plus), jamais de quelque chose que fait la partie.
 
 - La répétition des contacts est comptée en **vérifications** d'un timer démarré au même tour partout, pas en secondes.
-- La protection contre le demi-tour après un changement de sens de slide lit un timer du jeu (`slideClock`), pas `os.clock`.
+- La protection contre le demi-tour après un changement de sens de slide lit l'horloge du jeu (`GameClock`), pas `os.clock`.
 
 ## Partager correctement une information locale
 

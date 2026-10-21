@@ -1,3 +1,4 @@
+import { getGameClockTime } from 'Utils/GameClock'
 import { getUdgEscapers } from '../../../globals'
 import { createEvent } from '../../Utils/mapUtils'
 import { Escaper } from '../04_STRUCTURES/Escaper/Escaper'
@@ -122,6 +123,7 @@ export class FollowMouse {
                 AutoContinueAfterSliding.lastClickedX[this.escaper.getId()] = orderX
                 AutoContinueAfterSliding.lastClickedY[this.escaper.getId()] = orderY
                 AutoContinueAfterSliding.isLastTargetALocation[this.escaper.getId()] = true
+                AutoContinueAfterSliding.lastClickedTimes[this.escaper.getId()] = getGameClockTime()
             }
         }
     }

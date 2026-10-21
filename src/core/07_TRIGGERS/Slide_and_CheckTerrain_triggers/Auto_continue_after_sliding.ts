@@ -1,10 +1,13 @@
 import { Constants } from 'core/01_libraries/Constants'
+import { getGameClockTime } from 'Utils/GameClock'
 import { forRange } from 'Utils/mapUtils'
 import { getUdgEscapers } from '../../../../globals'
 
 const initAutoContinueAfterSliding = () => {
     let lastClickedX: number[] = []
     let lastClickedY: number[] = []
+    /** When each click was made, on the game clock (GameClock: the order given from it changes the game) */
+    let lastClickedTimes: number[] = []
     let lastClickedWidgets: (widget | null)[] = []
     let isLastTargetALocation: boolean[] = []
     let udg_autoContinueAfterSliding: boolean[] = []
@@ -12,6 +15,7 @@ const initAutoContinueAfterSliding = () => {
     forRange(Constants.NB_ESCAPERS, i => (udg_autoContinueAfterSliding[i] = true))
 
     const ECART_MAX_ANGLE = 45
+    const LAST_CLICK_EXPIRATION_TIME_MS = 5000
 
     const AutoContinueAfterSliding = (n: number) => {
         const escaper = getUdgEscapers().get(n)
@@ -22,6 +26,15 @@ const initAutoContinueAfterSliding = () => {
         }
 
         if (!lastClickedY[n] || !lastClickedX[n]) {
+            return
+        }
+
+        //clic trop ancien : le joueur ne voulait sans doute plus y aller
+        const lastClickedTime = lastClickedTimes[n]
+        if (
+            lastClickedTime === undefined ||
+            (getGameClockTime() - lastClickedTime) * 1000 > LAST_CLICK_EXPIRATION_TIME_MS
+        ) {
             return
         }
 
@@ -68,6 +81,7 @@ const initAutoContinueAfterSliding = () => {
     return {
         lastClickedX,
         lastClickedY,
+        lastClickedTimes,
         lastClickedWidgets,
         isLastTargetALocation,
         udg_autoContinueAfterSliding,

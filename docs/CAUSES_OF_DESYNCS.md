@@ -93,7 +93,7 @@ A module variable or a field that a local call writes and a synced call later re
 `os.clock()` is the clock of one machine. It is fine to decide something local (how long an effect plays, whether the owner of an async hero went silent), never to decide something the game does.
 
 - Contact repetition is counted in **checks** of a timer started on the same turn everywhere, not in seconds.
-- Half-turn protection after a slide direction switch reads a game timer (`slideClock`), not `os.clock`.
+- Half-turn protection after a slide direction switch reads the game clock (`GameClock`), not `os.clock`.
 
 ## How to share local information correctly
 

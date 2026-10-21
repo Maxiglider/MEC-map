@@ -1,3 +1,4 @@
+import { getGameClockTime } from 'Utils/GameClock'
 import { createEvent, forRange } from 'Utils/mapUtils'
 import {
     AnglesDiff,
@@ -60,28 +61,22 @@ const initTurnOnSlide = () => {
     let trg_turnToWidget: trigger
 
     /**
-     * Game time, the same on every machine: orders are handled on all of them, and one ignoring an
-     * order another obeys would turn the same hero two ways. Created once, with the rest of the init.
+     * When the slide last reversed each hero, by escaper id, on the game clock (GameClock), the same on every machine:
+     * orders are handled on all of them, and one ignoring an order another obeys would turn the same hero two ways
      */
-    let slideClock: timer | undefined
-    /** When the slide last reversed each hero, on that clock, by escaper id */
     const slideDirectionSwitchTimes: number[] = []
-
-    const getSlideClockTime = () => (slideClock ? TimerGetElapsed(slideClock) : 0)
 
     /** The slide just turned the hero half a turn: into a reverse slide, or out of one */
     const markSlideDirectionSwitch = (escaper: Escaper) => {
-        slideDirectionSwitchTimes[escaper.getId()] = getSlideClockTime()
+        slideDirectionSwitchTimes[escaper.getId()] = getGameClockTime()
     }
 
     const isHalfTurnBackAfterSwitch = (escaper: Escaper, angle: number) => {
         const switchTime = slideDirectionSwitchTimes[escaper.getId()]
 
-        // without its clock, every time would read the same and the order would be ignored for good
         return (
-            slideClock !== undefined &&
             switchTime !== undefined &&
-            getSlideClockTime() - switchTime < SLIDE_DIRECTION_SWITCH_DURATION &&
+            getGameClockTime() - switchTime < SLIDE_DIRECTION_SWITCH_DURATION &&
             RAbsBJ(AnglesDiff(angle, escaper.getHeroFacing())) >= 180 - HALF_TURN_TOLERANCE
         )
     }
@@ -274,6 +269,7 @@ const initTurnOnSlide = () => {
         AutoContinueAfterSliding.lastClickedX[n] = orderX
         AutoContinueAfterSliding.lastClickedY[n] = orderY
         AutoContinueAfterSliding.isLastTargetALocation[n] = triggerIsToLocation
+        AutoContinueAfterSliding.lastClickedTimes[n] = getGameClockTime()
         // what was clicked, for the hero to go and take it once the slide ends: a meteor, say
         AutoContinueAfterSliding.lastClickedWidgets[n] = triggerIsToLocation ? null : orderWidget
 
@@ -337,9 +333,6 @@ const initTurnOnSlide = () => {
     }
 
     const init_ToTurnOnSlide = () => {
-        slideClock = CreateTimer()
-        TimerStart(slideClock, 1000000, false, () => {})
-
         //turn to point
         trg_turnToPoint = createEvent({
             events: [t => TriggerRegisterAnyUnitEventBJ(t, EVENT_PLAYER_UNIT_ISSUED_POINT_ORDER)],

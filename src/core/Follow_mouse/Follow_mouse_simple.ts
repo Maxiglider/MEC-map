@@ -1,4 +1,5 @@
 import { AutoContinueAfterSliding } from 'core/07_TRIGGERS/Slide_and_CheckTerrain_triggers/Auto_continue_after_sliding'
+import { getGameClockTime } from 'Utils/GameClock'
 import { getUdgEscapers } from '../../../globals'
 import { createEvent } from '../../Utils/mapUtils'
 import { Escaper } from '../04_STRUCTURES/Escaper/Escaper'
@@ -123,6 +124,7 @@ export class SimpleFollowMouse {
                     AutoContinueAfterSliding.lastClickedX[dis.escaper.getId()] = orderX
                     AutoContinueAfterSliding.lastClickedY[dis.escaper.getId()] = orderY
                     AutoContinueAfterSliding.isLastTargetALocation[dis.escaper.getId()] = true
+                    AutoContinueAfterSliding.lastClickedTimes[dis.escaper.getId()] = getGameClockTime()
                 }
             }
         }
