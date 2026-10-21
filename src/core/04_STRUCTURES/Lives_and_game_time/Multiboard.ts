@@ -820,5 +820,10 @@ export const initMultiboard = () => {
         onPlayerLevelCompleted,
         onPlayerMeteorCompleted,
         arePointsEnabled: () => pointsEnabled,
+        getPointsEarnedOnLevelCompletion: () => pointsEarnedOnLevelCompletion,
+        getPointsEarnedOnMeteorCompletion: () => pointsEarnedOnMeteorCompletion,
+        getPointsEarnedOnMeteorCompletionMaxPerLevel: () => pointsEarnedOnMeteorCompletionMaxPerLevel,
+        // its global ones: setPlayerPoints sets them in every stats mode
+        getPlayerPoints: (playerId: number) => playerScores[playerId]?.stats.global.points ?? 0,
     }
 }

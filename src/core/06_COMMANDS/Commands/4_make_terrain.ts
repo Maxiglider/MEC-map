@@ -1,6 +1,7 @@
 import { getUdgLevels, getUdgTerrainTypes } from '../../../../globals'
 import { ServiceManager } from '../../../Services'
-import { IsBoolString, S2B } from '../../01_libraries/Basic_functions'
+import { Ascii2String } from '../../01_libraries/Ascii'
+import { B2S, IsBoolString, S2B } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
 import { IsInteger, IsPositiveInteger } from '../../01_libraries/Functions_on_numbers'
 import { udg_colorCode } from '../../01_libraries/Init_colorCodes'
@@ -28,7 +29,7 @@ import { ChangeAllTerrains } from '../../07_TRIGGERS/Triggers_to_modify_terrains
 import { ChangeOneTerrain } from '../../07_TRIGGERS/Triggers_to_modify_terrains/Change_one_terrain'
 import { ExchangeTerrains } from '../../07_TRIGGERS/Triggers_to_modify_terrains/Exchange_terrains'
 import { RandomizeTerrains } from '../../07_TRIGGERS/Triggers_to_modify_terrains/Randomize_terrains'
-import { USAGE } from '../Helpers/Command_functions'
+import { tellValue, USAGE } from '../Helpers/Command_functions'
 
 export const initExecuteCommandMake_terrain = () => {
     const { registerCommand } = ServiceManager.getService('Cmd')
@@ -301,15 +302,24 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainTeleportEffect(setttpe) <teleportTerrainLabel> <teleportEffect>   --> special effect on a hero from the moment it touches the teleport terrain to the end of its freeze
+    //-setTerrainTeleportEffect(setttpe) <teleportTerrainLabel> [<teleportEffect>]   --> special effect on a hero from the moment it touches the teleport terrain to the end of its freeze
     registerCommand({
         name: 'setTerrainTeleportEffect',
         alias: ['setttpe'],
         group,
-        argDescription: '<teleportTerrainLabel> <teleportEffect>',
+        argDescription: '<teleportTerrainLabel> [<teleportEffect>]',
         description:
-            'Special effect on a hero from the moment it touches the teleport terrain to the end of its freeze',
+            'Special effect on a hero from the moment it touches the teleport terrain to the end of its freeze. Without an effect, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainType = getUdgTerrainTypes().getByLabel(param1)
+                return tellValue(
+                    escaper,
+                    terrainType instanceof TerrainTypeTeleport ? terrainType : undefined,
+                    terrainType ? 'the terrain must be of teleport type' : 'unknown terrain',
+                    tt => 'terrain teleport effect: ' + (tt.getTeleportEffectStr() ?? 'none')
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -328,14 +338,23 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainTeleportDelay(setttpd) <teleportTerrainLabel> <timeToTeleport>   --> time a hero waits on the teleport terrain before being teleported
+    //-setTerrainTeleportDelay(setttpd) <teleportTerrainLabel> [<timeToTeleport>]   --> time a hero waits on the teleport terrain before being teleported
     registerCommand({
         name: 'setTerrainTeleportDelay',
         alias: ['setttpd'],
         group,
-        argDescription: '<teleportTerrainLabel> <timeToTeleport>',
-        description: 'Time a hero waits on the teleport terrain before being teleported',
+        argDescription: '<teleportTerrainLabel> [<timeToTeleport>]',
+        description: 'Time a hero waits on the teleport terrain before being teleported. Without a delay, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainType = getUdgTerrainTypes().getByLabel(param1)
+                return tellValue(
+                    escaper,
+                    terrainType instanceof TerrainTypeTeleport ? terrainType : undefined,
+                    terrainType ? 'the terrain must be of teleport type' : 'unknown terrain',
+                    tt => 'terrain teleport delay: ' + R2S(tt.getTimeToTeleport())
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -357,14 +376,23 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainTeleportFreeze(setttpf) <teleportTerrainLabel> <freezeTime>   --> time a hero cannot move right after being teleported
+    //-setTerrainTeleportFreeze(setttpf) <teleportTerrainLabel> [<freezeTime>]   --> time a hero cannot move right after being teleported
     registerCommand({
         name: 'setTerrainTeleportFreeze',
         alias: ['setttpf'],
         group,
-        argDescription: '<teleportTerrainLabel> <freezeTime>',
-        description: 'Time a hero cannot move right after being teleported',
+        argDescription: '<teleportTerrainLabel> [<freezeTime>]',
+        description: 'Time a hero cannot move right after being teleported. Without a time, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainType = getUdgTerrainTypes().getByLabel(param1)
+                return tellValue(
+                    escaper,
+                    terrainType instanceof TerrainTypeTeleport ? terrainType : undefined,
+                    terrainType ? 'the terrain must be of teleport type' : 'unknown terrain',
+                    tt => 'terrain teleport freeze time: ' + R2S(tt.getFreezeTime())
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -413,15 +441,24 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainBurnPropagationTime(settbpt) <burnTerrainLabel> <propagationTime>
+    //-setTerrainBurnPropagationTime(settbpt) <burnTerrainLabel> [<propagationTime>]
     registerCommand({
         name: 'setTerrainBurnPropagationTime',
         alias: ['settbpt'],
         group,
-        argDescription: '<burnTerrainLabel> <propagationTime>',
+        argDescription: '<burnTerrainLabel> [<propagationTime>]',
         description:
-            'Seconds the fire of a burn terrain takes to reach the next tile. Applies from the next level start',
+            'Seconds the fire of a burn terrain takes to reach the next tile. Applies from the next level start. Without a time, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainType = getUdgTerrainTypes().getByLabel(param1)
+                return tellValue(
+                    escaper,
+                    terrainType instanceof TerrainTypeBurn ? terrainType : undefined,
+                    terrainType ? 'the terrain must be of burn type' : 'unknown terrain',
+                    tt => 'terrain burn propagation time: ' + R2S(tt.getPropagationTime())
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -442,15 +479,24 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainBurningTime(settbt) <burnTerrainLabel> <burningTime>
+    //-setTerrainBurningTime(settbt) <burnTerrainLabel> [<burningTime>]
     registerCommand({
         name: 'setTerrainBurningTime',
         alias: ['settbt'],
         group,
-        argDescription: '<burnTerrainLabel> <burningTime>',
+        argDescription: '<burnTerrainLabel> [<burningTime>]',
         description:
-            'Number of propagation times a tile reached by the fire burns before becoming slide again, 0 for good',
+            'Number of propagation times a tile reached by the fire burns before becoming slide again, 0 for good. Without a time, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainType = getUdgTerrainTypes().getByLabel(param1)
+                return tellValue(
+                    escaper,
+                    terrainType instanceof TerrainTypeBurn ? terrainType : undefined,
+                    terrainType ? 'the terrain must be of burn type' : 'unknown terrain',
+                    tt => 'terrain burning time: ' + R2S(tt.getBurningTime())
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -468,14 +514,24 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainBurningEffect(settbe) <burnTerrainLabel> <burningEffect>
+    //-setTerrainBurningEffect(settbe) <burnTerrainLabel> [<burningEffect>]
     registerCommand({
         name: 'setTerrainBurningEffect',
         alias: ['settbe'],
         group,
-        argDescription: '<burnTerrainLabel> <burningEffect>',
-        description: 'Special effect shown on the tiles the fire reaches, none for no effect',
+        argDescription: '<burnTerrainLabel> [<burningEffect>]',
+        description:
+            'Special effect shown on the tiles the fire reaches, none for no effect. Without an effect, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainType = getUdgTerrainTypes().getByLabel(param1)
+                return tellValue(
+                    escaper,
+                    terrainType instanceof TerrainTypeBurn ? terrainType : undefined,
+                    terrainType ? 'the terrain must be of burn type' : 'unknown terrain',
+                    tt => 'terrain burning effect: ' + (tt.getBurningEffectStr() ?? 'none')
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -489,14 +545,24 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainBurningEffectTime(settbet) <burnTerrainLabel> <burningEffectTime>
+    //-setTerrainBurningEffectTime(settbet) <burnTerrainLabel> [<burningEffectTime>]
     registerCommand({
         name: 'setTerrainBurningEffectTime',
         alias: ['settbet'],
         group,
-        argDescription: '<burnTerrainLabel> <burningEffectTime>',
-        description: 'Number of propagation times the burning effect of a tile lasts, 0 for as long as the tile burns',
+        argDescription: '<burnTerrainLabel> [<burningEffectTime>]',
+        description:
+            'Number of propagation times the burning effect of a tile lasts, 0 for as long as the tile burns. Without a time, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainType = getUdgTerrainTypes().getByLabel(param1)
+                return tellValue(
+                    escaper,
+                    terrainType instanceof TerrainTypeBurn ? terrainType : undefined,
+                    terrainType ? 'the terrain must be of burn type' : 'unknown terrain',
+                    tt => 'terrain burning effect time: ' + R2S(tt.getBurningEffectTime())
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -514,14 +580,23 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainTimeToBurnAgain(setttba) <burnTerrainLabel> <timeToBurnAgain>
+    //-setTerrainTimeToBurnAgain(setttba) <burnTerrainLabel> [<timeToBurnAgain>]
     registerCommand({
         name: 'setTerrainTimeToBurnAgain',
         alias: ['setttba'],
         group,
-        argDescription: '<burnTerrainLabel> <timeToBurnAgain>',
-        description: 'Number of propagation times a tile back to slide cannot burn again',
+        argDescription: '<burnTerrainLabel> [<timeToBurnAgain>]',
+        description: 'Number of propagation times a tile back to slide cannot burn again. Without a time, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainType = getUdgTerrainTypes().getByLabel(param1)
+                return tellValue(
+                    escaper,
+                    terrainType instanceof TerrainTypeBurn ? terrainType : undefined,
+                    terrainType ? 'the terrain must be of burn type' : 'unknown terrain',
+                    tt => 'terrain time to burn again: ' + R2S(tt.getTimeToBurnAgain())
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -564,14 +639,19 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainAlias(setta) <terrainLabel> <alias>   --> an alias is a shortcut which can be used like a label
+    //-setTerrainAlias(setta) <terrainLabel> [<alias>]   --> an alias is a shortcut which can be used like a label
     registerCommand({
         name: 'setTerrainAlias',
         alias: ['setta'],
         group,
-        argDescription: '<terrainLabel> <alias>',
-        description: 'An alias is a shortcut which can be used like a label',
+        argDescription: '<terrainLabel> [<alias>]',
+        description: 'An alias is a shortcut which can be used like a label. Without an alias, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(escaper, getUdgTerrainTypes().getByLabel(param1), 'unknown terrain', tt =>
+                    tt.theAlias !== null && tt.theAlias !== '' ? 'alias: "' + tt.theAlias + '"' : 'no alias'
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -589,14 +669,23 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainWalkSpeed(settws) <walkTerrainLabel> <walkSpeed>   --> max walk speed : 522
+    //-setTerrainWalkSpeed(settws) <walkTerrainLabel> [<walkSpeed>]   --> max walk speed : 522
     registerCommand({
         name: 'setTerrainWalkSpeed',
         alias: ['settws'],
         group,
-        argDescription: '<walkTerrainLabel> <walkSpeed>',
-        description: 'Max walk speed : 522',
+        argDescription: '<walkTerrainLabel> [<walkSpeed>]',
+        description: 'Max walk speed : 522. Without a speed, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainType = getUdgTerrainTypes().getByLabel(param1)
+                return tellValue(
+                    escaper,
+                    terrainType instanceof TerrainTypeWalk ? terrainType : undefined,
+                    terrainType ? 'the terrain must be of walk type' : 'unknown terrain',
+                    tt => 'terrain walk speed: ' + R2S(tt.getWalkSpeed())
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -619,14 +708,23 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainKillEffect(settke) <deathTerrainLabel> <killingEffect>   --> special effect appearing when a hero touch the death terrain
+    //-setTerrainKillEffect(settke) <deathTerrainLabel> [<killingEffect>]   --> special effect appearing when a hero touch the death terrain
     registerCommand({
         name: 'setTerrainKillEffect',
         alias: ['settke'],
         group,
-        argDescription: '<deathTerrainLabel> <killingEffect>',
-        description: 'Special effect appearing when a hero touch the death terrain',
+        argDescription: '<deathTerrainLabel> [<killingEffect>]',
+        description: 'Special effect appearing when a hero touch the death terrain. Without an effect, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainType = getUdgTerrainTypes().getByLabel(param1)
+                return tellValue(
+                    escaper,
+                    terrainType instanceof TerrainTypeDeath ? terrainType : undefined,
+                    terrainType ? 'the terrain must be of death type' : 'unknown terrain',
+                    tt => 'terrain kill effect: ' + tt.getKillingEffectStr()
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -645,14 +743,23 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainKillDelay(settkd) <deathTerrainLabel> <killingDelay>   --> time before which the hero dies when he touch the death terrain
+    //-setTerrainKillDelay(settkd) <deathTerrainLabel> [<killingDelay>]   --> time before which the hero dies when he touch the death terrain
     registerCommand({
         name: 'setTerrainKillDelay',
         alias: ['settkd'],
         group,
-        argDescription: '<deathTerrainLabel> <killingDelay>',
-        description: 'Time before which the hero dies when he touch the death terrain',
+        argDescription: '<deathTerrainLabel> [<killingDelay>]',
+        description: 'Time before which the hero dies when he touch the death terrain. Without a delay, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainType = getUdgTerrainTypes().getByLabel(param1)
+                return tellValue(
+                    escaper,
+                    terrainType instanceof TerrainTypeDeath ? terrainType : undefined,
+                    terrainType ? 'the terrain must be of death type' : 'unknown terrain',
+                    tt => 'terrain kill delay: ' + R2S(tt.getTimeToKill())
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -675,14 +782,24 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainKillTolerance(settkt) <deathTerrainLabel> <tolerance dist>   --> max distance to the closest non death terrain, where heroes won't die
+    //-setTerrainKillTolerance(settkt) <deathTerrainLabel> [<tolerance dist>]   --> max distance to the closest non death terrain, where heroes won't die
     registerCommand({
         name: 'setTerrainKillTolerance',
         alias: ['settkt'],
         group,
-        argDescription: '<deathTerrainLabel> <tolerance dist>',
-        description: "max distance to the closest non death terrain, where heroes won't die",
+        argDescription: '<deathTerrainLabel> [<tolerance dist>]',
+        description:
+            "max distance to the closest non death terrain, where heroes won't die. Without a distance, tells it",
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainType = getUdgTerrainTypes().getByLabel(param1)
+                return tellValue(
+                    escaper,
+                    terrainType instanceof TerrainTypeDeath ? terrainType : undefined,
+                    terrainType ? 'the terrain must be of death type' : 'unknown terrain',
+                    tt => 'terrain kill tolerance: ' + R2S(tt.getToleranceDist())
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -708,14 +825,23 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainSlideSpeed(settss) <slideTerrainLabel> <slideSpeed>
+    //-setTerrainSlideSpeed(settss) <slideTerrainLabel> [<slideSpeed>]
     registerCommand({
         name: 'setTerrainSlideSpeed',
         alias: ['settss'],
         group,
-        argDescription: '<slideTerrainLabel> <slideSpeed>',
-        description: 'Max slide speed : 522',
+        argDescription: '<slideTerrainLabel> [<slideSpeed>]',
+        description: 'Max slide speed : 522. Without a speed, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainType = getUdgTerrainTypes().getByLabel(param1)
+                return tellValue(
+                    escaper,
+                    terrainType instanceof TerrainTypeSlide ? terrainType : undefined,
+                    terrainType ? 'the terrain must be of slide type' : 'unknown terrain',
+                    tt => 'terrain slide speed: ' + R2S(tt.getSlideSpeed())
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -738,15 +864,24 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainRotationSpeed(settrs) <slideTerrainLabel> <rotationSpeed>
+    //-setTerrainRotationSpeed(settrs) <slideTerrainLabel> [<rotationSpeed>]
     registerCommand({
         name: 'setTerrainRotationSpeed',
         alias: ['settrs'],
         group,
-        argDescription: '<slideTerrainLabel> <rotationSpeed>',
+        argDescription: '<slideTerrainLabel> [<rotationSpeed>]',
         description:
-            'You have to specify rounds per second. Example : 1.3. Normal speed is 1; You can specify "default" | "d".',
+            'You have to specify rounds per second. Example : 1.3. Normal speed is 1; You can specify "default" | "d". Without a speed, tells it.',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainType = getUdgTerrainTypes().getByLabel(param1)
+                return tellValue(
+                    escaper,
+                    terrainType instanceof TerrainTypeSlide ? terrainType : undefined,
+                    terrainType ? 'the terrain must be of slide type' : 'unknown terrain',
+                    tt => 'terrain rotation speed: ' + R2S(tt.getRotationSpeed())
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -776,15 +911,24 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainSlideInertia(settsi) <slideTerrainLabel> <inertia>
+    //-setTerrainSlideInertia(settsi) <slideTerrainLabel> [<inertia>]
     registerCommand({
         name: 'setTerrainSlideInertia',
         alias: ['settsi'],
         group,
-        argDescription: '<slideTerrainLabel> <inertia>',
+        argDescription: '<slideTerrainLabel> [<inertia>]',
         description:
-            'How much inertia the heroes turn with on this slide terrain, as a factor: 1 is normal, 2 takes twice as long to speed their turns up and to brake them, 0.5 half as long. You can specify "default" | "d".',
+            'How much inertia the heroes turn with on this slide terrain, as a factor: 1 is normal, 2 takes twice as long to speed their turns up and to brake them, 0.5 half as long. You can specify "default" | "d". Without an inertia, tells it.',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainType = getUdgTerrainTypes().getByLabel(param1)
+                return tellValue(
+                    escaper,
+                    terrainType instanceof TerrainTypeSlide ? terrainType : undefined,
+                    terrainType ? 'the terrain must be of slide type' : 'unknown terrain',
+                    tt => 'terrain slide inertia: ' + R2S(tt.getSlideInertia())
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -814,14 +958,20 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainGravity(settg) <terrainLabel> <gravity>
+    //-setTerrainGravity(settg) <terrainLabel> [<gravity>]
     registerCommand({
         name: 'setTerrainGravity',
         alias: ['settg'],
         group,
-        argDescription: '<terrainLabel> <gravity>',
-        description: '',
+        argDescription: '<terrainLabel> [<gravity>]',
+        description: 'Without a gravity, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(escaper, getUdgTerrainTypes().getByLabel(param1), 'unknown terrain', tt => {
+                    const gravity = tt.getGravity()
+                    return 'terrain gravity: ' + (gravity !== undefined ? R2S(gravity) : 'the one of the game')
+                })
+            }
             if (!(nbParam === 2) || (S2R(param2) === 0 && param2 !== '0')) {
                 return USAGE
             }
@@ -839,14 +989,24 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainCanBurn(settcb) <slideTerrainLabel> <canBurn>
+    //-setTerrainCanBurn(settcb) <slideTerrainLabel> [<canBurn>]
     registerCommand({
         name: 'setTerrainCanBurn',
         alias: ['settcb'],
         group,
-        argDescription: '<slideTerrainLabel> <canBurn>',
-        description: 'Can the fire of a burn terrain reach this slide terrain. canBurn is a boolean, true by default',
+        argDescription: '<slideTerrainLabel> [<canBurn>]',
+        description:
+            'Can the fire of a burn terrain reach this slide terrain. canBurn is a boolean, true by default. Without a boolean, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainType = getUdgTerrainTypes().getByLabel(param1)
+                return tellValue(
+                    escaper,
+                    terrainType instanceof TerrainTypeSlide ? terrainType : undefined,
+                    terrainType ? 'the terrain must be of slide type' : 'unknown terrain',
+                    tt => 'terrain can burn: ' + B2S(tt.getCanBurn())
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -879,14 +1039,23 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setTerrainCanTurn(settct) <slideTerrainLabel> <canTurn>
+    //-setTerrainCanTurn(settct) <slideTerrainLabel> [<canTurn>]
     registerCommand({
         name: 'setTerrainCanTurn',
         alias: ['settct'],
         group,
-        argDescription: '<slideTerrainLabel> <canTurn>',
-        description: 'Can the hero turn when he slide on the terrain',
+        argDescription: '<slideTerrainLabel> [<canTurn>]',
+        description: 'Can the hero turn when he slide on the terrain. Without a boolean, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainType = getUdgTerrainTypes().getByLabel(param1)
+                return tellValue(
+                    escaper,
+                    terrainType instanceof TerrainTypeSlide ? terrainType : undefined,
+                    terrainType ? 'the terrain must be of slide type' : 'unknown terrain',
+                    tt => 'terrain can turn: ' + B2S(tt.getCanTurn())
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -920,14 +1089,23 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-changeTerrain(cht) <terrainLabel> <newTerrainType>   --> examples of terrain types : 'Nice', 46
+    //-changeTerrain(cht) <terrainLabel> [<newTerrainType>]   --> examples of terrain types : 'Nice', 46
     registerCommand({
         name: 'changeTerrain',
         alias: ['cht'],
         group,
-        argDescription: '<terrainLabel> <newTerrainType>',
-        description: "change the terrain type of a terrain, examples of terrain types : 'Nice', 46",
+        argDescription: '<terrainLabel> [<newTerrainType>]',
+        description:
+            "change the terrain type of a terrain, examples of terrain types : 'Nice', 46. Without a terrain type, tells it",
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgTerrainTypes().getByLabel(param1),
+                    'unknown terrain',
+                    tt => "terrain type: '" + Ascii2String(tt.getTerrainTypeId()) + "'"
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -974,14 +1152,21 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-changeAllTerrainsAtRevive(chatar) <boolean change>
+    //-changeAllTerrainsAtRevive(chatar) [<boolean change>]
     registerCommand({
         name: 'changeAllTerrainsAtRevive',
         alias: ['chatar'],
         group,
-        argDescription: '<boolean change>',
-        description: 'Change all terrains to a random terrain type',
+        argDescription: '[<boolean change>]',
+        description: 'Change all terrains to a random terrain type. Without a boolean, tells it',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.mkP(
+                    escaper.getPlayer(),
+                    'change all terrains at revive ' + B2S(ChangeAllTerrains.udg_changeAllTerrainsAtRevive)
+                )
+                return true
+            }
             if (nbParam !== 1 || !IsBoolString(param1)) {
                 return USAGE
             }
@@ -1074,14 +1259,18 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setBrushSize <brushSize>
+    //-setBrushSize [<brushSize>]
     registerCommand({
         name: 'setBrushSize',
         alias: ['setbs'],
         group,
-        argDescription: '<brushSize>',
-        description: 'Sets the brush size',
+        argDescription: '[<brushSize>]',
+        description: 'Sets the brush size. Without a size, tells it',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.mkP(escaper.getPlayer(), 'brush size: ' + I2S(escaper.getBrushSize()))
+                return true
+            }
             if (nbParam != 1) {
                 return USAGE
             }
@@ -1098,14 +1287,18 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setGumTerrain <terrainLabel>
+    //-setGumTerrain [<terrainLabel>]
     registerCommand({
         name: 'setGumTerrain',
         alias: ['setgt'],
         group,
-        argDescription: '<terrainLabel>',
-        description: 'Sets the gum terrain',
+        argDescription: '[<terrainLabel>]',
+        description: 'Sets the gum terrain. Without a terrain, tells it',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.mkP(escaper.getPlayer(), 'gum terrain: ' + (escaper.getGumTerrain()?.label ?? 'none'))
+                return true
+            }
             if (nbParam != 1) {
                 return USAGE
             }
@@ -1122,14 +1315,18 @@ export const initExecuteCommandMake_terrain = () => {
         },
     })
 
-    //-setGumBrushSize <brushSize>
+    //-setGumBrushSize [<brushSize>]
     registerCommand({
         name: 'setGumBrushSize',
         alias: ['setgbs'],
         group,
-        argDescription: '<brushSize>',
-        description: 'Set the gum brush size',
+        argDescription: '[<brushSize>]',
+        description: 'Set the gum brush size. Without a size, tells it',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.mkP(escaper.getPlayer(), 'gum brush size: ' + I2S(escaper.getGumBrushSize()))
+                return true
+            }
             if (nbParam != 1) {
                 return USAGE
             }

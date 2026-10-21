@@ -8,6 +8,7 @@ import {
 } from '../../../../globals'
 import { ServiceManager } from '../../../Services'
 import {
+    B2S,
     convertAngleToDirection,
     convertTextToAngle,
     IsBoolString,
@@ -200,15 +201,15 @@ export const initExecuteCommandMake = () => {
         },
     })
 
-    //-setRegionFlag(setrf) <regionLabel> <flag> <boolean>
+    //-setRegionFlag(setrf) <regionLabel> <flag> [<boolean>]
     registerCommand({
         name: 'setRegionFlag',
         alias: ['setrf'],
         group,
-        argDescription: '<regionLabel> <flag> <boolean>',
-        description: '',
+        argDescription: '<regionLabel> <flag> [<boolean>]',
+        description: 'Without a boolean, tells whether the region has the flag',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
-            if (!(nbParam === 3)) {
+            if (!(nbParam === 2 || nbParam === 3)) {
                 return USAGE
             }
 
@@ -216,6 +217,14 @@ export const initExecuteCommandMake = () => {
 
             if (!targetRegion) {
                 Text.erP(escaper.getPlayer(), 'unknown region')
+                return true
+            }
+
+            if (nbParam === 2) {
+                Text.mkP(
+                    escaper.getPlayer(),
+                    `Region: ${targetRegion.getLabel()}, flag: ${param2}, value: ${B2S(targetRegion.hasFlag(param2))}`
+                )
                 return true
             }
 
@@ -520,14 +529,18 @@ export const initExecuteCommandMake = () => {
         },
     })
 
-    //-setMakingLevel(setmkl) <levelId> | current(c)   --> sets the level the players chose to continue creating
+    //-setMakingLevel(setmkl) [<levelId> | current(c)]   --> sets the level the players chose to continue creating
     registerCommand({
         name: 'setMakingLevel',
         alias: ['setmkl'],
         group,
-        argDescription: '<levelId> | current(c)',
-        description: 'Sets the level the players chose to continue creating',
+        argDescription: '[<levelId> | current(c)]',
+        description: 'Sets the level the players chose to continue creating. Without a level, tells it',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.mkP(escaper.getPlayer(), 'you are making level ' + I2S(escaper.getMakingLevel().getId()))
+                return true
+            }
             if (!(nbParam === 1)) {
                 return USAGE
             }
@@ -649,14 +662,25 @@ export const initExecuteCommandMake = () => {
         cb: (_, escaper) => deprecatedForMonsterPicking(escaper, 'copyLevelPatrol (clp)'),
     })
 
-    //-setLivesEarned(setle) <livesNumber> [<levelID>]   --> the number of lives earned at the specified level
+    //-setLivesEarned(setle) [<livesNumber> [<levelID>]]   --> the number of lives earned at the specified level
     registerCommand({
         name: 'setLivesEarned',
         alias: ['setle'],
         group,
-        argDescription: '<livesNumber> [<levelID>]',
-        description: 'The number of lives earned at the specified level',
+        argDescription: '[<livesNumber> [<levelID>]]',
+        description:
+            'The number of lives earned at the specified level. Without a number, tells the one of your making level',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 0) {
+                const level = escaper.getMakingLevel()
+                Text.mkP(
+                    escaper.getPlayer(),
+                    level.getId() > 0
+                        ? 'the number of lives earned at level ' + I2S(level.getId()) + ' is ' + I2S(level.getNbLives())
+                        : 'the number of lives at the beginning of the game is ' + I2S(level.getNbLives())
+                )
+                return true
+            }
             if (!(nbParam >= 1 && nbParam <= 2)) {
                 return USAGE
             }
@@ -1182,15 +1206,20 @@ export const initExecuteCommandMake = () => {
         },
     })
 
-    // -setHeroCollisionSize <value>
+    // -setHeroCollisionSize [<value>]
     registerCommand({
         name: 'setHeroBaseCollisionSize',
         alias: ['sethbcs'],
         group,
-        argDescription: '<value>',
+        argDescription: '[<value>]',
         description:
-            'Sets the base hero collision size. Persistent between "smiced" games. Value between 0 and 200, by steps of 5.',
+            'Sets the base hero collision size. Persistent between "smiced" games. Value between 0 and 200, by steps of 5. Without a value, tells it.',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.mkP(escaper.getPlayer(), 'Hero base collision size currently is ' + globals.heroBaseCollisionSize)
+                return true
+            }
+
             if (nbParam !== 1) {
                 return USAGE
             }
@@ -1312,14 +1341,22 @@ export const initExecuteCommandMake = () => {
         },
     })
 
-    // -setClickGrid <value>
+    // -setClickGrid [<value>]
     registerCommand({
         name: 'setClickGrid',
         alias: ['setcg', 'snapClicks'],
         group,
-        argDescription: '<value>',
-        description: 'Snap clicks to nearest <value>',
+        argDescription: '[<value>]',
+        description: 'Snap clicks to nearest <value>. Without a value, tells it',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.mkP(
+                    escaper.getPlayer(),
+                    escaper.roundToGrid ? `Snapping clicks to: '${escaper.roundToGrid}'` : 'Not snapping clicks'
+                )
+                return true
+            }
+
             if (nbParam === 1) {
                 escaper.roundToGrid = S2I(param1) > 1 && S2I(param1) <= 128 ? S2I(param1) : null
 

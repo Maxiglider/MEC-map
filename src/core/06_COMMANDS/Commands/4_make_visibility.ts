@@ -1,6 +1,6 @@
 import { getUdgLevels, getUdgVisibilityTypes } from '../../../../globals'
 import { ServiceManager } from '../../../Services'
-import { arrayPush, IsBoolString, S2B } from '../../01_libraries/Basic_functions'
+import { arrayPush, B2S, IsBoolString, S2B } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
 import { IsPositiveInteger } from '../../01_libraries/Functions_on_numbers'
 import { Text } from '../../01_libraries/Text'
@@ -9,7 +9,7 @@ import { worldToTile } from '../../04_STRUCTURES/Visibility/TileCoordinates'
 import { VisibilityCompositor } from '../../04_STRUCTURES/Visibility/VisibilityCompositor'
 import { VisibilityState, VisibilityType } from '../../04_STRUCTURES/Visibility/VisibilityType'
 import { BrushShape } from '../../05_MAKE_STRUCTURES/Make/BrushShape'
-import { countInLevels, FORCE_FLAG, USAGE } from '../Helpers/Command_functions'
+import { countInLevels, FORCE_FLAG, tellValue, USAGE } from '../Helpers/Command_functions'
 
 /** Accepts the full words and the built-ins' own aliases, so "-newvt blink v 2 1" reads naturally */
 const parseVisibilityState = (str: string): VisibilityState | null => {
@@ -132,14 +132,22 @@ export const initExecuteCommandMake_visibility = () => {
         },
     })
 
-    //-setVisibilityTypeAlias(setvta) <label> <alias>
+    //-setVisibilityTypeAlias(setvta) <label> [<alias>]
     registerCommand({
         name: 'setVisibilityTypeAlias',
         alias: ['setvta'],
         group,
-        argDescription: '<label> <alias>',
-        description: 'Set the alias of a visibility type',
+        argDescription: '<label> [<alias>]',
+        description: 'Set the alias of a visibility type. Without an alias, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgVisibilityTypes().getByLabel(param1),
+                    'visibility type "' + param1 + '" doesn\'t exist',
+                    vt => (vt.theAlias !== null && vt.theAlias !== '' ? 'alias: "' + vt.theAlias + '"' : 'no alias')
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -164,15 +172,23 @@ export const initExecuteCommandMake_visibility = () => {
         },
     })
 
-    //-setVisibilityTypeStart(setvts) <label> <visibilityTypeStart>
+    //-setVisibilityTypeStart(setvts) <label> [<visibilityTypeStart>]
     registerCommand({
         name: 'setVisibilityTypeStart',
         alias: ['setvts'],
         group,
-        argDescription: '<label> <visibilityTypeStart>',
+        argDescription: '<label> [<visibilityTypeStart>]',
         description:
-            'Set the state a visibility type starts its cycle on. visibilityTypeStart can be visible|v|masked|m',
+            'Set the state a visibility type starts its cycle on. visibilityTypeStart can be visible|v|masked|m. Without a state, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgVisibilityTypes().getByLabel(param1),
+                    'visibility type "' + param1 + '" doesn\'t exist',
+                    vt => 'start state: ' + vt.getStartState()
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -199,14 +215,22 @@ export const initExecuteCommandMake_visibility = () => {
         },
     })
 
-    //-setVisibilityTypeTimes(setvtt) <label> <visibleTime> <maskedTime>
+    //-setVisibilityTypeTimes(setvtt) <label> [<visibleTime> <maskedTime>]
     registerCommand({
         name: 'setVisibilityTypeTimes',
         alias: ['setvtt'],
         group,
-        argDescription: '<label> <visibleTime> <maskedTime>',
-        description: 'Set both times of a visibility type cycle, in seconds',
+        argDescription: '<label> [<visibleTime> <maskedTime>]',
+        description: 'Set both times of a visibility type cycle, in seconds. Without times, tells them',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgVisibilityTypes().getByLabel(param1),
+                    'visibility type "' + param1 + '" doesn\'t exist',
+                    vt => 'visible time: ' + R2S(vt.getVisibleTime()) + ', masked time: ' + R2S(vt.getMaskedTime())
+                )
+            }
             if (nbParam !== 3) {
                 return USAGE
             }
@@ -401,15 +425,23 @@ export const initExecuteCommandMake_visibility = () => {
         },
     })
 
-    //-setLevelResetVisibilities(setlrv) <boolean> [<levelId>]   --> set whether the levels below stop contributing to the visibility when this one starts
+    //-setLevelResetVisibilities(setlrv) [<boolean> [<levelId>]]   --> set whether the levels below stop contributing to the visibility when this one starts
     registerCommand({
         name: 'setLevelResetVisibilities',
         alias: ['setlrv'],
         group,
-        argDescription: '<boolean> [<levelId>]',
+        argDescription: '[<boolean> [<levelId>]]',
         description:
-            'Set whether the levels below stop contributing to the visibility when this one starts (applies a total black mask on the map when true). Painting "m" tiles with -crv says the same thing per tile, and more precisely',
+            'Set whether the levels below stop contributing to the visibility when this one starts (applies a total black mask on the map when true). Painting "m" tiles with -crv says the same thing per tile, and more precisely. Without a boolean, tells it for your making level',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 0) {
+                const level = escaper.getMakingLevel()
+                Text.mkP(
+                    escaper.getPlayer(),
+                    `Level ${level.getId()} reset visibilities at start: ${B2S(level.getResetVisiblitiesAtStart())}`
+                )
+                return true
+            }
             if (nbParam > 2 || !IsBoolString(param1)) {
                 return USAGE
             }

@@ -21,6 +21,24 @@ import { Natives } from '../../wc3_natives_unsecured/Natives'
 export const USAGE = 'USAGE' as const
 
 /**
+ * What a -setXxx <label> [<value>] command answers without its value: the current value of the thing of this label,
+ * or an error when there is none
+ */
+export const tellValue = <T>(
+    escaper: Escaper,
+    thing: T | undefined | null,
+    unknownText: string,
+    valueText: (thing: T) => string
+): true => {
+    if (thing === undefined || thing === null) {
+        Text.erP(escaper.getPlayer(), unknownText)
+    } else {
+        Text.mkP(escaper.getPlayer(), valueText(thing))
+    }
+    return true
+}
+
+/**
  * What a deprecated command answers, kept so that whoever still types it learns which one replaces it: the commands
  * "...BetweenPoints" are replaced by their base one, which picks monsters as MakeSelectMonsters does
  */

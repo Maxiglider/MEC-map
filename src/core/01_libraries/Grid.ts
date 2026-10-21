@@ -1,7 +1,7 @@
 import { globals } from '../../../globals'
-import { DrawLineByLightningCode } from './Draw_lines'
-import { arrayPush } from './Basic_functions'
 import { ZLibrary } from '../02_bibliotheques_externes/ZLibrary'
+import { arrayPush } from './Basic_functions'
+import { DrawLineByLightningCode } from './Draw_lines'
 
 const gridLines: lightning[] = []
 
@@ -32,6 +32,9 @@ const currentGridOpacity: {
     grid128: 50,
     grid32: 25,
 }
+
+/** The opacities of the three grids of the local player: -setGridOpacity changes them for that player only */
+export const GetGridOpacities = () => ({ ...currentGridOpacity })
 
 function getLightningCode(precisionLevel: precisionLevel, lineType: gridType): string {
     return `precise${precisionLevel}Grid${lineType}a${currentGridOpacity[`grid${lineType}`]}`

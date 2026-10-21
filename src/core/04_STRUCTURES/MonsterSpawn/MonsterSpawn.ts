@@ -777,6 +777,8 @@ export class MonsterSpawn implements SpawnWalkOwner {
         Text.P_timed(p, Constants.TERRAIN_DATA_DISPLAY_TIME, this.toText(detailled))
     }
 
+    getFrequency = () => this.frequency
+
     getForcedDistance = () => this.forcedDistance
     setForcedDistance = (forcedDistance: number) => {
         this.forcedDistance = forcedDistance

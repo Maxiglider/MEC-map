@@ -92,7 +92,7 @@ import {
 } from '../../Test/luaLeaksSimulation'
 import { startWaypointWatchBench, stopWaypointWatchBench } from '../../Test/waypointWatchBench'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
-import { countInLevels, FORCE_FLAG, isPlayerId, resolvePlayerId, USAGE } from '../Helpers/Command_functions'
+import { countInLevels, FORCE_FLAG, isPlayerId, resolvePlayerId, tellValue, USAGE } from '../Helpers/Command_functions'
 import { displayPaginated } from '../Helpers/Pagination'
 import { ActivateTeleport, DisableTeleport } from '../Helpers/Teleport'
 
@@ -698,14 +698,18 @@ export const initExecuteCommandMax = () => {
         },
     })
 
-    //-setlives(setl) <nbLives>
+    //-setlives(setl) [<nbLives>]
     registerCommand({
         name: 'setlives',
         alias: ['setl'],
         group,
-        argDescription: '<nbLives>',
-        description: 'Sets the number of lives',
-        cb: ({ nbParam, param1 }) => {
+        argDescription: '[<nbLives>]',
+        description: 'Sets the number of lives. Without a number, tells it',
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(escaper.getPlayer(), 'lives: ' + I2S(ServiceManager.getService('Lives').get()))
+                return true
+            }
             if (!(nbParam === 1 && IsPositiveInteger(param1))) {
                 return USAGE
             }
@@ -1030,14 +1034,18 @@ export const initExecuteCommandMax = () => {
         },
     })
 
-    //-setAfkTime(setafkt) <time>
+    //-setAfkTime(setafkt) [<time>]
     registerCommand({
         name: 'setAfkTime',
         alias: ['setafkt'],
         group,
-        argDescription: '<time>',
-        description: 'Sets the afk time',
+        argDescription: '[<time>]',
+        description: 'Sets the afk time. Without a time, tells it',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(escaper.getPlayer(), 'afk time: ' + R2S(AfkMode.timeMinAfk))
+                return true
+            }
             if (nbParam !== 1 || S2I(param1) <= 0) {
                 return USAGE
             }
@@ -1047,14 +1055,18 @@ export const initExecuteCommandMax = () => {
         },
     })
 
-    //-setAutoreviveDelay(setard) <time>   --> maximum 15 seconds
+    //-setAutoreviveDelay(setard) [<time>]   --> maximum 15 seconds
     registerCommand({
         name: 'setAutoreviveDelay',
         alias: ['setard'],
         group,
-        argDescription: '<time>',
-        description: 'Sets the autorevive delay, maximum 15 seconds',
+        argDescription: '[<time>]',
+        description: 'Sets the autorevive delay, maximum 15 seconds. Without a time, tells it',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(escaper.getPlayer(), 'autorevive delay: ' + R2S(globals.autoreviveDelay ?? 0) + ' s')
+                return true
+            }
             if (!(nbParam === 1 && (S2R(param1) > 0 || param1 === '0') && S2R(param1) <= 15)) {
                 return USAGE
             }
@@ -1338,14 +1350,22 @@ export const initExecuteCommandMax = () => {
         },
     })
 
-    //-setTerrainCliffClass(settcc) <terrainLabel> <cliffClass>
+    //-setTerrainCliffClass(settcc) <terrainLabel> [<cliffClass>]
     registerCommand({
         name: 'setTerrainCliffClass',
         alias: ['settcc'],
         group,
-        argDescription: '<terrainLabel> <cliffClass>',
-        description: 'Sets the cliff class of a terrain',
+        argDescription: '<terrainLabel> [<cliffClass>]',
+        description: 'Sets the cliff class of a terrain. Without a cliff class, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgTerrainTypes().getByLabel(param1),
+                    'unknown terrain',
+                    tt => 'cliff class: ' + I2S(tt.getCliffClassId())
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -1366,15 +1386,19 @@ export const initExecuteCommandMax = () => {
         },
     })
 
-    //-setMainTile<tileset>
+    //-setMainTile[<tileset>]
     registerCommand({
         name: 'setMainTileset',
         alias: [],
         group,
-        argDescription: '<tileset>',
+        argDescription: '[<tileset>]',
         description:
-            'Sets the main tileset mec-smic-loader writes in the map, which decides its lighting; auto: the one of the MEC base map (Ashenvale). Persistent between "smiced" games.',
+            'Sets the main tileset mec-smic-loader writes in the map, which decides its lighting; auto: the one of the MEC base map (Ashenvale). Persistent between "smiced" games. Without a tileset, tells it.',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.mkP(escaper.getPlayer(), 'main tileset: ' + getUdgTerrainTypes().getMainTileset())
+                return true
+            }
             if (nbParam > 1) {
                 return USAGE
             }

@@ -1,6 +1,6 @@
 import { getUdgMonsterTypes } from '../../../../globals'
 import { ServiceManager } from '../../../Services'
-import { IsBoolString, S2B } from '../../01_libraries/Basic_functions'
+import { B2S, IsBoolString, S2B } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
 import { Text } from '../../01_libraries/Text'
 import {
@@ -11,7 +11,7 @@ import {
 import { TrapezeRegion } from '../../04_STRUCTURES/Region/TrapezeRegion'
 import { MakeMECRegionMode } from '../../05_MAKE_STRUCTURES/Make_create_region/MakeMECRegion'
 import { MakeMonsterSpawnKind } from '../../05_MAKE_STRUCTURES/Make_monster_spawn/MakeMonsterSpawn'
-import { CmdParam, USAGE } from '../Helpers/Command_functions'
+import { CmdParam, tellValue, USAGE } from '../Helpers/Command_functions'
 
 /** How many times a second a monster spawn makes monsters, at least and at most */
 const FREQUENCY_MIN = 0.01
@@ -112,14 +112,22 @@ export const initExecuteCommandMake_spawns = () => {
         },
     })
 
-    //-setMonsterSpawnMonster(setmsm) <monsterSpawnLabel> <monsterLabel>
+    //-setMonsterSpawnMonster(setmsm) <monsterSpawnLabel> [<monsterLabel>]
     registerCommand({
         name: 'setMonsterSpawnMonster',
         alias: ['setmsm'],
         group,
-        argDescription: '<monsterSpawnLabel> <monsterLabel>',
-        description: 'Change which monster type a monster spawn will create',
+        argDescription: '<monsterSpawnLabel> [<monsterLabel>]',
+        description: 'Change which monster type a monster spawn will create. Without a monster type, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    escaper.getMakingLevel().monsterSpawns.getByLabel(param1),
+                    'unknown monster spawn "' + param1 + '" in this level',
+                    ms => 'monster type: ' + ms.getMonsterType().label
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -146,14 +154,23 @@ export const initExecuteCommandMake_spawns = () => {
         },
     })
 
-    // -setMonsterSpawnZone(setmsz) <monsterSpawnLabel> <kind>
+    // -setMonsterSpawnZone(setmsz) <monsterSpawnLabel> [<kind>]
     registerCommand({
         name: 'setMonsterSpawnZone',
         alias: ['setmsz'],
         group,
-        argDescription: '<monsterSpawnLabel> <kind>',
-        description: 'Kind must be "up", "down", "left", "right", "line", "rect", "parallelogram" or "trapeze".',
+        argDescription: '<monsterSpawnLabel> [<kind>]',
+        description:
+            'Kind must be "up", "down", "left", "right", "line", "rect", "parallelogram" or "trapeze". Without a kind, tells the zone.',
         cb: ({ param1, param2, nbParam }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    escaper.getMakingLevel().monsterSpawns.getByLabel(param1),
+                    'unknown monster spawn "' + param1 + '" in this level',
+                    ms => 'zone: ' + (ms.getMecRegion()?.toText(true) ?? 'none')
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -187,14 +204,22 @@ export const initExecuteCommandMake_spawns = () => {
         },
     })
 
-    //-setMonsterSpawnFrequency(setmsf) <monsterSpawnLabel> <frequency>   --> maximum 20 mobs per second
+    //-setMonsterSpawnFrequency(setmsf) <monsterSpawnLabel> [<frequency>]   --> maximum 20 mobs per second
     registerCommand({
         name: 'setMonsterSpawnFrequency',
         alias: ['setmsf'],
         group,
-        argDescription: '<monsterSpawnLabel> <frequency>',
-        description: 'Set how often monsters spawn (frequency between 0.01 and 30)',
+        argDescription: '<monsterSpawnLabel> [<frequency>]',
+        description: 'Set how often monsters spawn (frequency between 0.01 and 30). Without a frequency, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    escaper.getMakingLevel().monsterSpawns.getByLabel(param1),
+                    'unknown monster spawn "' + param1 + '" in this level',
+                    ms => 'frequency: ' + R2S(ms.getFrequency())
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -219,14 +244,22 @@ export const initExecuteCommandMake_spawns = () => {
         },
     })
 
-    //-setMonsterSpawnAmount(setmsa) <label> <amount>
+    //-setMonsterSpawnAmount(setmsa) <label> [<amount>]
     registerCommand({
         name: 'setMonsterSpawnAmount',
         alias: ['setmsa'],
         group,
-        argDescription: '<label> <amount>',
-        description: 'Set how many monsters spawn simultaneously per spawn cycle (1-500)',
-        cb: ({ param1, param2 }, escaper) => {
+        argDescription: '<label> [<amount>]',
+        description: 'Set how many monsters spawn simultaneously per spawn cycle (1-500). Without an amount, tells it',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    escaper.getMakingLevel().monsterSpawns.getByLabel(param1),
+                    'unknown monster spawn "' + param1 + '" in this level',
+                    ms => 'spawn amount: ' + I2S(ms.getSpawnAmount())
+                )
+            }
             const monsterSpawn = escaper.getMakingLevel().monsterSpawns.getByLabel(param1)
 
             if (!monsterSpawn) {
@@ -245,14 +278,23 @@ export const initExecuteCommandMake_spawns = () => {
         },
     })
 
-    //-setMonsterSpawnOffset(setmso) <label> <offset>
+    //-setMonsterSpawnOffset(setmso) <label> [<offset>]
     registerCommand({
         name: 'setMonsterSpawnOffset',
         alias: ['setmso'],
         group,
-        argDescription: '<label> <offset>',
-        description: 'Distance between each individual monster when spawnAmount > 1 (0-16384, 0 disables)',
-        cb: ({ param1, param2 }, escaper) => {
+        argDescription: '<label> [<offset>]',
+        description:
+            'Distance between each individual monster when spawnAmount > 1 (0-16384, 0 disables). Without an offset, tells it',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    escaper.getMakingLevel().monsterSpawns.getByLabel(param1),
+                    'unknown monster spawn "' + param1 + '" in this level',
+                    ms => 'spawn offset: ' + I2S(ms.getSpawnOffset())
+                )
+            }
             const monsterSpawn = escaper.getMakingLevel().monsterSpawns.getByLabel(param1)
 
             if (!monsterSpawn) {
@@ -271,15 +313,29 @@ export const initExecuteCommandMake_spawns = () => {
         },
     })
 
-    //-setMonsterSpawnFixedSpawnOffset(setmsfso) <label> <offset>
+    //-setMonsterSpawnFixedSpawnOffset(setmsfso) <label> [<offset>]
     registerCommand({
         name: 'setMonsterSpawnFixedSpawnOffset',
         alias: ['setmsfso'],
         group,
-        argDescription: '<label> <offset>',
+        argDescription: '<label> [<offset>]',
         description:
-            'Distance between each spawn (0-16384, 0 disables), or "auto" to distribute mosnters evenly in the spawn zone (useful with spawnAmount > 1).',
+            'Distance between each spawn (0-16384, 0 disables), or "auto" to distribute mosnters evenly in the spawn zone (useful with spawnAmount > 1). Without an offset, tells it.',
         cb: ({ param1, param2, nbParam }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    escaper.getMakingLevel().monsterSpawns.getByLabel(param1),
+                    'unknown monster spawn "' + param1 + '" in this level',
+                    ms => {
+                        const offset = ms.getFixedSpawnOffset()
+                        return (
+                            'fixed spawn offset: ' +
+                            (offset === undefined ? 'disabled' : offset === 'auto' ? 'auto' : I2S(offset))
+                        )
+                    }
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -301,14 +357,23 @@ export const initExecuteCommandMake_spawns = () => {
         },
     })
 
-    //-setMonsterSpawnFixedSpawnOffsetBounce(setmsfsob) <label> <bounce>
+    //-setMonsterSpawnFixedSpawnOffsetBounce(setmsfsob) <label> [<bounce>]
     registerCommand({
         name: 'setMonsterSpawnFixedSpawnOffsetBounce',
         alias: ['setmsfsob'],
         group,
-        argDescription: '<label> <bounce>',
-        description: 'Toggle whether fixed spawn offset bounces back and forth (requires fixedSpawnOffset enabled)',
-        cb: ({ param1, param2 }, escaper) => {
+        argDescription: '<label> [<bounce>]',
+        description:
+            'Toggle whether fixed spawn offset bounces back and forth (requires fixedSpawnOffset enabled). Without a boolean, tells it',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    escaper.getMakingLevel().monsterSpawns.getByLabel(param1),
+                    'unknown monster spawn "' + param1 + '" in this level',
+                    ms => 'fixed spawn offset bounce: ' + B2S(ms.getFixedSpawnOffsetBounce())
+                )
+            }
             const monsterSpawn = escaper.getMakingLevel().monsterSpawns.getByLabel(param1)
 
             if (!monsterSpawn) {
@@ -332,14 +397,23 @@ export const initExecuteCommandMake_spawns = () => {
         },
     })
 
-    //-setMonsterSpawnFixedSpawnOffsetMirrored(setmsfsom) <label> <mirrored>
+    //-setMonsterSpawnFixedSpawnOffsetMirrored(setmsfsom) <label> [<mirrored>]
     registerCommand({
         name: 'setMonsterSpawnFixedSpawnOffsetMirrored',
         alias: ['setmsfsom'],
         group,
-        argDescription: '<label> <mirrored>',
-        description: 'Toggle whether fixed spawn offset mirrors on opposite side (requires fixedSpawnOffset enabled)',
-        cb: ({ param1, param2 }, escaper) => {
+        argDescription: '<label> [<mirrored>]',
+        description:
+            'Toggle whether fixed spawn offset mirrors on opposite side (requires fixedSpawnOffset enabled). Without a boolean, tells it',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    escaper.getMakingLevel().monsterSpawns.getByLabel(param1),
+                    'unknown monster spawn "' + param1 + '" in this level',
+                    ms => 'fixed spawn offset mirrored: ' + B2S(ms.getFixedSpawnOffsetMirrored())
+                )
+            }
             const monsterSpawn = escaper.getMakingLevel().monsterSpawns.getByLabel(param1)
 
             if (!monsterSpawn) {
@@ -363,15 +437,23 @@ export const initExecuteCommandMake_spawns = () => {
         },
     })
 
-    //-setMonsterSpawnKeepAliveForNextLevel(setmskafnl) <label> <boolean>
+    //-setMonsterSpawnKeepAliveForNextLevel(setmskafnl) <label> [<boolean>]
     registerCommand({
         name: 'setMonsterSpawnKeepAliveForNextLevel',
         alias: ['setmskafnl'],
         group,
-        argDescription: '<label> <boolean>',
+        argDescription: '<label> [<boolean>]',
         description:
-            'Keep the spawn going, with its monsters, through the next level, rather than stopping it when its own level ends',
-        cb: ({ param1, param2 }, escaper) => {
+            'Keep the spawn going, with its monsters, through the next level, rather than stopping it when its own level ends. Without a boolean, tells it',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    escaper.getMakingLevel().monsterSpawns.getByLabel(param1),
+                    'unknown monster spawn "' + param1 + '" in this level',
+                    ms => 'keep alive for next level: ' + B2S(ms.getKeepAliveForNextLevel())
+                )
+            }
             const monsterSpawn = escaper.getMakingLevel().monsterSpawns.getByLabel(param1)
 
             if (!monsterSpawn) {
@@ -390,14 +472,23 @@ export const initExecuteCommandMake_spawns = () => {
         },
     })
 
-    //-setMonsterSpawnPausedByDefault(setmspbd) <label> <boolean>
+    //-setMonsterSpawnPausedByDefault(setmspbd) <label> [<boolean>]
     registerCommand({
         name: 'setMonsterSpawnPausedByDefault',
         alias: ['setmspbd'],
         group,
-        argDescription: '<label> <boolean>',
-        description: 'Pause the spawn at each start of its level: it makes no monster until a trigger resumes it',
-        cb: ({ param1, param2 }, escaper) => {
+        argDescription: '<label> [<boolean>]',
+        description:
+            'Pause the spawn at each start of its level: it makes no monster until a trigger resumes it. Without a boolean, tells it',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    escaper.getMakingLevel().monsterSpawns.getByLabel(param1),
+                    'unknown monster spawn "' + param1 + '" in this level',
+                    ms => 'paused by default: ' + B2S(ms.getPausedByDefault())
+                )
+            }
             const monsterSpawn = escaper.getMakingLevel().monsterSpawns.getByLabel(param1)
 
             if (!monsterSpawn) {
@@ -416,14 +507,22 @@ export const initExecuteCommandMake_spawns = () => {
         },
     })
 
-    //-setMonsterSpawnInitialDelay(setmsid) <label> <delay>
+    //-setMonsterSpawnInitialDelay(setmsid) <label> [<delay>]
     registerCommand({
         name: 'setMonsterSpawnInitialDelay',
         alias: ['setmsid'],
         group,
-        argDescription: '<label> <delay>',
-        description: 'Set delay in seconds before monster spawn starts spawning (1-10)',
-        cb: ({ param1, param2 }, escaper) => {
+        argDescription: '<label> [<delay>]',
+        description: 'Set delay in seconds before monster spawn starts spawning (1-10). Without a delay, tells it',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    escaper.getMakingLevel().monsterSpawns.getByLabel(param1),
+                    'unknown monster spawn "' + param1 + '" in this level',
+                    ms => 'initial delay: ' + R2S(ms.getInitialDelay())
+                )
+            }
             const monsterSpawn = escaper.getMakingLevel().monsterSpawns.getByLabel(param1)
 
             if (!monsterSpawn) {
@@ -447,10 +546,20 @@ export const initExecuteCommandMake_spawns = () => {
         name: 'setMonsterSpawnMoveSpeeds',
         alias: ['setmsms'],
         group,
-        argDescription: '<label> <speed1> [<speed2> <otherSpeeds...>] | <label> default',
+        argDescription: '<label> [<speed1> [<speed2> <otherSpeeds...>] | default]',
         description:
-            "Cuts the walk of each monster of the spawn into as many equal parts as speeds given, each walked at the speed of the monster's type times its speed (0.5 for half, 2 for double); a single speed for the whole of it. Each part has to be at least 128 long. default walks the whole of it at the speed of the type again",
+            "Cuts the walk of each monster of the spawn into as many equal parts as speeds given, each walked at the speed of the monster's type times its speed (0.5 for half, 2 for double); a single speed for the whole of it. Each part has to be at least 128 long. default walks the whole of it at the speed of the type again. Without a speed, tells them",
         cb: ({ cmd, nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    escaper.getMakingLevel().monsterSpawns.getByLabel(param1),
+                    'unknown monster spawn "' + param1 + '" in this level',
+                    ms =>
+                        'move speeds: ' +
+                        (ms.getMoveSpeeds().length > 0 ? formatMoveSpeeds(ms.getMoveSpeeds()) : 'default')
+                )
+            }
             if (nbParam < 2) {
                 return USAGE
             }
@@ -510,15 +619,26 @@ export const initExecuteCommandMake_spawns = () => {
         },
     })
 
-    //-setMonsterSpawnTimedUnspawn(setmstu) <label> <time>
+    //-setMonsterSpawnTimedUnspawn(setmstu) <label> [<time>]
     registerCommand({
         name: 'setMonsterSpawnTimedUnspawn',
         alias: ['setmstu'],
         group,
-        argDescription: '<label> <time>',
+        argDescription: '<label> [<time>]',
         description:
-            'Set time in seconds after which spawned monsters will automatically despawn (0 to disable). If enabled, replace the automatic despawn when monster leaves the spawn zone.',
-        cb: ({ param1, param2 }, escaper) => {
+            'Set time in seconds after which spawned monsters will automatically despawn (0 to disable). If enabled, replace the automatic despawn when monster leaves the spawn zone. Without a time, tells it.',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    escaper.getMakingLevel().monsterSpawns.getByLabel(param1),
+                    'unknown monster spawn "' + param1 + '" in this level',
+                    ms => {
+                        const time = ms.getTimedUnspawn()
+                        return 'timed unspawn: ' + (time === undefined ? 'disabled' : R2S(time))
+                    }
+                )
+            }
             const monsterSpawn = escaper.getMakingLevel().monsterSpawns.getByLabel(param1)
 
             if (!monsterSpawn) {
@@ -541,15 +661,23 @@ export const initExecuteCommandMake_spawns = () => {
         },
     })
 
-    //-setMonsterSpawnMonsterDirectionMode(setmsmdm) <label> straight|random
+    //-setMonsterSpawnMonsterDirectionMode(setmsmdm) <label> [straight|random]
     registerCommand({
         name: 'setMonsterSpawnMonsterDirectionMode',
         alias: ['setmsmdm'],
         group,
-        argDescription: '<label> straight|random',
+        argDescription: '<label> [straight|random]',
         description:
-            "Set the monster direction mode for spawned monsters (straight or random) => doesn't work for line zones",
+            "Set the monster direction mode for spawned monsters (straight or random) => doesn't work for line zones. Without a mode, tells it",
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    escaper.getMakingLevel().monsterSpawns.getByLabel(param1),
+                    'unknown monster spawn "' + param1 + '" in this level',
+                    ms => 'monster direction mode: ' + ms.getMonsterDirectionMode()
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }

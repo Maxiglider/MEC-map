@@ -48,9 +48,18 @@ export const initExecuteCommandCheat = () => {
         name: 'setSlideSpeed',
         alias: ['ss'],
         group,
-        argDescription: '<speed>',
-        description: 'Changes the slide speed of your hero, ignoring terrains',
+        argDescription: '[<speed>]',
+        description: 'Changes the slide speed of your hero, ignoring terrains. Without a speed, tells yours',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(
+                    escaper.getPlayer(),
+                    'your slide speed is ' +
+                        R2S(RAbsBJ(escaper.getSlideSpeed())) +
+                        (escaper.isAbsoluteSlideSpeed() ? ', ignoring terrains' : '')
+                )
+                return true
+            }
             if (!IsInteger(param1)) {
                 return USAGE
             }
@@ -361,9 +370,18 @@ export const initExecuteCommandCheat = () => {
         name: 'setWalkSpeed',
         alias: ['ws'],
         group,
-        argDescription: '<speed>',
-        description: 'Changes the walk speed of your hero, ignoring terrains',
+        argDescription: '[<speed>]',
+        description: 'Changes the walk speed of your hero, ignoring terrains. Without a speed, tells yours',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(
+                    escaper.getPlayer(),
+                    'your walk speed is ' +
+                        R2S(escaper.getWalkSpeed()) +
+                        (escaper.isAbsoluteWalkSpeed() ? ', ignoring terrains' : '')
+                )
+                return true
+            }
             if (!IsInteger(param1)) {
                 return USAGE
             }
@@ -838,14 +856,18 @@ export const initExecuteCommandCheat = () => {
         },
     })
 
-    //-setGodMode(setgm) <boolean status>   --> activate or desactivate god mode for your hero
+    //-setGodMode(setgm) [<boolean status>]   --> activate or desactivate god mode for your hero
     registerCommand({
         name: 'setGodMode',
         alias: ['setgm'],
         group,
-        argDescription: '<boolean status>',
-        description: 'Activate or desactivate god mode for your hero',
+        argDescription: '[<boolean status>]',
+        description: 'Activate or desactivate god mode for your hero. Without a boolean, tells whether it is',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(escaper.getPlayer(), escaper.isGodModeOn() ? 'your god mode is on' : 'your god mode is off')
+                return true
+            }
             if (!(nbParam === 1 || nbParam === 2)) {
                 Text.erP(escaper.getPlayer(), 'one or two params for this command')
                 return true
@@ -907,14 +929,23 @@ export const initExecuteCommandCheat = () => {
         },
     })
 
-    //-setGodModeKills(setgmk) <boolean status>   --> if activated, monsters will be killed by your hero
+    //-setGodModeKills(setgmk) [<boolean status>]   --> if activated, monsters will be killed by your hero
     registerCommand({
         name: 'setGodModeKills',
         alias: ['setgmk'],
         group,
-        argDescription: '<boolean status>',
-        description: 'If activated, monsters will be killed by your hero',
+        argDescription: '[<boolean status>]',
+        description: 'If activated, monsters will be killed by your hero. Without a boolean, tells whether it is',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(
+                    escaper.getPlayer(),
+                    escaper.doesGodModeKills()
+                        ? 'your god mode kills monsters (if activated)'
+                        : "your god mode doesn't kill monsters"
+                )
+                return true
+            }
             if (!(nbParam === 1 || nbParam === 2)) {
                 Text.erP(escaper.getPlayer(), 'one or two params for this command')
                 return true
@@ -979,14 +1010,18 @@ export const initExecuteCommandCheat = () => {
         },
     })
 
-    //-setGravity(setg) x
+    //-setGravity(setg) [<gravity>]
     registerCommand({
         name: 'setGravity',
         alias: ['setg'],
         group,
-        argDescription: 'x',
-        description: 'Set the gravity of the game',
+        argDescription: '[<gravity>]',
+        description: 'Set the gravity of the game. Without a value, tells it',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(escaper.getPlayer(), 'current gravity is ' + R2S(Gravity.GetRealGravity()))
+                return true
+            }
             if (!(nbParam === 1) || (S2R(param1) === 0 && param1 !== '0')) {
                 return USAGE
             }
@@ -1011,14 +1046,19 @@ export const initExecuteCommandCheat = () => {
         },
     })
 
-    //-setVTOTODiagonalSlideLogic <boolean status>
+    //-setVTOTODiagonalSlideLogic [<boolean status>]
     registerCommand({
         name: 'setVTOTODiagonalSlideLogic',
         alias: ['setvtoto'],
         group,
-        argDescription: '<boolean status>',
-        description: 'Allows you to slide diagonally',
+        argDescription: '[<boolean status>]',
+        description: 'Allows you to slide diagonally. Without a boolean, tells whether it is',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(escaper.getPlayer(), 'vToto is ' + (globals.USE_VTOTO_SLIDE_LOGIC ? 'enabled' : 'disabled'))
+                return true
+            }
+
             if (!(nbParam === 1)) {
                 Text.erP(escaper.getPlayer(), 'one param for this command')
                 return true
@@ -1050,14 +1090,19 @@ export const initExecuteCommandCheat = () => {
         },
     })
 
-    //-setCoopCircles <boolean status>
+    //-setCoopCircles [<boolean status>]
     registerCommand({
         name: 'setCoopCircles',
         alias: [],
         group,
-        argDescription: '<boolean status>',
-        description: 'Disables coop circles',
+        argDescription: '[<boolean status>]',
+        description: 'Disables coop circles. Without a boolean, tells whether it is',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(escaper.getPlayer(), 'Coop circles are ' + (globals.coopCircles ? 'enabled' : 'disabled'))
+                return true
+            }
+
             if (!(nbParam === 1)) {
                 Text.erP(escaper.getPlayer(), 'one param for this command')
                 return true
@@ -1089,14 +1134,19 @@ export const initExecuteCommandCheat = () => {
         },
     })
 
-    //-setCanTurnInAir <boolean status>
+    //-setCanTurnInAir [<boolean status>]
     registerCommand({
         name: 'setCanTurnInAir',
         alias: [],
         group,
-        argDescription: '<boolean status>',
-        description: 'Allows you to turn in air',
+        argDescription: '[<boolean status>]',
+        description: 'Allows you to turn in air. Without a boolean, tells whether it is',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(escaper.getPlayer(), 'Can turn in air is ' + (globals.CAN_TURN_IN_AIR ? 'enabled' : 'disabled'))
+                return true
+            }
+
             if (!(nbParam === 1)) {
                 Text.erP(escaper.getPlayer(), 'one param for this command')
                 return true
@@ -1128,14 +1178,23 @@ export const initExecuteCommandCheat = () => {
         },
     })
 
-    //-setCanSlideOverPathingBlockers <boolean status>
+    //-setCanSlideOverPathingBlockers [<boolean status>]
     registerCommand({
         name: 'setCanSlideOverPathingBlockers',
         alias: [],
         group,
-        argDescription: '<boolean status>',
-        description: '',
+        argDescription: '[<boolean status>]',
+        description: 'Without a boolean, tells whether it is',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(
+                    escaper.getPlayer(),
+                    'Can slide over pathing blockers is ' +
+                        (globals.canSlideOverPathingBlockers ? 'enabled' : 'disabled')
+                )
+                return true
+            }
+
             if (!(nbParam === 1)) {
                 Text.erP(escaper.getPlayer(), 'one param for this command')
                 return true
@@ -1174,14 +1233,19 @@ export const initExecuteCommandCheat = () => {
         },
     })
 
-    //-setAnimOnRevive <anim>
+    //-setAnimOnRevive [<anim>]
     registerCommand({
         name: 'setAnimOnRevive',
         alias: [],
         group,
-        argDescription: '<anim>',
-        description: '',
+        argDescription: '[<anim>]',
+        description: 'Without an animation, tells it',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(escaper.getPlayer(), 'Anim on revive is: ' + globals.animOnRevive)
+                return true
+            }
+
             if (!(nbParam === 1)) {
                 Text.erP(escaper.getPlayer(), 'one param for this command')
                 return true
@@ -1208,14 +1272,26 @@ export const initExecuteCommandCheat = () => {
         },
     })
 
-    //-setWanderTimes <min> <extra>
+    //-setWanderTimes [<min> <extra>]
     registerCommand({
         name: 'setWanderTimes',
         alias: [],
         group,
-        argDescription: '<min> <extra>',
-        description: '',
+        argDescription: '[<min> <extra>]',
+        description: 'Without parameter, tells them',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(
+                    escaper.getPlayer(),
+                    'Wander times are ' +
+                        globals.wanderMinTime +
+                        ' + a random value between 0 and ' +
+                        globals.wanderExtraTime +
+                        ' seconds'
+                )
+                return true
+            }
+
             if (!(nbParam === 2)) {
                 Text.erP(escaper.getPlayer(), 'two params for this command')
                 return true
@@ -1260,14 +1336,20 @@ export const initExecuteCommandCheat = () => {
         },
     })
 
-    //-setHeight(seth)
+    //-setHeight(seth) [<height>]
     registerCommand({
         name: 'setHeight',
         alias: ['seth'],
         group,
-        argDescription: '',
-        description: 'Set the height of the game',
+        argDescription: '[<height>]',
+        description: 'Set the fly height of your hero. Without a height, tells it',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                const hero = escaper.getHero()
+                hero && Text.P(escaper.getPlayer(), 'your hero height is ' + R2S(GetUnitFlyHeight(hero)))
+                return true
+            }
+
             if (nbParam !== 1 || (S2R(param1) <= 0 && param1 !== '0')) {
                 return USAGE
             }
@@ -1282,14 +1364,26 @@ export const initExecuteCommandCheat = () => {
         },
     })
 
-    //-setTailleUnit(settu)
+    //-setTailleUnit(settu) [<size>]
     registerCommand({
         name: 'setTailleUnit',
         alias: ['settu'],
         group,
-        argDescription: '',
-        description: 'Set the size of the units',
-        cb: ({ nbParam, param1 }) => {
+        argDescription: '[<size>]',
+        description: 'Set the size of the units. Without a size, tells it',
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(
+                    escaper.getPlayer(),
+                    'unit size is ' +
+                        R2S(
+                            ServiceManager.getService(
+                                'InvisUnit_is_getting_damage'
+                            ).Trig_InvisUnit_is_getting_damage.getTailleUnite()
+                        )
+                )
+                return true
+            }
             if (nbParam !== 1 || (S2R(param1) <= 0 && param1 !== '0')) {
                 return USAGE
             }

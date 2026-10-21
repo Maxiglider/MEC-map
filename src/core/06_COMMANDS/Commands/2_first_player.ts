@@ -1,6 +1,7 @@
 import { getUdgEscapers, getUdgLevels, getUdgTerrainTypes, globals } from '../../../../globals'
 import { ServiceManager } from '../../../Services'
 import { ThemeUtils } from '../../../Utils/ThemeUtils'
+import { Ascii2String } from '../../01_libraries/Ascii'
 import { IsBoolString, S2B } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
 import { Text } from '../../01_libraries/Text'
@@ -230,14 +231,19 @@ export const initExecuteCommandRed = () => {
         },
     })
 
-    //-setLevelProgression(setlp) all|allied|solo
+    //-setLevelProgression(setlp) [all|allied|solo]
     registerCommand({
         name: 'setLevelProgression',
         alias: ['setlp'],
         group,
-        argDescription: '<all|allied|solo> [player]',
-        description: '',
-        cb: ({ param1 }, escaper) => {
+        argDescription: '[all|allied|solo]',
+        description: 'Without a mode, tells the current one',
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(escaper.getPlayer(), `Level progression: ${getUdgLevels().getLevelProgression()}`)
+                return true
+            }
+
             if (param1 !== 'all' && param1 !== 'allied' && param1 !== 'solo') {
                 Text.erP(escaper.getPlayer(), 'Invalid mode')
                 return true
@@ -249,14 +255,22 @@ export const initExecuteCommandRed = () => {
         },
     })
 
-    //-setPointsEnabled(setpe) bool
+    //-setPointsEnabled(setpe) [<boolean>]
     registerCommand({
         name: 'setPointsEnabled',
         alias: ['setpe'],
         group,
-        argDescription: '<bool>',
-        description: '',
-        cb: ({ param1 }, escaper) => {
+        argDescription: '[<boolean>]',
+        description: 'Without a boolean, tells whether they are',
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(
+                    escaper.getPlayer(),
+                    `Points ${ServiceManager.getService('Multiboard').arePointsEnabled() ? 'enabled' : 'disabled'}`
+                )
+                return true
+            }
+
             if (!IsBoolString(param1)) {
                 return USAGE
             }
@@ -268,15 +282,23 @@ export const initExecuteCommandRed = () => {
         },
     })
 
-    //-setPointsEarnedOnLevelCompletion(setpeolc) number
+    //-setPointsEarnedOnLevelCompletion(setpeolc) [<number>]
     registerCommand({
         name: 'setPointsEarnedOnLevelCompletion',
         alias: ['setpeolc'],
         group,
-        argDescription: '<number>',
-        description: '',
+        argDescription: '[<number>]',
+        description: 'Without a number, tells it',
         enabled: () => ServiceManager.getService('Multiboard').arePointsEnabled(),
-        cb: ({ param1 }, escaper) => {
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(
+                    escaper.getPlayer(),
+                    `Points earned on level completion: ${ServiceManager.getService('Multiboard').getPointsEarnedOnLevelCompletion()}`
+                )
+                return true
+            }
+
             const points = S2I(param1)
             ServiceManager.getService('Multiboard').setPointsEarnedOnLevelCompletion(points)
             Text.P(escaper.getPlayer(), `Points earned on level completion ${points}`)
@@ -284,15 +306,23 @@ export const initExecuteCommandRed = () => {
         },
     })
 
-    //-setPointsEarnedOnMeteorCompletion(setpeomc) number
+    //-setPointsEarnedOnMeteorCompletion(setpeomc) [<number>]
     registerCommand({
         name: 'setPointsEarnedOnMeteorCompletion',
         alias: ['setpeomc'],
         group,
-        argDescription: '<number>',
-        description: '',
+        argDescription: '[<number>]',
+        description: 'Without a number, tells it',
         enabled: () => ServiceManager.getService('Multiboard').arePointsEnabled(),
-        cb: ({ param1 }, escaper) => {
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(
+                    escaper.getPlayer(),
+                    `Points earned on meteor completion: ${ServiceManager.getService('Multiboard').getPointsEarnedOnMeteorCompletion()}`
+                )
+                return true
+            }
+
             const points = S2I(param1)
             ServiceManager.getService('Multiboard').setPointsEarnedOnMeteorCompletion(points)
             Text.P(escaper.getPlayer(), `Points earned on meteor completion ${points}`)
@@ -300,15 +330,23 @@ export const initExecuteCommandRed = () => {
         },
     })
 
-    //-setPointsEarnedOnMeteorCompletionMaxPerLevel(setpeomcmpl) number
+    //-setPointsEarnedOnMeteorCompletionMaxPerLevel(setpeomcmpl) [<number>]
     registerCommand({
         name: 'setPointsEarnedOnMeteorCompletionMaxPerLevel',
         alias: ['setpeomcmpl'],
         group,
-        argDescription: '<number>',
-        description: '',
+        argDescription: '[<number>]',
+        description: 'Without a number, tells it',
         enabled: () => ServiceManager.getService('Multiboard').arePointsEnabled(),
-        cb: ({ param1 }, escaper) => {
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(
+                    escaper.getPlayer(),
+                    `Points earned on meteor completion max per level: ${ServiceManager.getService('Multiboard').getPointsEarnedOnMeteorCompletionMaxPerLevel()}`
+                )
+                return true
+            }
+
             const points = S2I(param1)
             ServiceManager.getService('Multiboard').setPointsEarnedOnMeteorCompletionMaxPerLevel(points)
             Text.P(escaper.getPlayer(), `Points earned on meteor completion max per level ${points}`)
@@ -335,15 +373,22 @@ export const initExecuteCommandRed = () => {
         },
     })
 
-    //-setPlayerPoints(setpp) <playerId> <points>
+    //-setPlayerPoints(setpp) <playerId> [<points>]
     registerCommand({
         name: 'setPlayerPoints',
         alias: ['setpp'],
         group,
-        argDescription: '<playerId> <points>',
-        description: '',
-        cb: ({ param1, param2 }, escaper) => {
+        argDescription: '<playerId> [<points>]',
+        description: 'Without points, tells the ones of the player',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
             const playerId = resolvePlayerId(param1)
+            if (nbParam === 1) {
+                Text.P(
+                    escaper.getPlayer(),
+                    `Player ${getUdgEscapers().get(playerId)?.getDisplayName()} points: ${ServiceManager.getService('Multiboard').getPlayerPoints(playerId)}`
+                )
+                return true
+            }
             const points = S2I(param2)
             ServiceManager.getService('Multiboard').setPlayerPoints(playerId, points)
             Text.P(
@@ -354,14 +399,19 @@ export const initExecuteCommandRed = () => {
         },
     })
 
-    //-setGameTheme(-) <theme|off> <units|rocks|terrain|all>
+    //-setGameTheme(-) [<theme|off> <units|rocks|terrain|all>]
     registerCommand({
         name: 'setGameTheme',
         alias: [],
         group,
-        argDescription: '<theme|off> <units|rocks|terrain|all>',
-        description: '',
+        argDescription: '[<theme|off> <units|rocks|terrain|all>]',
+        description: 'Without parameter, tells the current theme',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(escaper.getPlayer(), `Game theme: ${ThemeUtils.getCurrentTheme() ?? 'off'}`)
+                return true
+            }
+
             // Reset theme
             if (IsBoolString(param1) && !S2B(param1)) {
                 ThemeUtils.setCurrentTheme(undefined)
@@ -516,14 +566,20 @@ export const initExecuteCommandRed = () => {
         },
     })
 
-    //-setMonsterSkin <unitId|off>
+    //-setMonsterSkin [<unitId|off>]
     registerCommand({
         name: 'setMonsterSkin',
         alias: [],
         group,
-        argDescription: '<unitId|off>',
-        description: 'Change monster skin',
-        cb: ({ param1 }, escaper) => {
+        argDescription: '[<unitId|off>]',
+        description: 'Change monster skin. Without parameter, tells the current one',
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                const skinId = ThemeUtils.getCustomMonsterSkin()
+                Text.P(escaper.getPlayer(), `Monster skin: ${skinId !== undefined ? Ascii2String(skinId) : 'off'}`)
+                return true
+            }
+
             // Reset to default
             if (IsBoolString(param1) && !S2B(param1)) {
                 ThemeUtils.setCustomMonsterSkin(undefined)

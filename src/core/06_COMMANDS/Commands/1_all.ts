@@ -8,7 +8,13 @@ import { creepData } from '../../../creeps'
 import { B2S, canPlayerControlUnit, ClearTextForPlayer, IsBoolString, S2B } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
 import { IsInteger, PercentageStringOrX2Integer } from '../../01_libraries/Functions_on_numbers'
-import { checkOpacityValue, DrawGrid, SetGridOpacity, SetGridOpacityForAllGrids } from '../../01_libraries/Grid'
+import {
+    checkOpacityValue,
+    DrawGrid,
+    GetGridOpacities,
+    SetGridOpacity,
+    SetGridOpacityForAllGrids,
+} from '../../01_libraries/Grid'
 import { ColorString2Id, udg_colorCode, udg_colorStrings } from '../../01_libraries/Init_colorCodes'
 import { Text } from '../../01_libraries/Text'
 import { CameraView, Escaper, LUCKY_LUKE_DEFAULT_TRANSPARENCY } from '../../04_STRUCTURES/Escaper/Escaper'
@@ -2509,10 +2515,20 @@ export const initCommandAll = () => {
         name: 'setGridOpacity',
         alias: ['setgo'],
         group,
-        argDescription: '<opacity>|(<opacityGrid1> <opacityGrid2> <opacityGrid3>)',
+        argDescription: '[<opacity>|(<opacityGrid1> <opacityGrid2> <opacityGrid3>)]',
         description:
-            'Set the grid opacity in percentage. You can choose values between 5, 10, 15, 25, 50, 75, and 100. Default opacities are 50%, 50%, 25%.',
+            'Set the grid opacity in percentage. You can choose values between 5, 10, 15, 25, 50, 75, and 100. Default opacities are 50%, 50%, 25%. Without an opacity, tells them.',
         cb: ({ param1, param2, param3, nbParam }, escaper) => {
+            if (nbParam === 0) {
+                // the opacities of the local player, only shown
+                const opacities = GetGridOpacities()
+                GetLocalPlayer() === escaper.getPlayer() &&
+                    Text.mkP(
+                        escaper.getPlayer(),
+                        `Grid opacities: ${opacities.grid512}%, ${opacities.grid128}%, ${opacities.grid32}%`
+                    )
+                return true
+            }
             if (GetLocalPlayer() === escaper.getPlayer()) {
                 if (nbParam !== 1 && nbParam !== 3) {
                     return USAGE

@@ -27,6 +27,9 @@ export class MakeMonsterSimplePatrol extends MakeOneByOneOrTwoClicks {
     private static DIST_ON_TERRAIN_MAX = 300
     private static DIST_ON_TERRAIN_DEFAULT = 50
     private static distOnTerrain: number = 50
+
+    static getDistOnTerrain = () => MakeMonsterSimplePatrol.distOnTerrain
+
     /** How far the mouse goes before the ghost of the "auto" mode is worked out again */
     private static AUTO_GHOST_STEP = 16
 

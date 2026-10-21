@@ -13,7 +13,7 @@ import type {
     TerrainSaveEventOnLvlEnd,
     TerrainSaveEventPeriodicInterval,
 } from '../../04_STRUCTURES/TerrainSave/TerrainSaveEvent'
-import { parseKeyValueParam, USAGE } from '../Helpers/Command_functions'
+import { parseKeyValueParam, tellValue, USAGE } from '../Helpers/Command_functions'
 import {
     compareTerrainSaveEventsForDisplay,
     compareTerrainSavesForDisplay,
@@ -319,14 +319,27 @@ export const initExecuteCommandMake_terrain_saves = () => {
         },
     })
 
-    //-setTerrainSaveLevel(settsl) <label> <levelNum>|global|g|current|c
+    //-setTerrainSaveLevel(settsl) <label> [<levelNum>|global|g|current|c]
     registerCommand({
         name: 'setTerrainSaveLevel',
         alias: ['settsl'],
         group,
-        argDescription: '<label> <levelNum>|global|g|current|c',
-        description: 'Moves a terrain save to another level, or to/from global',
+        argDescription: '<label> [<levelNum>|global|g|current|c]',
+        description: 'Moves a terrain save to another level, or to/from global. Without a level, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                const terrainSave = getUdgTerrainSaves().resolveLabel(param1, escaper.getMakingLevel())
+                if (terrainSave === null) {
+                    Text.erP(escaper.getPlayer(), `unknown terrain save "${param1}"`)
+                    return true
+                }
+                const level = terrainSave.getLevel()
+                Text.mkP(
+                    escaper.getPlayer(),
+                    `terrain save "${terrainSave.getLabel()}": ${level === null ? 'global' : 'level ' + level.getId()}`
+                )
+                return true
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -559,14 +572,23 @@ export const initExecuteCommandMake_terrain_saves = () => {
         },
     })
 
-    //-changeEventTerrainSave(chets) <eventId> <newTerrainSaveLabel>
+    //-changeEventTerrainSave(chets) <eventId> [<newTerrainSaveLabel>]
     registerCommand({
         name: 'changeEventTerrainSave',
         alias: ['chets'],
         group,
-        argDescription: '<eventId> <newTerrainSaveLabel>',
-        description: 'Moves a terrain save event to a different terrain save',
+        argDescription: '<eventId> [<newTerrainSaveLabel>]',
+        description:
+            'Moves a terrain save event to a different terrain save. Without a terrain save, tells the one of the event',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1 && IsPositiveInteger(param1)) {
+                return tellValue(
+                    escaper,
+                    getUdgTerrainSaves().findEventById(S2I(param1)),
+                    `unknown terrain save event ${param1}`,
+                    event => `terrain save event ${param1}: terrain save "${event.terrainSave.getLabel()}"`
+                )
+            }
             if (nbParam !== 2 || !IsPositiveInteger(param1)) {
                 return USAGE
             }

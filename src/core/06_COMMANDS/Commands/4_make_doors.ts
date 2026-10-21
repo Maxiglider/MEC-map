@@ -93,20 +93,24 @@ export const initExecuteCommandMake_doors = () => {
         },
     })
 
-    //-setDoorAlias(setdra) <doorLabel> <alias>
+    //-setDoorAlias(setdra) <doorLabel> [<alias>]
     registerCommand({
         name: 'setDoorAlias',
         alias: ['setdra'],
         group,
-        argDescription: '<doorLabel> <alias>',
-        description: 'Change the alias of a kind of door',
+        argDescription: '<doorLabel> [<alias>]',
+        description: 'Change the alias of a kind of door. Without an alias, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
-            if (nbParam !== 2) {
+            if (nbParam !== 1 && nbParam !== 2) {
                 return USAGE
             }
             const doorType = doorTypes.getByLabel(param1)
             if (!doorType) {
                 Text.erP(escaper.getPlayer(), `unknown door "${param1}"`)
+                return true
+            }
+            if (nbParam === 1) {
+                Text.mkP(escaper.getPlayer(), doorType.alias !== '' ? 'alias: "' + doorType.alias + '"' : 'no alias')
                 return true
             }
             if (!isLabelFree(param2)) {
@@ -120,20 +124,24 @@ export const initExecuteCommandMake_doors = () => {
         },
     })
 
-    //-setKeyForDoorAlias(setkfda) <keyForDoorLabel> <alias>
+    //-setKeyForDoorAlias(setkfda) <keyForDoorLabel> [<alias>]
     registerCommand({
         name: 'setKeyForDoorAlias',
         alias: ['setkfda'],
         group,
-        argDescription: '<keyForDoorLabel> <alias>',
-        description: 'Change the alias of a kind of key',
+        argDescription: '<keyForDoorLabel> [<alias>]',
+        description: 'Change the alias of a kind of key. Without an alias, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
-            if (nbParam !== 2) {
+            if (nbParam !== 1 && nbParam !== 2) {
                 return USAGE
             }
             const keyType = keyForDoorTypes.getByLabel(param1)
             if (!keyType) {
                 Text.erP(escaper.getPlayer(), `unknown key "${param1}"`)
+                return true
+            }
+            if (nbParam === 1) {
+                Text.mkP(escaper.getPlayer(), keyType.alias !== '' ? 'alias: "' + keyType.alias + '"' : 'no alias')
                 return true
             }
             if (!isLabelFree(param2)) {
@@ -361,20 +369,24 @@ export const initExecuteCommandMake_doors = () => {
         },
     })
 
-    //-changeKeyForDoorItem(chkfdi) <keyForDoorLabel> <itemTypeId>
+    //-changeKeyForDoorItem(chkfdi) <keyForDoorLabel> [<itemTypeId>]
     registerCommand({
         name: 'changeKeyForDoorItem',
         alias: ['chkfdi'],
         group,
-        argDescription: '<keyForDoorLabel> <itemTypeId>',
-        description: 'Change the item of a kind of key',
+        argDescription: '<keyForDoorLabel> [<itemTypeId>]',
+        description: 'Change the item of a kind of key. Without an item type, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
-            if (nbParam !== 2) {
+            if (nbParam !== 1 && nbParam !== 2) {
                 return USAGE
             }
             const keyType = keyForDoorTypes.getByLabel(param1)
             if (!keyType) {
                 Text.erP(escaper.getPlayer(), `unknown key "${param1}"`)
+                return true
+            }
+            if (nbParam === 1) {
+                Text.mkP(escaper.getPlayer(), `key "${param1}" item: ${keyType.itemTypeId}`)
                 return true
             }
             if (!isItemType(param2)) {
@@ -389,20 +401,24 @@ export const initExecuteCommandMake_doors = () => {
         },
     })
 
-    //-changeDoorDestructible(chdd) <doorLabel> <destructibleTypeId>
+    //-changeDoorDestructible(chdd) <doorLabel> [<destructibleTypeId>]
     registerCommand({
         name: 'changeDoorDestructible',
         alias: ['chdd'],
         group,
-        argDescription: '<doorLabel> <destructibleTypeId>',
-        description: 'Change the destructible of a kind of door',
+        argDescription: '<doorLabel> [<destructibleTypeId>]',
+        description: 'Change the destructible of a kind of door. Without a destructible type, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
-            if (nbParam !== 2) {
+            if (nbParam !== 1 && nbParam !== 2) {
                 return USAGE
             }
             const doorType = doorTypes.getByLabel(param1)
             if (!doorType) {
                 Text.erP(escaper.getPlayer(), `unknown door "${param1}"`)
+                return true
+            }
+            if (nbParam === 1) {
+                Text.mkP(escaper.getPlayer(), `door "${param1}" destructible: ${doorType.destructableTypeId}`)
                 return true
             }
             if (!isDestructableType(param2)) {
@@ -417,22 +433,31 @@ export const initExecuteCommandMake_doors = () => {
         },
     })
 
-    //-setDoorHitboxSize(setdhs) <doorLabel> <width> <height> | auto
+    //-setDoorHitboxSize(setdhs) <doorLabel> [<width> <height> | auto]
     registerCommand({
         name: 'setDoorHitboxSize',
         alias: ['setdhs'],
         group,
-        argDescription: '<doorLabel> <width> <height> | auto',
+        argDescription: '<doorLabel> [<width> <height> | auto]',
         description:
-            'Sets the hitbox size of a kind of door (width along the door, height across it), or "auto": each door\'s hitbox is where it blocks the ground (its pathing)',
+            'Sets the hitbox size of a kind of door (width along the door, height across it), or "auto": each door\'s hitbox is where it blocks the ground (its pathing). Without a size, tells it',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
             const isAuto = nbParam === 2 && param2 === 'auto'
-            if (nbParam !== 3 && !isAuto) {
+            if (nbParam !== 1 && nbParam !== 3 && !isAuto) {
                 return USAGE
             }
             const doorType = doorTypes.getByLabel(param1)
             if (!doorType) {
                 Text.erP(escaper.getPlayer(), `unknown door "${param1}"`)
+                return true
+            }
+            if (nbParam === 1) {
+                const { hitboxWidth, hitboxHeight } = doorType
+                Text.mkP(
+                    escaper.getPlayer(),
+                    `door "${param1}" hitbox size: ` +
+                        (hitboxWidth !== null && hitboxHeight !== null ? `${hitboxWidth}x${hitboxHeight}` : 'auto')
+                )
                 return true
             }
 

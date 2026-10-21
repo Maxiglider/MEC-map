@@ -7,7 +7,7 @@ import {
     udg_monsters,
 } from '../../../../globals'
 import { ServiceManager } from '../../../Services'
-import { String2Ascii } from '../../01_libraries/Ascii'
+import { Ascii2String, String2Ascii } from '../../01_libraries/Ascii'
 import { convertTextToAngle, formatReal, IsBoolString, S2B } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
 import { IsPositiveInteger } from '../../01_libraries/Functions_on_numbers'
@@ -49,6 +49,7 @@ import {
     deprecatedForMonsterPicking,
     parseNamedParamsAfterParams,
     parseTextAfterParams,
+    tellValue,
     USAGE,
 } from '../Helpers/Command_functions'
 
@@ -251,14 +252,19 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterAlias(setma) <monsterLabel> <alias>
+    //-setMonsterAlias(setma) <monsterLabel> [<alias>]
     registerCommand({
         name: 'setMonsterAlias',
         alias: ['setma'],
         group,
-        argDescription: '<monsterLabel> <alias>',
-        description: 'Change the alias of a monster',
+        argDescription: '<monsterLabel> [<alias>]',
+        description: 'Change the alias of a monster. Without an alias, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(escaper, getUdgMonsterTypes().getByLabel(param1), 'unknown monster type', mt =>
+                    mt.theAlias !== undefined && mt.theAlias !== '' ? 'alias: "' + mt.theAlias + '"' : 'no alias'
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -281,10 +287,22 @@ export const initExecuteCommandMake_monsters = () => {
         name: 'setMonsterUnit',
         alias: ['setmu'],
         group,
-        argDescription: '<monsterLabel> <unitOrDestructableType>',
+        argDescription: '<monsterLabel> [<unitOrDestructableType>]',
         description:
-            "Change the unit type of a monster, or give it a destructable type: refused while monsters of it that can't stand as a destructable (moving ones) are made, or a spawn, a caster or the race mode uses it",
+            "Change the unit type of a monster, or give it a destructable type: refused while monsters of it that can't stand as a destructable (moving ones) are made, or a spawn, a caster or the race mode uses it. Without a type, tells it",
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt =>
+                        (mt.isDestructable() ? 'destructable' : 'unit') +
+                        " type: '" +
+                        Ascii2String(mt.getUnitTypeId()) +
+                        "'"
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -326,14 +344,22 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterVariations(setmv) <monsterLabel> <nbVariations>
+    //-setMonsterVariations(setmv) <monsterLabel> [<nbVariations>]
     registerCommand({
         name: 'setMonsterVariations',
         alias: ['setmv'],
         group,
-        argDescription: '<monsterLabel> <nbVariations>',
-        description: `For a monster type made with a destructable: how many variations its destructable has (1 to ${MAX_DESTRUCTABLE_VARIATIONS}), each monster being given one of them at random`,
+        argDescription: '<monsterLabel> [<nbVariations>]',
+        description: `For a monster type made with a destructable: how many variations its destructable has (1 to ${MAX_DESTRUCTABLE_VARIATIONS}), each monster being given one of them at random. Without a number, tells it`,
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt => 'number of variations: ' + I2S(mt.getDestructableNumberOfVariations())
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -381,14 +407,22 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterImmolation(setmi) <monsterLabel> <immolationRadius>   --> immolation between 5 and 400, divisible by 5
+    //-setMonsterImmolation(setmi) <monsterLabel> [<immolationRadius>]   --> immolation between 5 and 400, divisible by 5
     registerCommand({
         name: 'setMonsterImmolation',
         alias: ['setmi'],
         group,
-        argDescription: '<monsterLabel> <immolationRadius>',
-        description: 'Change the immolation radius of a monster',
+        argDescription: '<monsterLabel> [<immolationRadius>]',
+        description: 'Change the immolation radius of a monster. Without a radius, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt => 'immolation radius: ' + mt.getImmolationRadiusStr()
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -415,14 +449,22 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterMoveSpeed(setmms) <monsterLabel> <speed>
+    //-setMonsterMoveSpeed(setmms) <monsterLabel> [<speed>]
     registerCommand({
         name: 'setMonsterMoveSpeed',
         alias: ['setmms'],
         group,
-        argDescription: '<monsterLabel> <speed>',
-        description: 'Change the move speed of a monster',
+        argDescription: '<monsterLabel> [<speed>]',
+        description: 'Change the move speed of a monster. Without a speed, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt => 'move speed: ' + I2S(R2I(mt.getUnitMoveSpeed()))
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -445,14 +487,22 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterScale(setms) <monsterLabel> <scale>   --> affects the size of this kind of monster
+    //-setMonsterScale(setms) <monsterLabel> [<scale>]   --> affects the size of this kind of monster
     registerCommand({
         name: 'setMonsterScale',
         alias: ['setms'],
         group,
-        argDescription: '<monsterLabel> <scale>',
-        description: 'Change the scale of a monster',
+        argDescription: '<monsterLabel> [<scale>]',
+        description: 'Change the scale of a monster. Without a scale, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt => 'scale: ' + (mt.getScale() === -1 ? 'default' : R2S(mt.getScale()))
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -483,15 +533,23 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterCreateTerrain(setmct) <monsterLabel> <terrainLabel>   --> Create terrain
+    //-setMonsterCreateTerrain(setmct) <monsterLabel> [<terrainLabel>]   --> Create terrain
     registerCommand({
         name: 'setMonsterCreateTerrain',
         alias: ['setmct'],
         group,
-        argDescription: '<monsterLabel> <terrainLabel>',
+        argDescription: '<monsterLabel> [<terrainLabel>]',
         description:
-            'Use a monster type to change the terrain type at the position of its monsters. Obsolete, prefer the -saveTerrain feature.',
+            'Use a monster type to change the terrain type at the position of its monsters. Obsolete, prefer the -saveTerrain feature. Without a terrain, tells it.',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt => 'create terrain: ' + (mt.getCreateTerrainLabel() ?? 'none')
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -517,15 +575,23 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterClickable(setmc) <monsterLabel> <boolean clickable>   --> sets if locust or not for this kind of monster
+    //-setMonsterClickable(setmc) <monsterLabel> [<boolean clickable>]   --> sets if locust or not for this kind of monster
     registerCommand({
         name: 'setMonsterClickable',
         alias: ['setmc'],
         group,
-        argDescription: '<monsterLabel> <boolean clickable>',
+        argDescription: '<monsterLabel> [<boolean clickable>]',
         description:
-            'Sets if monsters are clickable for this kind of monster. Does not apply to destructables, for them you have to set the value "Art - Selectable In Game" in the World Editor as needed',
+            'Sets if monsters are clickable for this kind of monster. Does not apply to destructables, for them you have to set the value "Art - Selectable In Game" in the World Editor as needed. Without a boolean, tells whether it is',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt => 'this monster type is ' + (mt.isClickable() ? 'clickable' : 'unclickable')
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -564,14 +630,22 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterKillEffect(setmke) <monsterLabel> <killingEffect>
+    //-setMonsterKillEffect(setmke) <monsterLabel> [<killingEffect>]
     registerCommand({
         name: 'setMonsterKillEffect',
         alias: ['setmke'],
         group,
-        argDescription: '<monsterLabel> <killingEffect>',
-        description: 'Sets the killing effect of a monster',
+        argDescription: '<monsterLabel> [<killingEffect>]',
+        description: 'Sets the killing effect of a monster. Without an effect, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt => 'kill effect: ' + (mt.getKillingEffectStr() ?? 'none')
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -586,14 +660,23 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterColor(setmc) <monsterLabel> <color>|none
+    //-setMonsterColor(setmc) <monsterLabel> [<color>|none]
     registerCommand({
         name: 'setMonsterColor',
         alias: ['setmcr'],
         group,
-        argDescription: '<monsterLabel> <color>|none',
-        description: 'Sets the color every unit of this monster type wears, or none to keep its owner color',
+        argDescription: '<monsterLabel> [<color>|none]',
+        description:
+            'Sets the color every unit of this monster type wears, or none to keep its owner color. Without a color, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt => 'color: ' + (mt.getBaseColorStr() ?? 'none')
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -631,8 +714,14 @@ export const initExecuteCommandMake_monsters = () => {
             'frozenAt: it stops that many seconds into the animation, until played again - not for the monsters moving by orders (patrols, spawns, wandering ones), whose walk the game plays. ' +
             'tag: an animation tag its units wear, the game then playing "walk <tag>" for their walk, "stand <tag>"... if their model has them. ' +
             'effect: an effect over its head each time the animation is played. ' +
-            'What is not given is kept; <param>=none removes it; when=never removes everything. The animation "between double quotes" if it has spaces: anim="stand second"',
+            'What is not given is kept; <param>=none removes it; when=never removes everything. The animation "between double quotes" if it has spaces: anim="stand second". Without a setting, tells the animation of the type',
         cb: ({ cmd, nbParam, param1 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(escaper, getUdgMonsterTypes().getByLabel(param1), 'unknown monster type', mt => {
+                    const animation = describeMonsterAnimation(mt.getAnimation())
+                    return 'animation: ' + (animation !== '' ? animation : 'none')
+                })
+            }
             if (nbParam < 2) {
                 return USAGE
             }
@@ -743,15 +832,23 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterSight(setmros) <monsterLabel> <sight>
+    //-setMonsterSight(setmros) <monsterLabel> [<sight>]
     registerCommand({
         name: 'setMonsterRadiusOfSight',
         alias: ['setmros'],
         group,
-        argDescription: '<monsterLabel> <sight>',
+        argDescription: '<monsterLabel> [<sight>]',
         description:
-            'Sets how far every unit of this monster type sees, sharing it with everyone (a lamp of a dark level); 0 gives it no sight at all, as MEC does',
+            'Sets how far every unit of this monster type sees, sharing it with everyone (a lamp of a dark level); 0 gives it no sight at all, as MEC does. Without a sight, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt => 'sight: ' + I2S(R2I(mt.getSightRadius()))
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -775,14 +872,22 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterMeteorsToKill(setmmtk) <monsterLabel> <meteorNumber>
+    //-setMonsterMeteorsToKill(setmmtk) <monsterLabel> [<meteorNumber>]
     registerCommand({
         name: 'setMonsterMeteorsToKill',
         alias: ['setmmtk'],
         group,
-        argDescription: '<monsterLabel> <meteorNumber>',
-        description: 'Sets the number of meteors to kill for this monster type',
+        argDescription: '<monsterLabel> [<meteorNumber>]',
+        description: 'Sets the number of meteors to kill for this monster type. Without a number, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt => 'number of meteors to kill: ' + I2S(R2I(mt.getMaxLife() / 10000))
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -802,14 +907,22 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterHeight(setmh) <monsterLabel> <height>|default|d
+    //-setMonsterHeight(setmh) <monsterLabel> [<height>|default|d]
     registerCommand({
         name: 'setMonsterHeight',
         alias: ['setmh'],
         group,
-        argDescription: '<monsterLabel> <height>|default|d',
-        description: 'Sets the height of a monster',
+        argDescription: '<monsterLabel> [<height>|default|d]',
+        description: 'Sets the height of a monster. Without a height, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt => 'height: ' + (mt.getHeight() === -1 ? 'default' : I2S(R2I(mt.getHeight())))
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -839,15 +952,21 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterHitboxSize(setmhs) <monsterLabel> <width> <height>
+    //-setMonsterHitboxSize(setmhs) <monsterLabel> [<width> <height>]
     registerCommand({
         name: 'setMonsterHitboxSize',
         alias: ['setmhs'],
         group,
-        argDescription: '<monsterLabel> <width> <height>',
+        argDescription: '<monsterLabel> [<width> <height>]',
         description:
-            'Sets dimensions of a rectangle kill zone around the monsters of that type, in addition to their immolation circle: height along their angle, width across. An immobile monster lays it once, turned with its angle; a monster that moves carries it, turned with its facing',
+            'Sets dimensions of a rectangle kill zone around the monsters of that type, in addition to their immolation circle: height along their angle, width across. An immobile monster lays it once, turned with its angle; a monster that moves carries it, turned with its facing. Without a size, tells it',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(escaper, getUdgMonsterTypes().getByLabel(param1), 'unknown monster type', mt => {
+                    const size = mt.getHitboxSize()
+                    return size ? 'hitbox size: ' + I2S(R2I(size.width)) + 'x' + I2S(R2I(size.height)) : 'no hitbox'
+                })
+            }
             if (nbParam !== 3) {
                 return USAGE
             }
@@ -896,16 +1015,24 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterHitboxOffset(setmho) <monsterLabel> <offsetX> <offsetY> | clicks(c)
+    //-setMonsterHitboxOffset(setmho) <monsterLabel> [<offsetX> <offsetY>] | clicks(c)
     registerCommand({
         name: 'setMonsterHitboxOffset',
         alias: ['setmho'],
         group,
-        argDescription: '<monsterLabel> <offsetX> <offsetY> | clicks(c)',
+        argDescription: '<monsterLabel> [<offsetX> <offsetY>] | clicks(c)',
         description:
             'Moves the hitbox (collision circle and hitbox) of a monster type whose model is not centred on its unit: along the X and Y of the map, whatever the facing of the monster. 0 0 to remove it. ' +
-            'With "clicks": click a monster of your making level, then where the centre of its collision circle goes, until -stop',
+            'With "clicks": click a monster of your making level, then where the centre of its collision circle goes, until -stop. Without an offset, tells it',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
+            if (nbParam === 1 && param1 !== 'clicks' && param1 !== 'c') {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt => 'hitbox offset: ' + I2S(R2I(mt.getHitboxOffsetX())) + ' ' + I2S(R2I(mt.getHitboxOffsetY()))
+                )
+            }
             if (nbParam === 1 && (param1 === 'clicks' || param1 === 'c')) {
                 escaper.makeMonsterHitboxOffset()
                 Text.mkP(escaper.getPlayer(), 'hitbox offset setting on: click a monster')
@@ -938,10 +1065,21 @@ export const initExecuteCommandMake_monsters = () => {
         name: 'setMonsterLifeBonus',
         alias: ['setmlb'],
         group,
-        argDescription: '<monsterLabel> <enabled> [<nbLivesEarned = 1> [<minimumSurviveTime = 0>]]',
+        argDescription: '<monsterLabel> [<enabled> [<nbLivesEarned = 1> [<minimumSurviveTime = 0>]]]',
         description:
-            'Enables or disables the life bonus characteristic for a monster type. If enabled, a monster will gives lives when a hero touches them and survives the required time.',
+            'Enables or disables the life bonus characteristic for a monster type. If enabled, a monster will gives lives when a hero touches them and survives the required time. Without enabled, tells it.',
         cb: ({ nbParam, param1, param2, param3, param4 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(escaper, getUdgMonsterTypes().getByLabel(param1), 'unknown monster type', mt => {
+                    const lifeBonus = mt.getLifeBonus()
+                    return lifeBonus
+                        ? 'life bonus enabled: ' +
+                              I2S(lifeBonus.nbLivesEarned) +
+                              ' lives earned, minimum survive time ' +
+                              R2S(lifeBonus.minimumSurviveTime)
+                        : 'life bonus disabled'
+                })
+            }
             if (nbParam < 2 || nbParam > 4) {
                 return USAGE
             }
@@ -985,15 +1123,19 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setLifeBonusMessageDuration(setlbmd) <duration>
+    //-setLifeBonusMessageDuration(setlbmd) [<duration>]
     registerCommand({
         name: 'setLifeBonusMessageDuration',
         alias: ['setlbmd'],
         group,
-        argDescription: '<duration>',
+        argDescription: '[<duration>]',
         description:
-            'Sets how many seconds the message "<player> has earned n lives for the team!" stays when a hero earns lives from a monster with a life bonus (3 by default)',
+            'Sets how many seconds the message "<player> has earned n lives for the team!" stays when a hero earns lives from a monster with a life bonus (3 by default). Without a duration, tells it',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.mkP(escaper.getPlayer(), 'life bonus message duration: ' + R2S(globals.lifeBonusMessageDuration))
+                return true
+            }
             if (nbParam !== 1) {
                 return USAGE
             }
@@ -1010,15 +1152,23 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterObstacle(setmo) <monsterLabel> <boolean>
+    //-setMonsterObstacle(setmo) <monsterLabel> [<boolean>]
     registerCommand({
         name: 'setMonsterObstacle',
         alias: ['setmo'],
         group,
-        argDescription: '<monsterLabel> <boolean>',
+        argDescription: '<monsterLabel> [<boolean>]',
         description:
-            'The monsters of an obstacle type kill nobody: a sliding hero glides along them instead of going through, keeping its facing, and is pushed to their edge when they come onto it. Their shape is their immolation circle, and their hitbox if they have one',
+            'The monsters of an obstacle type kill nobody: a sliding hero glides along them instead of going through, keeping its facing, and is pushed to their edge when they come onto it. Their shape is their immolation circle, and their hitbox if they have one. Without a boolean, tells whether it is',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt => 'monster type ' + (mt.isObstacle() ? 'an obstacle' : 'killing')
+                )
+            }
             if (nbParam !== 2 || !IsBoolString(param2)) {
                 return USAGE
             }
@@ -1081,15 +1231,28 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterImprovedShellTrigger(setmist) <monsterLabel> <boolean> [<improvedShellMonsterLabel>]
+    //-setMonsterImprovedShellTrigger(setmist) <monsterLabel> [<boolean> [<improvedShellMonsterLabel>]]
     registerCommand({
         name: 'setMonsterImprovedShellTrigger',
         alias: ['setmist'],
         group,
-        argDescription: '<monsterLabel> <boolean> [<improvedShellMonsterLabel>]',
+        argDescription: '<monsterLabel> [<boolean> [<improvedShellMonsterLabel>]]',
         description:
-            'A race shell hitting a monster of this type turns into a monster of the improved shell type, homing in on the hero just ahead of its thrower in the level. The thrower first, the shell only disappears. True needs the improved shell monster type',
+            'A race shell hitting a monster of this type turns into a monster of the improved shell type, homing in on the hero just ahead of its thrower in the level. The thrower first, the shell only disappears. True needs the improved shell monster type. Without a boolean, tells it',
         cb: ({ nbParam, param1, param2, param3 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type "' + param1 + '"',
+                    mt => {
+                        const improvedShellMonsterType = mt.getImprovedShellMonsterType()
+                        return improvedShellMonsterType
+                            ? 'a shell hitting this monster type turns into "' + improvedShellMonsterType.label + '"'
+                            : 'a shell hitting this monster type only disappears'
+                    }
+                )
+            }
             if (nbParam < 2 || nbParam > 3 || !IsBoolString(param2)) {
                 return USAGE
             }
@@ -1121,14 +1284,22 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterImprovedShellSpeed(setmiss) <monsterLabel> <speed>
+    //-setMonsterImprovedShellSpeed(setmiss) <monsterLabel> [<speed>]
     registerCommand({
         name: 'setMonsterImprovedShellSpeed',
         alias: ['setmiss'],
         group,
-        argDescription: '<monsterLabel> <speed>',
-        description: `Speed of the improved shell a shell hitting a monster of this type turns into. Default: ${IMPROVED_SHELL_DEFAULT_SPEED}`,
+        argDescription: '<monsterLabel> [<speed>]',
+        description: `Speed of the improved shell a shell hitting a monster of this type turns into. Default: ${IMPROVED_SHELL_DEFAULT_SPEED}. Without a speed, tells it`,
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt => 'improved shell speed: ' + R2S(mt.getImprovedShellSpeed())
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -1146,14 +1317,22 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterImprovedShellLifeTime(setmislt) <monsterLabel> <lifeTime>
+    //-setMonsterImprovedShellLifeTime(setmislt) <monsterLabel> [<lifeTime>]
     registerCommand({
         name: 'setMonsterImprovedShellLifeTime',
         alias: ['setmislt'],
         group,
-        argDescription: '<monsterLabel> <lifeTime>',
-        description: `How long the improved shell a shell hitting a monster of this type turns into flies, in seconds. Default: ${IMPROVED_SHELL_DEFAULT_LIFE_TIME}`,
+        argDescription: '<monsterLabel> [<lifeTime>]',
+        description: `How long the improved shell a shell hitting a monster of this type turns into flies, in seconds. Default: ${IMPROVED_SHELL_DEFAULT_LIFE_TIME}. Without a life time, tells it`,
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt => 'improved shell life time: ' + R2S(mt.getImprovedShellLifeTime())
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -1171,15 +1350,25 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterImprovedShellTargetEffect(setmiste) <monsterLabel> <effect>|none
+    //-setMonsterImprovedShellTargetEffect(setmiste) <monsterLabel> [<effect>|none]
     registerCommand({
         name: 'setMonsterImprovedShellTargetEffect',
         alias: ['setmiste'],
         group,
-        argDescription: '<monsterLabel> <effect>|none',
+        argDescription: '<monsterLabel> [<effect>|none]',
         description:
-            'Effect shown over the head of the hero the improved shell homes in on, as long as the improved shell lives. Default: none',
+            'Effect shown over the head of the hero the improved shell homes in on, as long as the improved shell lives. Default: none. Without an effect, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt =>
+                        'improved shell target effect: ' +
+                        (mt.getImprovedShellTargetEffect() !== '' ? mt.getImprovedShellTargetEffect() : 'none')
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -1194,15 +1383,23 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterShadow(setmsw) <monsterLabel> <boolean>
+    //-setMonsterShadow(setmsw) <monsterLabel> [<boolean>]
     registerCommand({
         name: 'setMonsterShadow',
         alias: ['setmsw'],
         group,
-        argDescription: '<monsterLabel> <boolean>',
+        argDescription: '<monsterLabel> [<boolean>]',
         description:
-            'Whether the monsters of a type have a shadow: true by default, false removes it, for every player',
+            'Whether the monsters of a type have a shadow: true by default, false removes it, for every player. Without a boolean, tells whether they have one',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt => 'this monster type is ' + (mt.hasShadow() ? 'with' : 'without') + ' shadow'
+                )
+            }
             if (nbParam !== 2 || !IsBoolString(param2)) {
                 return USAGE
             }
@@ -1511,14 +1708,19 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setAutoDistOnTerrain(setadot) <newDist>   --> for patrol monsters created in one click, distance between locations and slide terrain
+    //-setAutoDistOnTerrain(setadot) [<newDist>]   --> for patrol monsters created in one click, distance between locations and slide terrain
     registerCommand({
         name: 'setAutoDistOnTerrain',
         alias: ['setadot'],
         group,
-        argDescription: '<newDist>',
-        description: 'For patrol monsters created in one click, distance between locations and slide terrain',
+        argDescription: '[<newDist>]',
+        description:
+            'For patrol monsters created in one click, distance between locations and slide terrain. Without a distance, tells it',
         cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.mkP(escaper.getPlayer(), 'distance on terrain: ' + R2S(MakeMonsterSimplePatrol.getDistOnTerrain()))
+                return true
+            }
             if (!(nbParam === 1 && (S2R(param1) !== 0 || param1 === '0' || param1 === 'default' || param1 === 'd'))) {
                 return USAGE
             }
@@ -1899,14 +2101,22 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setMonsterWanderable(setmw) <monsterLabel> <boolean clickable>
+    //-setMonsterWanderable(setmw) <monsterLabel> [<boolean>]
     registerCommand({
         name: 'setMonsterWanderable',
         alias: ['setmw'],
         group,
-        argDescription: '<monsterLabel> <boolean clickable>',
-        description: '',
+        argDescription: '<monsterLabel> [<boolean>]',
+        description: 'Without a boolean, tells whether it is',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgMonsterTypes().getByLabel(param1),
+                    'unknown monster type',
+                    mt => 'this monster type is ' + (mt.isWanderable() ? 'wanderable' : 'not wanderable')
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -2061,14 +2271,19 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setCasterAlias(setca) <casterLabel> <alias>
+    //-setCasterAlias(setca) <casterLabel> [<alias>]
     registerCommand({
         name: 'setCasterAlias',
         alias: ['setca'],
         group,
-        argDescription: '<casterLabel> <alias>',
-        description: 'Change the alias of a caster monster',
+        argDescription: '<casterLabel> [<alias>]',
+        description: 'Change the alias of a caster monster. Without an alias, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(escaper, getUdgCasterTypes().getByLabel(param1), 'unknown caster type', ct =>
+                    ct.theAlias !== undefined && ct.theAlias !== '' ? 'alias: "' + ct.theAlias + '"' : 'no alias'
+                )
+            }
             if (!(nbParam === 2)) {
                 return USAGE
             }
@@ -2086,14 +2301,22 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setCasterCaster(setcc) <casterLabel> <casterMonsterType>
+    //-setCasterCaster(setcc) <casterLabel> [<casterMonsterType>]
     registerCommand({
         name: 'setCasterCaster',
         alias: ['setcc'],
         group,
-        argDescription: '<casterLabel> <casterMonsterType>',
-        description: 'Change the caster monster type of a caster monster',
+        argDescription: '<casterLabel> [<casterMonsterType>]',
+        description: 'Change the caster monster type of a caster monster. Without a monster type, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgCasterTypes().getByLabel(param1),
+                    'unknown caster type',
+                    ct => 'caster monster type: ' + ct.getCasterMonsterType().label
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -2118,14 +2341,22 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setCasterProjectile(setcp) <casterLabel> <projectileMonsterType>
+    //-setCasterProjectile(setcp) <casterLabel> [<projectileMonsterType>]
     registerCommand({
         name: 'setCasterProjectile',
         alias: ['setcp'],
         group,
-        argDescription: '<casterLabel> <projectileMonsterType>',
-        description: 'Change the projectile monster type of a caster monster',
+        argDescription: '<casterLabel> [<projectileMonsterType>]',
+        description: 'Change the projectile monster type of a caster monster. Without a monster type, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgCasterTypes().getByLabel(param1),
+                    'unknown caster type',
+                    ct => 'projectile monster type: ' + ct.getProjectileMonsterType().label
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -2150,14 +2381,22 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setCasterRange(setcr) <casterLabel> <range>
+    //-setCasterRange(setcr) <casterLabel> [<range>]
     registerCommand({
         name: 'setCasterRange',
         alias: ['setcr'],
         group,
-        argDescription: '<casterLabel> <range>',
-        description: 'Change the range of a caster monster',
+        argDescription: '<casterLabel> [<range>]',
+        description: 'Change the range of a caster monster. Without a range, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgCasterTypes().getByLabel(param1),
+                    'unknown caster type',
+                    ct => 'caster range: ' + R2S(ct.getRange())
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -2178,14 +2417,22 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setCasterSpeed(setcs) <casterLabel> <projectileSpeed>
+    //-setCasterSpeed(setcs) <casterLabel> [<projectileSpeed>]
     registerCommand({
         name: 'setCasterSpeed',
         alias: ['setcs'],
         group,
-        argDescription: '<casterLabel> <projectileSpeed>',
-        description: 'Change the speed of a caster monster',
+        argDescription: '<casterLabel> [<projectileSpeed>]',
+        description: 'Change the speed of a caster monster. Without a speed, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgCasterTypes().getByLabel(param1),
+                    'unknown caster type',
+                    ct => 'caster projectile speed: ' + R2S(ct.getProjectileSpeed())
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -2209,14 +2456,22 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setCasterLoadtime(setclt) <casterLabel> <loadTime>
+    //-setCasterLoadtime(setclt) <casterLabel> [<loadTime>]
     registerCommand({
         name: 'setCasterLoadTime',
         alias: ['setclt'],
         group,
-        argDescription: '<casterLabel> <loadTime>',
-        description: 'Change the load time of a caster monster',
+        argDescription: '<casterLabel> [<loadTime>]',
+        description: 'Change the load time of a caster monster. Without a load time, tells it',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgCasterTypes().getByLabel(param1),
+                    'unknown caster type',
+                    ct => 'caster load time: ' + R2S(ct.getLoadTime())
+                )
+            }
             if (nbParam !== 2) {
                 return USAGE
             }
@@ -2240,15 +2495,23 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setCasterAnimation(setcan) <casterLabel> <animation>   --> "between quotes" if it has spaces
+    //-setCasterAnimation(setcan) <casterLabel> [<animation>]   --> "between quotes" if it has spaces
     registerCommand({
         name: 'setCasterAnimation',
         alias: ['setcan'],
         group,
-        argDescription: '<casterLabel> <animation>',
+        argDescription: '<casterLabel> [<animation>]',
         description:
-            'Change the animation of a caster monster. "Between double quotes" if it has spaces: -setcan <casterLabel> "attack slam"',
+            'Change the animation of a caster monster. "Between double quotes" if it has spaces: -setcan <casterLabel> "attack slam". Without an animation, tells it',
         cb: ({ cmd, nbParam, param1 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgCasterTypes().getByLabel(param1),
+                    'unknown caster type',
+                    ct => 'caster animation: ' + ct.getAnimation()
+                )
+            }
             const animation = nbParam >= 2 ? parseTextAfterParams(cmd, 1) : null
             if (!animation) {
                 return USAGE
@@ -2265,15 +2528,23 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setCasterBlind(setcb) <casterLabel> <boolean>
+    //-setCasterBlind(setcb) <casterLabel> [<boolean>]
     registerCommand({
         name: 'setCasterBlind',
         alias: ['setcb'],
         group,
-        argDescription: '<casterLabel> <boolean>',
+        argDescription: '<casterLabel> [<boolean>]',
         description:
-            'A blind caster shoots every loadTime seconds straight along its angle, without looking for a hero',
+            'A blind caster shoots every loadTime seconds straight along its angle, without looking for a hero. Without a boolean, tells whether it is',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgCasterTypes().getByLabel(param1),
+                    'unknown caster type',
+                    ct => 'this caster type is ' + (ct.isBlind() ? 'blind' : 'not blind')
+                )
+            }
             if (nbParam !== 2 || !IsBoolString(param2)) {
                 return USAGE
             }
@@ -2294,15 +2565,29 @@ export const initExecuteCommandMake_monsters = () => {
         },
     })
 
-    //-setCasterFan(setcf) <casterLabel> <nbShots> [<angleStep> [<firstAngle>]]
+    //-setCasterFan(setcf) <casterLabel> [<nbShots> [<angleStep> [<firstAngle>]]]
     registerCommand({
         name: 'setCasterFan',
         alias: ['setcf'],
         group,
-        argDescription: '<casterLabel> <nbShots> [<angleStep> [<firstAngle>]]',
+        argDescription: '<casterLabel> [<nbShots> [<angleStep> [<firstAngle>]]]',
         description:
-            'One shot of this caster sends <nbShots> projectiles, <angleStep> degrees apart, opening around its angle',
+            'One shot of this caster sends <nbShots> projectiles, <angleStep> degrees apart, opening around its angle. Without a number of shots, tells the fan',
         cb: ({ nbParam, param1, param2, param3, param4 }, escaper) => {
+            if (nbParam === 1) {
+                return tellValue(
+                    escaper,
+                    getUdgCasterTypes().getByLabel(param1),
+                    'unknown caster type',
+                    ct =>
+                        'caster fan: ' +
+                        I2S(ct.getNbShots()) +
+                        ' shots, ' +
+                        R2S(ct.getShotAngleStep()) +
+                        ' degrees apart, first at ' +
+                        R2S(ct.getFirstShotAngle())
+                )
+            }
             if (nbParam < 2 || nbParam > 4) {
                 return USAGE
             }

@@ -7,7 +7,7 @@ import type { ToggleEventCondition, ToggleEventPeriodicInterval } from '../../04
 import type { Level } from '../../04_STRUCTURES/Level/Level'
 import type { MonsterSpawn } from '../../04_STRUCTURES/MonsterSpawn/MonsterSpawn'
 import type { MonsterSpawnEvent } from '../../04_STRUCTURES/MonsterSpawn/MonsterSpawnEvent'
-import { parseKeyValueParam, USAGE } from '../Helpers/Command_functions'
+import { parseKeyValueParam, tellValue, USAGE } from '../Helpers/Command_functions'
 import {
     compareMonsterSpawnEventsForDisplay,
     displayMonsterSpawnEventDetail,
@@ -159,14 +159,23 @@ export const initExecuteCommandMake_spawn_events = () => {
         },
     })
 
-    //-changeEventMonsterSpawn(chems) <eventId> <newMonsterSpawnLabel>
+    //-changeEventMonsterSpawn(chems) <eventId> [<newMonsterSpawnLabel>]
     registerCommand({
         name: 'changeEventMonsterSpawn',
         alias: ['chems'],
         group,
-        argDescription: '<eventId> <newMonsterSpawnLabel>',
-        description: 'Moves a monster spawn event to a different monster spawn of your level',
+        argDescription: '<eventId> [<newMonsterSpawnLabel>]',
+        description:
+            'Moves a monster spawn event to a different monster spawn of your level. Without a monster spawn, tells the one of the event',
         cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam === 1 && IsPositiveInteger(param1)) {
+                return tellValue(
+                    escaper,
+                    getUdgLevels().findMonsterSpawnEventById(S2I(param1)),
+                    `unknown monster spawn event ${param1}`,
+                    event => `monster spawn event ${param1}: monster spawn "${event.monsterSpawn.getLabel()}"`
+                )
+            }
             if (nbParam !== 2 || !IsPositiveInteger(param1)) {
                 return USAGE
             }
