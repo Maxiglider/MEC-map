@@ -257,6 +257,13 @@ export class Level {
         return this.end
     }
 
+    /** The end and the tp for end know their level by its id: made again where they are once it changed (-moveLevel) */
+    refreshEndsLevelId = () => {
+        this.end && this.newEnd(this.end.minX, this.end.minY, this.end.maxX, this.end.maxY)
+        this.tpForEnd &&
+            this.newTpForEnd(this.tpForEnd.minX, this.tpForEnd.minY, this.tpForEnd.maxX, this.tpForEnd.maxY)
+    }
+
     newTpForEnd(x1: number, y1: number, x2: number, y2: number) {
         this.tpForEnd && this.tpForEnd.destroy()
         this.tpForEnd = new TpForEnd(this.id, x1, y1, x2, y2)

@@ -388,6 +388,29 @@ export class LevelArray extends BaseArray<Level> {
         return lvl
     }
 
+    /**
+     * The levels given the ids of their place in the order (-moveLevel, see MoveLevel): the current level and the
+     * level of each player stay the same levels, under their new ids
+     */
+    reorder = (order: Level[]) => {
+        const newIdOf: { [oldId: number]: number | undefined } = {}
+
+        for (let newId = 0; newId < order.length; newId++) {
+            newIdOf[order[newId].id] = newId
+        }
+
+        for (let newId = 0; newId < order.length; newId++) {
+            this.data[newId] = order[newId]
+            order[newId].id = newId
+        }
+
+        this.currentLevel = newIdOf[this.currentLevel] ?? this.currentLevel
+
+        for (let i = 0; i < Constants.NB_PLAYERS_MAX; i++) {
+            this.levelProgressionState[i] = newIdOf[this.levelProgressionState[i]] ?? this.levelProgressionState[i]
+        }
+    }
+
     newFromJson = (levelsJson: { [x: string]: any }[], preventDestroyLastLevel = false, forceNewIds = false) => {
         if (levelsJson.length > 0 && !preventDestroyLastLevel) {
             this.destroyLastLevel(true)

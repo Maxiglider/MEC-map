@@ -37,6 +37,13 @@ const stopCarriedOver = (shouldStop: (fromLevelId: number) => boolean) => {
     }
 }
 
+/** The levels moved (-moveLevel): the spawns carried over know the level they come from by its new id */
+export const remapCarriedOverLevelIds = (newIdOf: (oldId: number) => number) => {
+    for (const carried of carriedOver) {
+        carried.fromLevelId = newIdOf(carried.fromLevelId)
+    }
+}
+
 export class MonsterSpawnArray extends BaseArray<MonsterSpawn> {
     private level: Level
 

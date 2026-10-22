@@ -22,6 +22,7 @@ import { Text } from '../../01_libraries/Text'
 import { IsHeroCollisionSizeValid } from '../../04_STRUCTURES/Escaper/Escaper'
 import { Level } from '../../04_STRUCTURES/Level/Level'
 import { MAX_HERO_STARTS } from '../../04_STRUCTURES/Level/LevelHeroStarts'
+import { moveLevel } from '../../04_STRUCTURES/Level/MoveLevel'
 import { MonsterMultiplePatrols } from '../../04_STRUCTURES/Monster/MonsterMultiplePatrols'
 import { MonsterNoMove } from '../../04_STRUCTURES/Monster/MonsterNoMove'
 import { MonsterSimplePatrol } from '../../04_STRUCTURES/Monster/MonsterSimplePatrol'
@@ -623,6 +624,52 @@ export const initExecuteCommandMake = () => {
                     `Copied level: ${currentLevel.getId()} to ${getUdgLevels().getLastLevelId()}`
                 )
             }
+            return true
+        },
+    })
+
+    //-moveLevel <levelA> before|after|switch <levelB>   --> changes the order of the levels
+    registerCommand({
+        name: 'moveLevel',
+        alias: [],
+        group,
+        argDescription: '<levelA> before|after|switch <levelB>',
+        description:
+            'Changes the order of the levels: levelA put just before or just after levelB, the levels between shifted by one, or the two levels switched. Everything of a level goes with it: its monsters, spawns, start, end, hero starts, terrain saves, and the level start and end events of the terrain saves and spawns. The players in a level stay in it, under its new number',
+        cb: ({ nbParam, param1, param2, param3 }, escaper) => {
+            if (
+                nbParam !== 3 ||
+                !IsPositiveInteger(param1) ||
+                !IsPositiveInteger(param3) ||
+                (param2 !== 'before' && param2 !== 'after' && param2 !== 'switch')
+            ) {
+                return USAGE
+            }
+
+            const levelA = getUdgLevels().get(S2I(param1))
+            const levelB = getUdgLevels().get(S2I(param3))
+
+            if (!levelA || !levelB) {
+                Text.erP(escaper.getPlayer(), "this level doesn't exist")
+                return true
+            }
+
+            if (levelA === levelB) {
+                Text.erP(escaper.getPlayer(), 'a level cannot be moved around itself')
+                return true
+            }
+
+            if (!moveLevel(levelA, param2, levelB)) {
+                Text.mkP(escaper.getPlayer(), `level ${param1} is already ${param2} level ${param3}: nothing moved`)
+                return true
+            }
+
+            Text.mkP(
+                escaper.getPlayer(),
+                param2 === 'switch'
+                    ? `level ${param1} is now level ${levelA.getId()}, level ${param3} level ${levelB.getId()}`
+                    : `level ${param1} is now level ${levelA.getId()}, the levels between shifted by one`
+            )
             return true
         },
     })
