@@ -162,13 +162,7 @@ export class ClearMob {
 
     /** The trigger mob killed (see Monster.killUnit) comes back to life, as the clear mob comes back */
     reviveTriggerMob = () => {
-        const triggerMob = this.triggerMob
-
-        if (triggerMob.hasWidget() && !triggerMob.isWidgetAlive()) {
-            // made again from nothing, so alive: createUnit keeps the death of a unit it replaces
-            triggerMob.removeUnit()
-            triggerMob.createUnit()
-        }
+        this.triggerMob.reviveIfDead()
     }
 
     close = () => {

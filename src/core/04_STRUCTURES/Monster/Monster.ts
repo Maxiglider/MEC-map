@@ -379,6 +379,14 @@ export abstract class Monster {
         return this.d !== undefined && GetWidgetLife(this.d) > 0.405
     }
 
+    /** Back to life if it stands dead: made again from nothing, so alive, as createUnit keeps the death of a unit it replaces */
+    reviveIfDead = () => {
+        if (this.hasWidget() && !this.isWidgetAlive()) {
+            this.removeUnit()
+            this.createUnit()
+        }
+    }
+
     getDestructableFacing = () => this.destructableFacing
 
     getDestructableZ = () => this.destructableZ

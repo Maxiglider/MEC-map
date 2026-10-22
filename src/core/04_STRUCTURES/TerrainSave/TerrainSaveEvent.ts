@@ -1,5 +1,5 @@
 import { MemoryHandler } from 'Utils/MemoryHandler'
-import { getUdgLevels } from '../../../../globals'
+import { getUdgLevels, udg_monsters } from '../../../../globals'
 import { MecHook } from '../../API/MecHook'
 import { ToggleEvent, ToggleEventCondition, ToggleEventPeriodicInterval } from '../Events/ToggleEvent'
 import type { Level } from '../Level/Level'
@@ -59,11 +59,16 @@ export class TerrainSaveEvent extends ToggleEvent {
         }
     }
 
+    // The duration's revert: a monsterDeath event also brings its dead monster back to life, to be killed again
     protected performOppositeAction(): void {
         if (this.action === 'apply') {
             this.terrainSave.unapply()
         } else {
             this.terrainSave.apply()
+        }
+
+        if (this.condition.kind === 'monsterDeath') {
+            udg_monsters[this.condition.monsterId]?.reviveIfDead()
         }
     }
 
