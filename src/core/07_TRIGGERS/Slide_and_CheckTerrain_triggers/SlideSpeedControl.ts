@@ -36,6 +36,17 @@ export const SLIDE_SPEED_CONTROL = { braking: -1, none: 0, accelerating: 1 }
 const held = { accelerate: 0, brake: 0 }
 
 /**
+ * A hero sped up past its base speed and held up by an obstacle (-setMonsterObstacle) is given back its base speed,
+ * at once, once it has gone on for this long, in seconds, covering less than OBSTACLE_BLOCKED_STEP_RATIO of the step
+ * of each slide period: what is left of it as it glides along the obstacle.
+ */
+const OBSTACLE_BLOCKED_TIME = 0.15
+const OBSTACLE_BLOCKED_STEP_RATIO = 0.25
+
+/** How long the hero of the player of this machine has been held up so by obstacles, in seconds */
+let obstacleBlockedTime = 0
+
+/**
  * Whether the speed of that hero answers the buttons: the control is on, the hero slides as an effect, no static
  * slide carries it, and no speed was forced on it but the one of -setSlideSpeed, which counts as a base speed.
  */
@@ -80,6 +91,7 @@ export const updateLocalSlideSpeedControl = (escaper: Escaper) => {
     if (!isSlideSpeedControlled(escaper)) {
         held.accelerate = 0
         held.brake = 0
+        obstacleBlockedTime = 0
         escaper.setSlideSpeedControlState(SLIDE_SPEED_CONTROL.none, 1)
         setLocalDragSelectEnabled(true)
 
@@ -119,4 +131,34 @@ export const updateLocalSlideSpeedControl = (escaper: Escaper) => {
     }
 
     escaper.setSlideSpeedControlState(state, escaper.getSlideSpeedRatio())
+}
+
+/**
+ * Run at every slide period for the hero of this machine's player only, once the obstacles cut its step: the
+ * distance the step was to cover, and the distance left of it past them. Changes nothing but that hero's own speed,
+ * which reaches the others through the packets, like the speed the buttons give.
+ */
+export const updateLocalSlideSpeedAgainstObstacles = (
+    escaper: Escaper,
+    stepDistance: number,
+    distancePastObstacles: number
+) => {
+    const baseValue = RAbsBJ(escaper.getSlideSpeedBase())
+
+    if (
+        !isSlideSpeedControlled(escaper) ||
+        RAbsBJ(escaper.getSlideSpeed()) <= baseValue ||
+        stepDistance <= 0 ||
+        distancePastObstacles >= stepDistance * OBSTACLE_BLOCKED_STEP_RATIO
+    ) {
+        obstacleBlockedTime = 0
+        return
+    }
+
+    obstacleBlockedTime += Constants.SLIDE_PERIOD
+
+    if (obstacleBlockedTime >= OBSTACLE_BLOCKED_TIME) {
+        obstacleBlockedTime = 0
+        escaper.setSlideSpeed(escaper.getSlideSpeedBase())
+    }
 }

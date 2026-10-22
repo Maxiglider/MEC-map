@@ -11,7 +11,7 @@ import { GetMirrorEscaper } from '../../04_STRUCTURES/Escaper/Escaper_functions'
 import { ASYNC_HERO_EVENT } from '../../08_GAME/Contact/AsyncHeroSync'
 import { GRAVITY_EVERY_N_PERIOD, Gravity } from './Gravity'
 import { avoidSlideObstacles } from './SlideObstacles'
-import { updateLocalSlideSpeedControl } from './SlideSpeedControl'
+import { updateLocalSlideSpeedAgainstObstacles, updateLocalSlideSpeedControl } from './SlideSpeedControl'
 import { computeSlideTurnForOnePeriod, slideTurn } from './SlidingMax'
 
 const tmpLoc = Location(0, 0)
@@ -115,6 +115,19 @@ const initSlideTrigger = () => {
 
         // the monsters of an obstacle type are glided along rather than gone through
         const pastObstacles = avoidSlideObstacles(escaper, oldX, oldY, newX, newY)
+
+        // sped up and held up by them: back to its base speed
+        if (escaper.isAsyncControlledHere()) {
+            updateLocalSlideSpeedAgainstObstacles(
+                escaper,
+                SquareRoot((newX - oldX) * (newX - oldX) + (newY - oldY) * (newY - oldY)),
+                SquareRoot(
+                    (pastObstacles.x - oldX) * (pastObstacles.x - oldX) +
+                        (pastObstacles.y - oldY) * (pastObstacles.y - oldY)
+                )
+            )
+        }
+
         newX = pastObstacles.x
         newY = pastObstacles.y
 
