@@ -129,16 +129,26 @@ export const initExecuteCommandMake_terrain_saves = () => {
         },
     })
 
-    //-loadTerrain(lt) <label>
+    //-loadTerrain(lt) <label> [b<backupNumber>]
     registerCommand({
         name: 'loadTerrain',
         alias: ['lt'],
         group,
-        argDescription: '<label>',
-        description: 'Applies the terrain save <label>',
-        cb: ({ nbParam, param1 }, escaper) => {
-            if (nbParam !== 1) {
+        argDescription: '<label> [b<backupNumber>]',
+        description:
+            'Applies the terrain save <label>, or with b<backupNumber> one of the terrains it captured before an update (b1 the most recent, up to b20, for the game only)',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam < 1 || nbParam > 2) {
                 return USAGE
+            }
+
+            let backupNumber: number | undefined = undefined
+            if (nbParam === 2) {
+                const backupNumberStr = SubStringBJ(param2, 2, StringLength(param2)) ?? ''
+                if (SubStringBJ(param2, 1, 1) !== 'b' || !IsPositiveInteger(backupNumberStr)) {
+                    return USAGE
+                }
+                backupNumber = S2I(backupNumberStr)
             }
 
             const terrainSave = getUdgTerrainSaves().resolveLabel(param1, escaper.getMakingLevel())
@@ -147,8 +157,26 @@ export const initExecuteCommandMake_terrain_saves = () => {
                 return true
             }
 
-            terrainSave.apply()
-            Text.mkP(escaper.getPlayer(), 'terrain loaded')
+            if (backupNumber === undefined) {
+                terrainSave.apply()
+                Text.mkP(escaper.getPlayer(), 'terrain loaded')
+                return true
+            }
+
+            const backup = terrainSave.getBackup(backupNumber)
+            if (backup === undefined) {
+                const nbBackups = terrainSave.getNbBackups()
+                Text.erP(
+                    escaper.getPlayer(),
+                    nbBackups === 0
+                        ? 'this terrain save has no backup'
+                        : `this terrain save has only ${nbBackups} backup${nbBackups > 1 ? 's' : ''}`
+                )
+                return true
+            }
+
+            backup.apply()
+            Text.mkP(escaper.getPlayer(), `backup b${backupNumber} of terrain save "${terrainSave.getLabel()}" loaded`)
             return true
         },
     })

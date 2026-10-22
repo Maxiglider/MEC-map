@@ -24,6 +24,9 @@ import { onTerrainSaveApplied, onTerrainSaveRemoved, onTerrainSaveUnapplied } fr
 
 type Bounds = { minX: number; maxX: number; minY: number; maxY: number }
 
+/** The most terrain save backups kept per terrain save, the oldest dropped first */
+const MAX_TERRAIN_SAVE_BACKUPS = 20
+
 export class TerrainSave {
     private label: string
     private level: Level | null
@@ -46,6 +49,13 @@ export class TerrainSave {
     private applied = false
 
     private events: TerrainSaveEventArray = new TerrainSaveEventArray()
+
+    /**
+     * The terrains captured before, the most recent first, one more each time the terrain is captured again: session
+     * only, not written by -smic. Each one is a TerrainSave of its own, kept out of the terrain saves array, which
+     * -loadTerrain <label> b<backupNumber> applies.
+     */
+    private terrainSaveBackups: TerrainSave[] = []
 
     /**
      * The minimap mec-smic-loader made for it, shown while it is applied over the whole map (see TerrainSaveMinimaps):
@@ -101,6 +111,36 @@ export class TerrainSave {
     }
 
     getEvents = (): TerrainSaveEventArray => this.events
+
+    /** The backup number backupNumber, from 1 for the most recent, or undefined */
+    getBackup = (backupNumber: number): TerrainSave | undefined => this.terrainSaveBackups[backupNumber - 1]
+
+    getNbBackups = (): number => this.terrainSaveBackups.length
+
+    // The terrain as captured until now, as a TerrainSave of its own: the captured terrain arrays are never changed
+    // in place, only replaced, so they are shared, not copied
+    private makeBackup = (): TerrainSave => {
+        const backup = new TerrainSave(this.label, this.level, null)
+        backup.originX = this.originX
+        backup.originY = this.originY
+        backup.width = this.width
+        backup.height = this.height
+        backup.capturedTerrain = this.capturedTerrain
+        backup.capturedTerrainJsonCache = this.capturedTerrainJsonCache
+        return backup
+    }
+
+    private addBackup = (backup: TerrainSave) => {
+        const newBackups: TerrainSave[] = [backup]
+        for (let i = 0; i < this.terrainSaveBackups.length; i++) {
+            if (newBackups.length < MAX_TERRAIN_SAVE_BACKUPS) {
+                newBackups.push(this.terrainSaveBackups[i])
+            } else {
+                this.terrainSaveBackups[i].destroy()
+            }
+        }
+        this.terrainSaveBackups = newBackups
+    }
 
     addEvent = (
         condition: TerrainSaveEventCondition,
@@ -203,6 +243,11 @@ export class TerrainSave {
                 newCapturedTerrain[index] = terrainType
                 index++
             }
+        }
+
+        // captured again, not created: the terrain captured until now kept as the most recent backup
+        if (this.width > 0) {
+            this.addBackup(this.makeBackup())
         }
 
         this.originX = newOriginX
@@ -388,5 +433,9 @@ export class TerrainSave {
         onTerrainSaveRemoved(this)
         this.zone?.destroy()
         this.events.destroy()
+        for (const backup of this.terrainSaveBackups) {
+            backup.destroy()
+        }
+        this.terrainSaveBackups = []
     }
 }
