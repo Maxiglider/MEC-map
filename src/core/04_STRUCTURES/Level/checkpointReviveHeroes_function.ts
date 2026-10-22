@@ -56,8 +56,8 @@ export const checkPointReviveHeroes = (
                         escaper.turnInstantly(heroStart.facing)
                     } else {
                         escaper.moveHero(levelForRevining.getStartRandomX(), levelForRevining.getStartRandomY())
+                        escaper.moveCameraToHeroIfNecessary()
                     }
-                    escaper.moveCameraToHeroIfNecessary()
 
                     unit && StopUnit(unit)
 
@@ -66,6 +66,9 @@ export const checkPointReviveHeroes = (
                     escaper.setOldDiffZ(0)
                     escaper.setSpeedZ(0)
                 }
+
+                // revived or taken there, the camera on it rather than on the start rect
+                heroStart && escaper.moveCameraToHero()
 
                 unit && SetUnitFlyHeight(unit, 0, 0)
                 escaper.enableSlide(false)

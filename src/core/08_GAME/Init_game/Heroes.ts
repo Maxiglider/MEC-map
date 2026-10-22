@@ -216,6 +216,8 @@ const spawnHeroesNow = () => {
         const heroStart = firstLevelHeroStarts?.getOf(n)
         if (getUdgEscapers().get(n) && heroStart) {
             getUdgEscapers().get(n)?.createHero(heroStart.x, heroStart.y, heroStart.facing)
+            // the camera on it rather than on the start rect
+            getUdgEscapers().get(n)?.moveCameraToHero()
         } else if (getUdgEscapers().get(n)) {
             getUdgEscapers()
                 .get(n)

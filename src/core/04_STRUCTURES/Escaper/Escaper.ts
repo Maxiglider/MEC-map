@@ -1802,6 +1802,18 @@ export class Escaper extends EscaperMake {
         }
     }
 
+    /**
+     * The camera of its player on the hero, wherever it is: for a hero placed at a position of -placeHeroesForStart,
+     * which may be far from the start rect the camera goes to. Not while the camera is locked on it, which follows it.
+     */
+    moveCameraToHero = () => {
+        if (!this.hero || this.isLockCamTarget()) {
+            return
+        }
+
+        SetCameraPositionForPlayer(this.p, this.getHeroX(), this.getHeroY())
+    }
+
     /** At heroStart, a position of -placeHeroesForStart drawn for it at a level transition, or in the start rect */
     reviveAtStart = (heroStart?: HeroStart) => {
         const level = getUdgLevels().getCurrentLevel(this)

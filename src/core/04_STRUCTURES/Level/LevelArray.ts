@@ -341,6 +341,14 @@ export class LevelArray extends BaseArray<Level> {
     //     }
     // }
 
+    /** The camera of each player whose hero was placed at a position of -placeHeroesForStart on that hero */
+    private moveCameraToHeroesAtHeroStarts = (level: Level) => {
+        for (let i = 0; i < Constants.NB_PLAYERS_MAX; i++) {
+            const escaper = getUdgEscapers().get(i)
+            escaper && level.heroStarts.getOf(i) && escaper.moveCameraToHero()
+        }
+    }
+
     restartTheGame = () => {
         if (this.currentLevel === 0) {
             this.currentLevel = -1 //to assure level changing
@@ -351,6 +359,7 @@ export class LevelArray extends BaseArray<Level> {
 
         const start = this.data[0].getStart()
         start && SetCameraPosition(start.getCenterX(), start.getCenterY())
+        this.moveCameraToHeroesAtHeroStarts(this.data[0])
 
         for (const [_, escaper] of pairs(getUdgEscapers().getAll())) {
             if (escaper.isLockCamTarget()) {
@@ -373,6 +382,7 @@ export class LevelArray extends BaseArray<Level> {
 
         const start = this.data[currentLevel].getStart()
         start && SetCameraPosition(start.getCenterX(), start.getCenterY())
+        this.moveCameraToHeroesAtHeroStarts(this.data[currentLevel])
 
         for (const [_, escaper] of pairs(getUdgEscapers().getAll())) {
             if (escaper.isLockCamTarget()) {
