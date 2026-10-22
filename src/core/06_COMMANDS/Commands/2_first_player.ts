@@ -5,6 +5,7 @@ import { Ascii2String } from '../../01_libraries/Ascii'
 import { IsBoolString, S2B } from '../../01_libraries/Basic_functions'
 import { Constants } from '../../01_libraries/Constants'
 import { Text } from '../../01_libraries/Text'
+import { backupWholeMapTerrain } from '../../04_STRUCTURES/TerrainSave/GlobalTerrainBackups'
 import { TerrainTypeFromString } from '../../07_TRIGGERS/Modify_terrain_Functions/Terrain_type_from_string'
 import { ReinitTerrainsPositions } from '../../07_TRIGGERS/Triggers_to_modify_terrains/Reinit_terrains_position_Change_variations_and_ut_at_beginning'
 import { Globals } from '../../09_From_old_Worldedit_triggers/globals_variables_and_triggers'
@@ -517,6 +518,8 @@ export const initExecuteCommandRed = () => {
                     Text.erP(escaper.getPlayer(), 'Failed to create terrain types')
                     return true
                 }
+
+                backupWholeMapTerrain()
 
                 // Modify existing terrains
                 for (const [_, terrainType] of pairs(getUdgTerrainTypes().getAll())) {

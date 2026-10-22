@@ -1,5 +1,6 @@
 import { Constants } from 'core/01_libraries/Constants'
 import { Text } from 'core/01_libraries/Text'
+import { backupWholeMapTerrain } from 'core/04_STRUCTURES/TerrainSave/GlobalTerrainBackups'
 import { TerrainType } from 'core/04_STRUCTURES/TerrainType/TerrainType'
 import { TerrainTypeId2TerrainType } from 'core/04_STRUCTURES/TerrainType/Terrain_type_functions'
 import { globals } from '../../../../globals'
@@ -76,6 +77,7 @@ const initReinitTerrainsPositions = () => {
     }
 
     const ReinitTerrainsPosition = () => {
+        backupWholeMapTerrain()
         ModifyTerrain()
     }
 

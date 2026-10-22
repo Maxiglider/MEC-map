@@ -12,6 +12,7 @@ import { HorizontalRectangleRegion } from '../Region/HorizontalRectangleRegion'
 import { getBurningTileOriginal } from '../TerrainType/TerrainBurn/BurningTiles'
 import { refreshTerrainBurnsOfActiveLevels } from '../TerrainType/TerrainBurn/LevelTerrainBurns'
 import type { TerrainType } from '../TerrainType/TerrainType'
+import { backupWholeMapTerrain } from './GlobalTerrainBackups'
 import type {
     TerrainSaveEvent,
     TerrainSaveEventAction,
@@ -103,6 +104,13 @@ export class TerrainSave {
     isWholeMap = (): boolean => this.zone === null
 
     isApplied = (): boolean => this.applied
+
+    // From the captured grid, not the zone: a backup of a terrain save has none, whatever it covers
+    private coversWholeMap = (): boolean =>
+        this.originX === globals.MAP_MIN_X &&
+        this.originY === globals.MAP_MIN_Y &&
+        this.width === Math.floor((globals.MAP_MAX_X - globals.MAP_MIN_X) / Constants.LARGEUR_CASE) + 1 &&
+        this.height === Math.floor((globals.MAP_MAX_Y - globals.MAP_MIN_Y) / Constants.LARGEUR_CASE) + 1
 
     getMinimapPath = () => this.minimapPath
 
@@ -259,6 +267,8 @@ export class TerrainSave {
     }
 
     apply = (): boolean => {
+        this.coversWholeMap() && backupWholeMapTerrain()
+
         if (!this.applied) {
             const newPreviousTerrain: TerrainType[] = []
             this.forEachTile((x, y, index) => {
@@ -292,6 +302,8 @@ export class TerrainSave {
         if (!this.applied || !this.previousTerrain) {
             return false
         }
+
+        this.coversWholeMap() && backupWholeMapTerrain()
 
         const previousTerrain = this.previousTerrain
         this.forEachTile((x, y, index) => {

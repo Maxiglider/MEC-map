@@ -5,6 +5,12 @@ import { Constants } from '../../01_libraries/Constants'
 import { IsPercentage, IsPositiveInteger } from '../../01_libraries/Functions_on_numbers'
 import { Text } from '../../01_libraries/Text'
 import type { Level } from '../../04_STRUCTURES/Level/Level'
+import {
+    getGlobalTerrainBackupLines,
+    getNbGlobalTerrainBackups,
+    loadGlobalTerrainBackup,
+    MAX_GLOBAL_TERRAIN_BACKUPS,
+} from '../../04_STRUCTURES/TerrainSave/GlobalTerrainBackups'
 import type { TerrainSave } from '../../04_STRUCTURES/TerrainSave/TerrainSave'
 import type {
     TerrainSaveEvent,
@@ -129,17 +135,39 @@ export const initExecuteCommandMake_terrain_saves = () => {
         },
     })
 
-    //-loadTerrain(lt) <label> [b<backupNumber>]
+    //-loadTerrain(lt) <label> [b<backupNumber>] | --backup <globalBackupNumber>
     registerCommand({
         name: 'loadTerrain',
         alias: ['lt'],
         group,
-        argDescription: '<label> [b<backupNumber>]',
+        argDescription: '<label> [b<backupNumber>] | --backup <globalBackupNumber>',
         description:
-            'Applies the terrain save <label>, or with b<backupNumber> one of the terrains it captured before an update (b1 the most recent, up to b20, for the game only)',
+            'Applies the terrain save <label>, or with b<backupNumber> one of the terrains it captured before an update. ' +
+            `With --backup, loads the terrain the whole map had before one of its last ${MAX_GLOBAL_TERRAIN_BACKUPS} changes as a whole (1 the most recent, see -dts --backups)`,
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam < 1 || nbParam > 2) {
                 return USAGE
+            }
+
+            if (param1 === '--backup') {
+                if (nbParam !== 2 || !IsPositiveInteger(param2)) {
+                    return USAGE
+                }
+
+                const globalBackupNumber = S2I(param2)
+                if (!loadGlobalTerrainBackup(globalBackupNumber)) {
+                    const nbBackups = getNbGlobalTerrainBackups()
+                    Text.erP(
+                        escaper.getPlayer(),
+                        nbBackups === 0
+                            ? 'no terrain backup yet'
+                            : `only ${nbBackups} terrain backup${nbBackups > 1 ? 's' : ''}`
+                    )
+                    return true
+                }
+
+                Text.mkP(escaper.getPlayer(), `terrain backup ${globalBackupNumber} loaded`)
+                return true
             }
 
             let backupNumber: number | undefined = undefined
@@ -208,17 +236,32 @@ export const initExecuteCommandMake_terrain_saves = () => {
         },
     })
 
-    //-displayTerrainSave(dts) [<label>|<levelNum>|global|g|current|c]
+    //-displayTerrainSave(dts) [<label>|<levelNum>|global|g|current|c|--backups]
     registerCommand({
         name: 'displayTerrainSave',
         alias: ['dts'],
         group,
-        argDescription: '[<label>|<levelNum>|global|g|current|c]',
+        argDescription: '[<label>|<levelNum>|global|g|current|c|--backups]',
         description:
-            'Displays terrain saves - a label shows details, otherwise lists them (defaults to every terrain save), filterable and paginated',
+            'Displays terrain saves - a label shows details, otherwise lists them (defaults to every terrain save), filterable and paginated. ' +
+            '--backups lists the terrain backups of the whole map -lt --backup loads, with the game time since each one',
         cb: ({ nbParam, param1 }, escaper) => {
             if (nbParam > 1) {
                 return USAGE
+            }
+
+            if (param1 === '--backups') {
+                if (
+                    !displayPaginated(
+                        escaper.getPlayer(),
+                        'Terrain Backups',
+                        getGlobalTerrainBackupLines(),
+                        Constants.TERRAIN_DATA_DISPLAY_TIME
+                    )
+                ) {
+                    Text.erP(escaper.getPlayer(), 'no terrain backup yet')
+                }
+                return true
             }
 
             const currentLevel = escaper.getMakingLevel()
