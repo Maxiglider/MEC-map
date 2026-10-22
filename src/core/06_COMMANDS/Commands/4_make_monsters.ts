@@ -1159,7 +1159,7 @@ export const initExecuteCommandMake_monsters = () => {
         group,
         argDescription: '<monsterLabel> [<boolean>]',
         description:
-            'The monsters of an obstacle type kill nobody: a sliding hero glides along them instead of going through, keeping its facing, and is pushed to their edge when they come onto it. Their shape is their immolation circle, and their hitbox if they have one. Without a boolean, tells whether it is',
+            'The monsters of an obstacle type kill nobody: a sliding hero glides along them instead of going through, keeping its facing, a walking one walks along them, and both are pushed to their edge when they come onto them. Their shape is their immolation circle, and their hitbox if they have one. Without a boolean, tells whether it is',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             if (nbParam === 1) {
                 return tellValue(

@@ -19,6 +19,7 @@ import { initPaginationKeys } from '../06_COMMANDS/Helpers/PaginationKeys'
 import { init_StopSecondIfMake } from '../07_TRIGGERS/Handling_secondary_hero/Stop_second_if_make'
 import { init_TerrainTypeNamesAndData } from '../07_TRIGGERS/Modify_terrain_Functions/Terrain_type_names_and_data'
 import { init_ToTurnOnSlide } from '../07_TRIGGERS/Slide_and_CheckTerrain_triggers/To_turn_on_slide'
+import { initWalkObstacles } from '../07_TRIGGERS/Slide_and_CheckTerrain_triggers/WalkObstacles'
 import { init_startFirstLevel } from '../07_TRIGGERS/Start_of_the_game/start_first_level'
 import { ReinitTerrains } from '../07_TRIGGERS/Triggers_to_modify_terrains/Reinit_terrains'
 import { ReinitTerrainsPositions } from '../07_TRIGGERS/Triggers_to_modify_terrains/Reinit_terrains_position_Change_variations_and_ut_at_beginning'
@@ -56,6 +57,7 @@ export const initializers = () => {
     initMortarSplash() // what a mortar shell does to a hero sliding as an effect, told through that channel
     initRaceSkills() // the banana and shell keys of the race mode, and the packet an async hero throws them through
     initContactCheck() // what finds the contacts of every hero, the immolation being gone
+    initWalkObstacles() // the obstacles stopping the walking heroes, as the slide stops the sliding ones
     initAsyncSlideInput() // the local cursor and click an async slide is steered with
     init_StartAndEnd()
     initViewAllHideAll()
