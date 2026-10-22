@@ -6,7 +6,12 @@ import type { Level } from '../Level/Level'
 import { burningTileOriginals, clearBurningTile, setBurningTile } from '../TerrainType/TerrainBurn/BurningTiles'
 import { computeBurnZone, computeStartZone, forEachNeighbour, makeKindOf } from '../TerrainType/TerrainBurn/BurnZone'
 import { tileIndexTx, tileIndexTy, tileToWorldCenter } from '../Visibility/TileCoordinates'
-import { getRaceModeDeathTerrain, getRaceModeStartSound, isRaceModeActive } from './RaceMode'
+import {
+    getRaceModeDeathTerrain,
+    getRaceModeLevelStartTimer,
+    getRaceModeStartSound,
+    isRaceModeActive,
+} from './RaceMode'
 import {
     clearRaceSkillObjectsOfLevel,
     resetRaceSkills,
@@ -15,8 +20,6 @@ import {
 } from './RaceSkills'
 import { playRaceSound } from './RaceSounds'
 
-/** As many rings of slide as seconds counted down: the farthest ring becomes slide again at each second */
-const COUNTDOWN = 5
 const COUNTDOWN_PERIOD = 1
 const GO_DISPLAY_TIME = 2
 
@@ -29,9 +32,10 @@ const CHAR_WIDTH = 26
 const MARGIN_UNDER_TOP = 96
 
 /**
- * The countdown of a level's race start: the slide tiles touching its start zone and leading into the level, and the
- * slide tiles up to COUNTDOWN - 1 tiles beyond, become death; then each second the farthest ring gets its slide back,
- * the last one at "Go!". Started at the level's start and at a team's revival, in the 'all' level progression only.
+ * The countdown of a level's race start, of as many seconds as the race mode's levelStartTimer: the slide tiles
+ * touching its start zone and leading into the level, and the slide tiles up to levelStartTimer - 1 tiles beyond,
+ * become death; then each second the farthest ring gets its slide back, the last one at "Go!". With a timer of 0,
+ * nothing is laid and the race starts at once. Started at the level's start and at a team's revival, in the 'all' level progression only.
  *
  * The tiles taken are marked in BurningTiles, as the fire's are: a fire does not take them, never reads them as its
  * sources - so a burn terrain laid here does not spread - and whatever reads the terrain for good - the -smic export,
@@ -43,6 +47,8 @@ export class LevelRaceStart {
     /** The tiles of the rings this race took, not the ones a fire held already: only those get their slide back */
     private isHeld: { [tileIndex: number]: boolean | undefined } = {}
     private deathTerrainTypeId = 0
+    /** The seconds counted down, read at prepare: a change of the setting waits for the next race start */
+    private countdown = 0
     private tick = 0
     private timer: Timer | undefined
     private goTimer: Timer | undefined
@@ -73,9 +79,12 @@ export class LevelRaceStart {
         resetRaceSkills()
         this.areSkillsPending = true
 
+        this.countdown = getRaceModeLevelStartTimer()
+
+        // a timer of 0: nothing to lay, the race starts at once
         const deathTerrain = getRaceModeDeathTerrain()
         const start = this.level.getStart()
-        const zone = computeBurnZone(this.level)
+        const zone = this.countdown > 0 ? computeBurnZone(this.level) : undefined
 
         if (!deathTerrain || !start || !zone) {
             return false
@@ -88,7 +97,7 @@ export class LevelRaceStart {
         const isTaken: { [tileIndex: number]: boolean | undefined } = {}
         let previousRing = startZone.tiles
 
-        for (let ringId = 0; ringId < COUNTDOWN; ringId++) {
+        for (let ringId = 0; ringId < this.countdown; ringId++) {
             const ring: number[] = []
 
             for (const tileIndex of previousRing) {
@@ -146,7 +155,7 @@ export class LevelRaceStart {
         }
 
         this.tick = 0
-        this.showText(String(COUNTDOWN), 255, 0, 0)
+        this.showText(String(this.countdown), 255, 0, 0)
         playRaceSound(TICK_SOUND)
         this.timer = createTimer(COUNTDOWN_PERIOD, true, () => this.onTick())
 
@@ -161,7 +170,7 @@ export class LevelRaceStart {
         ring && this.giveSlideBack(ring)
 
         if (this.rings.length > 0) {
-            this.showText(String(COUNTDOWN - this.tick), 255, 0, 0)
+            this.showText(String(this.countdown - this.tick), 255, 0, 0)
             playRaceSound(TICK_SOUND)
             return
         }

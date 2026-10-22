@@ -41,12 +41,12 @@ export const initExecuteCommandMake = () => {
     const { registerCommand } = ServiceManager.getService('Cmd')
     const group = 'make'
 
-    //-placeHeroesForStart(phfs) [add|del|delAll|delAllFromAllLevels]
+    //-placeHeroesForStart(phfs) [add | del | delAll | delAllFromAllLevels]
     registerCommand({
         name: 'placeHeroesForStart',
         alias: ['phfs'],
         group,
-        argDescription: '[add|del|delAll|delAllFromAllLevels]',
+        argDescription: '[add | del | delAll | delAllFromAllLevels]',
         description:
             'Start positions of the making level, up to ' +
             MAX_HERO_STARTS +

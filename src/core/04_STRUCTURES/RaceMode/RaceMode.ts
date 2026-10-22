@@ -4,7 +4,7 @@ import type { MonsterType } from '../Monster/MonsterType'
 import type { TerrainTypeDeath } from '../TerrainType/TerrainTypeDeath'
 
 /**
- * The race mode: at each level start and each team revival, the slide leaving the start is death for a few seconds,
+ * The race mode: at each level start and each team revival, the slide leaving the start is death for a few seconds (levelStartTimer),
  * counted down at the start, so that every hero sets off at once (see LevelRaceStart). Saved by -smic.
  */
 export const raceMode: {
@@ -12,6 +12,7 @@ export const raceMode: {
     deathTerrain?: TerrainTypeDeath
     startSound?: string
     autoreviveDelay?: number
+    levelStartTimer?: number
     skillBananaMonster?: MonsterType
     skillShellMonster?: MonsterType
     skillBananaLifeTime?: number
@@ -35,6 +36,11 @@ export const raceMode: {
      * engine's own (RACE_DEFAULT_AUTOREVIVE_DELAY), and -smic saves nothing for it
      */
     autoreviveDelay: undefined,
+    /**
+     * In seconds, how long the countdown of a race start lasts, as many rings of slide as seconds, 0 for none: the
+     * race starts at once. undefined: the engine's own (RACE_DEFAULT_LEVEL_START_TIMER), and -smic saves nothing for it
+     */
+    levelStartTimer: undefined,
     /**
      * The skills, Mario Kart style (see RaceSkills): every setting undefined is the engine's own, which -smic saves
      * nothing for. A skill whose monster is undefined cannot be used.
@@ -220,6 +226,27 @@ export const setRaceModeAutoreviveDelay = (delay: number | undefined): boolean =
     return true
 }
 
+export const RACE_DEFAULT_LEVEL_START_TIMER = 5
+export const RACE_MAX_LEVEL_START_TIMER = 15
+
+export const getRaceModeLevelStartTimer = () => raceMode.levelStartTimer ?? RACE_DEFAULT_LEVEL_START_TIMER
+
+/**
+ * undefined: back to the engine's own. false when not a whole number of seconds from 0 to RACE_MAX_LEVEL_START_TIMER.
+ * Applies from the next level start or team revival
+ */
+export const setRaceModeLevelStartTimer = (seconds: number | undefined): boolean => {
+    if (
+        seconds !== undefined &&
+        (seconds < 0 || seconds > RACE_MAX_LEVEL_START_TIMER || seconds !== math.floor(seconds))
+    ) {
+        return false
+    }
+
+    raceMode.levelStartTimer = seconds
+    return true
+}
+
 export const RACE_DEFAULT_START_SOUND = 'Sound\\Interface\\GameFound.wav'
 
 export const getRaceModeStartSound = () => raceMode.startSound ?? RACE_DEFAULT_START_SOUND
@@ -296,6 +323,7 @@ type RaceModeJson = {
     deathTerrain?: string
     startSound?: string
     autoreviveDelay?: number
+    levelStartTimer?: number
     skillBananaMonster?: string
     skillShellMonster?: string
     skillBananaLifeTime?: number
@@ -317,6 +345,7 @@ export const raceModeToJson = () => {
         deathTerrain: raceMode.deathTerrain?.label,
         startSound: raceMode.startSound,
         autoreviveDelay: raceMode.autoreviveDelay,
+        levelStartTimer: raceMode.levelStartTimer,
         skillBananaMonster: raceMode.skillBananaMonster?.label,
         skillShellMonster: raceMode.skillShellMonster?.label,
         skillBananaLifeTime: raceMode.skillBananaLifeTime,
@@ -344,6 +373,7 @@ export const raceModeFromJson = (json: RaceModeJson | undefined) => {
         setRaceModeDeathTerrain(json.deathTerrain)
         setRaceModeStartSound(json.startSound)
         setRaceModeAutoreviveDelay(json.autoreviveDelay)
+        setRaceModeLevelStartTimer(json.levelStartTimer) || setRaceModeLevelStartTimer(undefined)
         setRaceSkillMonster('banana', json.skillBananaMonster) || setRaceSkillMonster('banana', undefined)
         setRaceSkillMonster('shell', json.skillShellMonster) || setRaceSkillMonster('shell', undefined)
         setRaceSkillBananaLifeTime(json.skillBananaLifeTime)

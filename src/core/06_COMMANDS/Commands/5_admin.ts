@@ -38,8 +38,10 @@ import {
 import {
     getRaceModeAutoreviveDelay,
     getRaceModeDeathTerrain,
+    getRaceModeLevelStartTimer,
     getRaceModeStartSound,
     RACE_DEFAULT_AUTOREVIVE_DELAY,
+    RACE_DEFAULT_LEVEL_START_TIMER,
     RACE_DEFAULT_SKILL_BANANA_LIFE_TIME,
     RACE_DEFAULT_SKILL_COOLDOWN,
     RACE_DEFAULT_SKILL_PASSIVE_SHIELD_DURATION,
@@ -49,11 +51,13 @@ import {
     RACE_DEFAULT_SKILL_SHELL_MINIMUM_SPEED,
     RACE_DEFAULT_SKILL_SHELL_SPEED,
     RACE_DEFAULT_START_SOUND,
+    RACE_MAX_LEVEL_START_TIMER,
     RACE_MIN_SKILL_SHELL_SPEED,
     raceMode,
     setRaceModeAutoreviveDelay,
     setRaceModeDeathTerrain,
     setRaceModeEnabled,
+    setRaceModeLevelStartTimer,
     setRaceModeStartSound,
     setRaceSkillBananaLifeTime,
     setRaceSkillCooldown,
@@ -162,12 +166,17 @@ export const initExecuteCommandMax = () => {
         group,
         argDescription: '[<boolean> | <setting> [<value>]]',
         description:
-            'Race mode: at each level start and each team revival, in the all level progression only (never allied nor solo), the slide tiles touching the start and leading into the level, and the slide tiles up to 4 tiles beyond, become a death terrain. Each second the farthest of them become slide again, counted down from 5 to "Go!" at the start: every hero sets off at once. ' +
+            'Race mode: at each level start and each team revival, in the all level progression only (never allied nor solo), the slide tiles touching the start and leading into the level, and the slide tiles up to levelStartTimer - 1 tiles beyond, become a death terrain. Each second the farthest of them become slide again, counted down from levelStartTimer to "Go!" at the start: every hero sets off at once. ' +
             'enabled <boolean> (or just <boolean>): off by default, off at once. ' +
             'deathTerrain <deathTerrainLabel>|default: a death or burn terrain (a burn terrain laid there does not spread), the first one registered by default. ' +
             'startSound <soundFile>|default: the sound at "Go!", ' +
             RACE_DEFAULT_START_SOUND +
             ' by default. ' +
+            'levelStartTimer <seconds>|default: how long the countdown lasts, a whole number of seconds from 0 (no countdown, no death terrain laid: the race starts at once) to ' +
+            RACE_MAX_LEVEL_START_TIMER +
+            ', ' +
+            RACE_DEFAULT_LEVEL_START_TIMER +
+            ' by default, the death terrain laid on as many tiles beyond the start. ' +
             'autoreviveDelay <time>|default: coop or solo, no revive by another hero, a dead hero revives by itself that many seconds after its death, where it died, as if saved (' +
             RACE_DEFAULT_AUTOREVIVE_DELAY +
             ' s by default); no life is lost. ' +
@@ -226,6 +235,12 @@ export const initExecuteCommandMax = () => {
                     ? R2S(raceMode.autoreviveDelay) + ' s'
                     : 'default (' + R2S(RACE_DEFAULT_AUTOREVIVE_DELAY) + ' s)')
             const tellAutoreviveDelay = () => Text.mkP(p, autoreviveDelayText())
+
+            const levelStartTimerText = () =>
+                'Race mode level start timer: ' +
+                (raceMode.levelStartTimer !== undefined
+                    ? I2S(raceMode.levelStartTimer) + ' s'
+                    : 'default (' + I2S(RACE_DEFAULT_LEVEL_START_TIMER) + ' s)')
 
             const isTime = (value: string) => S2R(value) > 0 || value === '0'
 
@@ -407,7 +422,13 @@ export const initExecuteCommandMax = () => {
             }
 
             if (nbParam === 0) {
-                const lines = [enabledText(), deathTerrainText(), startSoundText(), autoreviveDelayText()]
+                const lines = [
+                    enabledText(),
+                    deathTerrainText(),
+                    startSoundText(),
+                    levelStartTimerText(),
+                    autoreviveDelayText(),
+                ]
                 for (const setting of [
                     'skillBananaMonster',
                     'skillBananaLifeTime',
@@ -467,6 +488,24 @@ export const initExecuteCommandMax = () => {
                     }
                     setRaceModeStartSound(param2 === 'default' ? undefined : param2)
                     Text.mkP(p, 'race mode start sound: ' + getRaceModeStartSound())
+                    return true
+
+                case 'levelStartTimer':
+                    if (nbParam === 1) {
+                        Text.mkP(p, levelStartTimerText())
+                        return true
+                    }
+                    if (param2 === 'default') {
+                        setRaceModeLevelStartTimer(undefined)
+                    } else if (!IsPositiveInteger(param2) || !setRaceModeLevelStartTimer(S2I(param2))) {
+                        Text.erP(
+                            p,
+                            'the level start timer must be a whole number of seconds from 0 to ' +
+                                I2S(RACE_MAX_LEVEL_START_TIMER)
+                        )
+                        return true
+                    }
+                    Text.mkP(p, 'race mode level start timer: ' + I2S(getRaceModeLevelStartTimer()) + ' s')
                     return true
 
                 case 'autoreviveDelay':
