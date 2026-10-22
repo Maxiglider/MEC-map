@@ -50,28 +50,44 @@ export class MonsterArray extends BaseArray<Monster> {
     }
 
     /** filterMonsterClassName: the class of the monster looked for, or one of several classes */
+    /**
+     * The monster closest to x, y among those seen less than MONSTER_NEAR_DIFF_MAX away on each axis, the one of the
+     * lowest id at equal distance: never the first one pairs walks to, which would pick a neighbour of the one clicked
+     */
     getMonsterNear = (x: number, y: number, filterMonsterClassName?: string | string[]): Monster | null => {
+        let nearest: Monster | null = null
+        let nearestSquaredDistance = 0
+
         for (const [_, monster] of pairs(this.data)) {
             // where its model is seen, so that clicking it picks it: a hitbox offset moves it off its unit
             const center = monster?.getHitboxCenter()
             if (center) {
-                const xMob = center.x
-                const yMob = center.y
+                const dx = x - center.x
+                const dy = y - center.y
 
                 if (
-                    !filterMonsterClassName ||
-                    (typeof filterMonsterClassName === 'string'
-                        ? monster.constructor.name === filterMonsterClassName
-                        : filterMonsterClassName.includes(monster.constructor.name))
+                    (!filterMonsterClassName ||
+                        (typeof filterMonsterClassName === 'string'
+                            ? monster.constructor.name === filterMonsterClassName
+                            : filterMonsterClassName.includes(monster.constructor.name))) &&
+                    RAbsBJ(dx) < MONSTER_NEAR_DIFF_MAX &&
+                    RAbsBJ(dy) < MONSTER_NEAR_DIFF_MAX
                 ) {
-                    if (RAbsBJ(x - xMob) < MONSTER_NEAR_DIFF_MAX && RAbsBJ(y - yMob) < MONSTER_NEAR_DIFF_MAX) {
-                        return monster
+                    const squaredDistance = dx * dx + dy * dy
+
+                    if (
+                        nearest === null ||
+                        squaredDistance < nearestSquaredDistance ||
+                        (squaredDistance === nearestSquaredDistance && monster.getId() < nearest.getId())
+                    ) {
+                        nearest = monster
+                        nearestSquaredDistance = squaredDistance
                     }
                 }
             }
         }
 
-        return null
+        return nearest
     }
 
     /**
