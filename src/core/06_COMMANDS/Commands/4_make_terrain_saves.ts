@@ -4,6 +4,7 @@ import { errorHandler } from '../../../Utils/mapUtils'
 import { Constants } from '../../01_libraries/Constants'
 import { IsPercentage, IsPositiveInteger } from '../../01_libraries/Functions_on_numbers'
 import { Text } from '../../01_libraries/Text'
+import { SaveLoad } from '../../04_STRUCTURES/Escaper/Escaper_StartCommands'
 import type { Level } from '../../04_STRUCTURES/Level/Level'
 import {
     getGlobalTerrainBackupLines,
@@ -19,6 +20,11 @@ import type {
     TerrainSaveEventOnLvlEnd,
     TerrainSaveEventPeriodicInterval,
 } from '../../04_STRUCTURES/TerrainSave/TerrainSaveEvent'
+import {
+    exportTerrainSave,
+    importTerrainSave,
+    terrainSaveExportFileName,
+} from '../../04_STRUCTURES/TerrainSave/TerrainSaveExport'
 import { parseKeyValueParam, tellValue, USAGE } from '../Helpers/Command_functions'
 import {
     compareTerrainSaveEventsForDisplay,
@@ -205,6 +211,108 @@ export const initExecuteCommandMake_terrain_saves = () => {
 
             backup.apply()
             Text.mkP(escaper.getPlayer(), `backup b${backupNumber} of terrain save "${terrainSave.getLabel()}" loaded`)
+            return true
+        },
+    })
+
+    // a file name of letters, digits, _ and -: nothing that would leave MEC/terrainSaves
+    const isExportLabelValid = (exportLabel: string) => {
+        if (exportLabel.length === 0) {
+            return false
+        }
+        for (let i = 0; i < exportLabel.length; i++) {
+            const char = exportLabel.substring(i, i + 1)
+            if (
+                !(
+                    char === '_' ||
+                    char === '-' ||
+                    (char >= '0' && char <= '9') ||
+                    (char >= 'a' && char <= 'z') ||
+                    (char >= 'A' && char <= 'Z')
+                )
+            ) {
+                return false
+            }
+        }
+        return true
+    }
+
+    //-exportTerrainSave(expts) <label> [<exportLabel>]
+    registerCommand({
+        name: 'exportTerrainSave',
+        alias: ['expts'],
+        group,
+        argDescription: '<label> [<exportLabel>]',
+        description:
+            'Exports the terrain save <label>, over the whole map, to a file of your own computer: MEC/terrainSaves/<exportLabel>.txt, named after the terrain save without exportLabel. -importTerrainSave paints it on the map of any game',
+        cb: ({ nbParam, param1, param2 }, escaper) => {
+            if (nbParam < 1 || nbParam > 2) {
+                return USAGE
+            }
+
+            const terrainSave = getUdgTerrainSaves().resolveLabel(param1, escaper.getMakingLevel())
+            if (terrainSave === null) {
+                Text.erP(escaper.getPlayer(), "this terrain save doesn't exist, or at least not on your current level")
+                return true
+            }
+
+            if (!terrainSave.isWholeMap()) {
+                Text.erP(escaper.getPlayer(), 'only a terrain save over the whole map can be exported')
+                return true
+            }
+
+            const exportLabel = nbParam === 2 ? param2 : terrainSave.getLabel()
+            if (!isExportLabelValid(exportLabel)) {
+                Text.erP(escaper.getPlayer(), 'the export name may only have letters, digits, _ and -')
+                return true
+            }
+
+            if (!exportTerrainSave(terrainSave, escaper.getPlayer(), exportLabel)) {
+                Text.erP(escaper.getPlayer(), 'this terrain save uses a tile no terrain type of the map has any more')
+                return true
+            }
+
+            Text.mkP(escaper.getPlayer(), `terrain save exported to ${terrainSaveExportFileName(exportLabel)}`)
+            return true
+        },
+    })
+
+    //-importTerrainSave(impts) <importLabel>
+    registerCommand({
+        name: 'importTerrainSave',
+        alias: ['impts'],
+        group,
+        argDescription: '<importLabel>',
+        description:
+            'Paints for everybody the terrain save exported by -exportTerrainSave to MEC/terrainSaves/<importLabel>.txt on your computer, centred on the map, cut where the map is smaller. Each terrain type it uses takes the one of the map of the same label and kind, else the first one of the same kind, else a new one of that kind is made with the default values. No terrain save is made: -lt --backup 1 gives the terrain back',
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam !== 1) {
+                return USAGE
+            }
+
+            if (!isExportLabelValid(param1)) {
+                Text.erP(escaper.getPlayer(), 'the export name may only have letters, digits, _ and -')
+                return true
+            }
+
+            const p = escaper.getPlayer()
+            SaveLoad.readFile(
+                terrainSaveExportFileName(param1),
+                p,
+                data => {
+                    errorHandler(
+                        () => {
+                            const { madeLabels } = importTerrainSave(data)
+                            Text.mkA(`terrain save "${param1}" imported`)
+                            madeLabels.length > 0 && Text.mkP(p, 'new terrain types: ' + madeLabels.join(', '))
+                        },
+                        e => {
+                            Text.erP(p, typeof e === 'string' ? e : 'failed to import the terrain save')
+                        }
+                    )()
+                },
+                false
+            )
             return true
         },
     })
