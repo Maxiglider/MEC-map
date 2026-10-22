@@ -151,6 +151,13 @@ export class MonsterCreationGhost {
         this.show(this.ghostX, this.ghostY, facing)
     }
 
+    /**
+     * Where a click makes the monster start: where its ghost stands while it follows the mouse - left there by shift
+     * turning it too -, the click itself (x, y) when there is none
+     */
+    getClickPoint = (x: number, y: number): { x: number; y: number } =>
+        this.isFollowing && this.ghost ? { x: this.ghostX, y: this.ghostY } : { x, y }
+
     /** The way the monster will face changed (a new one drawn at random): the ghost turned to it where it stands */
     setFacing = (facing: number) => {
         this.ghost?.place(this.ghostX, this.ghostY, facing)

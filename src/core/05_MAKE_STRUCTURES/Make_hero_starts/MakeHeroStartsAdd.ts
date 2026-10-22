@@ -50,6 +50,11 @@ export class MakeHeroStartsAdd extends Make {
             return
         }
 
+        // where its ghost stands, the cursor gone elsewhere if shift turned it
+        const clickPoint = this.ghost.getClickPoint(this.orderX, this.orderY)
+        this.orderX = clickPoint.x
+        this.orderY = clickPoint.y
+
         const level = this.markers.getLevel()
         const heroStarts = level.heroStarts
         const before = snapshotHeroStarts(level)

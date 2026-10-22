@@ -54,6 +54,11 @@ export class MakeMonsterNoMove extends Make {
 
     doActions = () => {
         if (super.doBaseActions()) {
+            // where its ghost stands, the cursor gone elsewhere if shift turned it
+            const clickPoint = this.ghost.getClickPoint(this.orderX, this.orderY)
+            this.orderX = clickPoint.x
+            this.orderY = clickPoint.y
+
             if (this.getMonsterType().getCreateTerrainLabel()) {
                 const targetMob = this.escaper
                     .getMakingLevel()
