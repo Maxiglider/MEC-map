@@ -153,6 +153,7 @@ export class CasterType {
             return false
         }
         this.loadTime = loadTime
+        this.refresh()
         return true
     }
 
@@ -212,7 +213,8 @@ export class CasterType {
     toText = (): string => {
         let space = '   '
         const aliasDisplay = this.theAlias ? ' ' + this.theAlias : ''
-        let display = udg_colorCode[Constants.TEAL] + this.label + aliasDisplay + ' : '
+        // the label and its alias in the colour of the make texts, the rest in teal
+        let display = Text.MAKE_TEXT_COLORCODE + this.label + aliasDisplay + udg_colorCode[Constants.TEAL] + ' : '
         display =
             display +
             this.casterMonsterType.label +
