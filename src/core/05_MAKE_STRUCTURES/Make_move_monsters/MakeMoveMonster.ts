@@ -368,8 +368,9 @@ export class MakeMoveMonster extends MakeSelectMonsters {
 
     /** Every ghost, and its patrol lines, mirrored, turned around its pivot then shifted as its monster would be */
     private placeGhosts = () => {
-        const shiftX = this.mouseX - this.centerX
-        const shiftY = this.mouseY - this.centerY
+        // as the right click will move them: on the grid of -setClickGrid
+        const shiftX = this.moveX()
+        const shiftY = this.moveY()
 
         for (const h of this.held) {
             const cx = this.pivotX(h)
