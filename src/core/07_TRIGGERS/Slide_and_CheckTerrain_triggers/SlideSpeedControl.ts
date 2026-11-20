@@ -48,13 +48,15 @@ let obstacleBlockedTime = 0
 
 /**
  * Whether the speed of that hero answers the buttons: the control is on, the hero slides as an effect, no static
- * slide carries it, and no speed was forced on it but the one of -setSlideSpeed, which counts as a base speed.
+ * slide carries it, no speed was forced on it but the one of -setSlideSpeed, which counts as a base speed, and no
+ * monster alters it (-setMonsterAlterSlideSpeed), which holds it at a share of its base meanwhile.
  */
 export const isSlideSpeedControlled = (escaper: Escaper) =>
     globals.slideSpeedControl &&
     escaper.isHeroAsEffect() &&
     !escaper.isStaticSliding() &&
-    escaper.isSlideSpeedModulable()
+    escaper.isSlideSpeedModulable() &&
+    !escaper.isSlideSpeedAltered()
 
 /**
  * A speed within the bounds the base speed gives, keeping the sign of that base: a reverse slide is bounded by the

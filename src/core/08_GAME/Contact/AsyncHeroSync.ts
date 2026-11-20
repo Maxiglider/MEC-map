@@ -56,6 +56,8 @@ const POSITION_PERIOD = 0.1
  *    speed as a ratio of its base: only the animation of the effect shows them, the speed being above,
  *  - slideSpeed, rotationSpeed and slideInertia, which the terrain and the static slides under the
  *    hero change on its own machine only,
+ *  - alteredSlideSpeedBase, what a monster altering the slide speed multiplies (the base of the terrain
+ *    under the hero), which its own machine alone knows: the others carry an altered hero on at it,
  *  - terrainTypeId, the terrain the hero was last seen on (0 for none): its gravity and whether it
  *    lets the hero turn, and the state a replayed check starts from,
  *  - staticSlideId (-1 for none) and staticSlidePreviousSpeed, the static slide its own machine has
@@ -72,6 +74,7 @@ export type HeroMovementState = {
     lastZ: number
     oldDiffZ: number
     slideSpeed: number
+    alteredSlideSpeedBase: number
     rotationSpeed: number
     slideInertia: number
     speedControlState: number
@@ -95,7 +98,7 @@ export type HeroMovementState = {
 }
 
 /** How many numbers a movement takes in a packet, after the escaper id and the sequence: what a packet adds follows */
-const MOVEMENT_PACKET_FIELDS = 23
+const MOVEMENT_PACKET_FIELDS = 24
 
 const state = { isInitialized: false, sequence: 0 }
 
@@ -107,7 +110,8 @@ const encode = (escaperId: number, sequence: number, movement: HeroMovementState
             `${FIELD_SEPARATOR}%.4f${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.4f${FIELD_SEPARATOR}%.4f` +
             `${FIELD_SEPARATOR}%d${FIELD_SEPARATOR}%d${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.4f` +
             `${FIELD_SEPARATOR}%d${FIELD_SEPARATOR}%.3f` +
-            `${FIELD_SEPARATOR}%d${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.3f`,
+            `${FIELD_SEPARATOR}%d${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.2f${FIELD_SEPARATOR}%.3f` +
+            `${FIELD_SEPARATOR}%.4f`,
         escaperId,
         sequence,
         movement.x,
@@ -130,7 +134,8 @@ const encode = (escaperId: number, sequence: number, movement: HeroMovementState
         movement.hasLastSafeGround,
         movement.lastSafeGroundX,
         movement.lastSafeGroundY,
-        movement.sentAt
+        movement.sentAt,
+        movement.alteredSlideSpeedBase
     )
 
 const decodeNumbers = (data: string) => {
@@ -176,6 +181,7 @@ const decode = (data: string) => {
             lastSafeGroundX: fields[20],
             lastSafeGroundY: fields[21],
             sentAt: fields[22],
+            alteredSlideSpeedBase: fields[23],
         },
     }
 }

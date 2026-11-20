@@ -1,5 +1,9 @@
 import { createTimer } from 'Utils/mapUtils'
 import type { Timer } from 'w3ts'
+import {
+    clampSlideSpeedToControlBounds,
+    isSlideSpeedControlled,
+} from '../../07_TRIGGERS/Slide_and_CheckTerrain_triggers/SlideSpeedControl'
 import type { SlideSpeedAlteration } from '../Monster/MonsterType'
 import type { Escaper } from './Escaper'
 
@@ -32,7 +36,11 @@ const moveEffect = (escaper: Escaper, effect: effect) => {
     BlzSetSpecialEffectPosition(effect, escaper.getHeroX(), escaper.getHeroY(), escaper.getHeroZ() + EFFECT_HEIGHT)
 }
 
-/** The hero goes at its own speed again, its effect gone */
+/**
+ * The hero goes at its own speed again, its effect gone. One whose speed the slide speed control answers again keeps
+ * the speed it was altered to, put back within the bounds of the control: its own machine alone sets it, as the
+ * control does, and the others learn it from the packets. Any other goes back to its base.
+ */
 export const endSlideSpeedAlteration = (escaper: Escaper) => {
     const alteration = alterations[escaper.getId()]
 
@@ -43,13 +51,19 @@ export const endSlideSpeedAlteration = (escaper: Escaper) => {
     alteration.endTimer.destroy()
     destroyEffect(alteration)
     alterations[escaper.getId()] = undefined
+
+    const alteredSpeed = escaper.getAlteredSlideSpeed()
     escaper.setSlideSpeedAlterRatio(1)
+
+    if (escaper.isAsyncControlledHere() && isSlideSpeedControlled(escaper)) {
+        escaper.setSlideSpeed(clampSlideSpeedToControlBounds(alteredSpeed, escaper.getSlideSpeedBase()))
+    }
 }
 
 /**
- * The slide speed of the hero multiplied by the ratio of a monster it touched, for its duration from now: touched again
- * meanwhile, the last one it touched holds, for its whole duration. The speed control goes on beneath it, its bounds
- * those of the speed it controls. Run on every machine on the same turn, as the contact is handled: the timers and the
+ * The hero sliding at the ratio of a monster it touched times its base slide speed, for its duration from now: a
+ * constant share of the base of the terrain it is on, following that terrain, whatever the slide speed control gave
+ * it, which waits meanwhile. Touched again meanwhile, the last one it touched holds, for its whole duration. Run on every machine on the same turn, as the contact is handled: the timers and the
  * effect are made there alike, the effect then moved by each machine where it sees the hero.
  */
 export const startSlideSpeedAlteration = (escaper: Escaper, settings: SlideSpeedAlteration) => {

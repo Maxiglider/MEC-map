@@ -234,6 +234,8 @@ export class Escaper extends EscaperMake {
         remainingDegrees: 0,
         turnPerPeriod: 0,
         slideSpeed: 0,
+        /** What an alteration of its slide speed multiplies, as the last packet said (see getAlteredSlideSpeedBase) */
+        alteredSlideSpeedBase: 0,
         rotationSpeed: 0,
         slideInertia: SLIDE_INERTIA_FACTOR,
         /** The static slide its own machine takes it along, -1 for none, as the last packet said */
@@ -284,8 +286,10 @@ export class Escaper extends EscaperMake {
     /** The slide speed as a ratio of its base, the pace of the walk animation while speeding up */
     private slideSpeedControlRatio = 1
     /**
-     * What a monster altering the slide speed multiplies it by for a while (see SlideSpeedAlteration), on top of the
-     * speed control: 1 otherwise. Set and given back on every machine on the same turn, as the contact is handled.
+     * What a monster altering the slide speed multiplies the base slide speed by for a while (see
+     * SlideSpeedAlteration): the hero then slides at that share of the base of the terrain it is on, whatever the speed
+     * control said, which waits meanwhile. 1 otherwise. Set and given back on every machine on the same turn, as the
+     * contact is handled.
      */
     private slideSpeedAlterRatio = 1
     private rotationSpeed: number
@@ -1391,6 +1395,7 @@ export class Escaper extends EscaperMake {
         lastZ: this.getLastZ(),
         oldDiffZ: this.getOldDiffZ(),
         slideSpeed: this.slideSpeed,
+        alteredSlideSpeedBase: this.getAlteredSlideSpeedBase(),
         rotationSpeed: this.rotationSpeed,
         slideInertia: this.slideInertia,
         speedControlState: this.slideSpeedControlState,
@@ -1418,6 +1423,7 @@ export class Escaper extends EscaperMake {
         synced.remainingDegrees = RAbsBJ(remainingDegrees) < 0.01 ? 0 : remainingDegrees
         synced.turnPerPeriod = movement.turnPerPeriod
         synced.slideSpeed = movement.slideSpeed
+        synced.alteredSlideSpeedBase = movement.alteredSlideSpeedBase
         synced.rotationSpeed = movement.rotationSpeed
         synced.slideInertia = movement.slideInertia
         synced.staticSlideId = movement.staticSlideId
@@ -1441,22 +1447,25 @@ export class Escaper extends EscaperMake {
      * own machine has it, as long as it went straight on meanwhile. What a thing aiming at the hero, the same way on
      * every machine, aims at (an improved shell of the race mode). The hero as a unit is where it is already.
      */
+    /**
+     * The speed every machine carries the hero sliding as an effect on at, from the last packet: the share of its base
+     * an alteration gives, applied on every machine on the same turn, or the speed its own machine gave it
+     */
+    private getSyncedSlideSpeed = () =>
+        this.isSlideSpeedAltered()
+            ? this.syncedHeroPos.alteredSlideSpeedBase * this.slideSpeedAlterRatio
+            : this.syncedHeroPos.slideSpeed
+
     getSyncedHeroAheadX = () =>
         this.isHeroEffectActive
             ? this.syncedHeroPos.x +
-              this.syncedHeroPos.slideSpeed *
-                  this.slideSpeedAlterRatio *
-                  this.syncedHeroPos.packetDelay *
-                  CosBJ(this.syncedHeroPos.facing)
+              this.getSyncedSlideSpeed() * this.syncedHeroPos.packetDelay * CosBJ(this.syncedHeroPos.facing)
             : this.getSyncedHeroX()
 
     getSyncedHeroAheadY = () =>
         this.isHeroEffectActive
             ? this.syncedHeroPos.y +
-              this.syncedHeroPos.slideSpeed *
-                  this.slideSpeedAlterRatio *
-                  this.syncedHeroPos.packetDelay *
-                  SinBJ(this.syncedHeroPos.facing)
+              this.getSyncedSlideSpeed() * this.syncedHeroPos.packetDelay * SinBJ(this.syncedHeroPos.facing)
             : this.getSyncedHeroY()
 
     /** The height of the hero as every machine agrees: the terrain under getSyncedHeroX, Y and its fly height */
@@ -1519,8 +1528,7 @@ export class Escaper extends EscaperMake {
         const allowTurning =
             this.slidingMode == 'max' && synced.rotationSpeed != 0 && (synced.flyHeight < 1 || globals.CAN_TURN_IN_AIR)
         const maxTurnPerPeriod = synced.rotationSpeed * Constants.SLIDE_PERIOD * 360
-        const movePerPeriod =
-            this.tempSlideSpeedPerPeriod || synced.slideSpeed * Constants.SLIDE_PERIOD * this.slideSpeedAlterRatio
+        const movePerPeriod = this.tempSlideSpeedPerPeriod || this.getSyncedSlideSpeed() * Constants.SLIDE_PERIOD
 
         for (let step = 0; step < SYNCED_UNIT_STEPS_PER_TICK; step++) {
             // moved along the facing it had before this period's turn, as the slide moves it
@@ -1996,10 +2004,27 @@ export class Escaper extends EscaperMake {
 
     /** A speed forced for a while (a static slide) is not altered */
     getSlideMovePerPeriod = () => {
-        return this.tempSlideSpeedPerPeriod || this.slideMovePerPeriod * this.slideSpeedAlterRatio
+        return (
+            this.tempSlideSpeedPerPeriod ||
+            (this.isSlideSpeedAltered()
+                ? this.getAlteredSlideSpeed() * Constants.SLIDE_PERIOD
+                : this.slideMovePerPeriod)
+        )
     }
 
     getSlideSpeedAlterRatio = () => this.slideSpeedAlterRatio
+
+    /** While a monster alters the slide speed (see SlideSpeedAlteration) */
+    isSlideSpeedAltered = () => this.slideSpeedAlterRatio !== 1
+
+    /**
+     * What an alteration multiplies: the base slide speed, the one of the terrain under the hero or of -setSlideSpeed,
+     * signed as the slide goes. A speed forced on the hero otherwise - a portal stopping it - is multiplied instead
+     */
+    getAlteredSlideSpeedBase = () => (this.slideSpeedModulable ? this.slideSpeedBase : this.slideSpeed)
+
+    /** Per second, signed: what the hero slides at while altered */
+    getAlteredSlideSpeed = () => this.getAlteredSlideSpeedBase() * this.slideSpeedAlterRatio
 
     setSlideSpeedAlterRatio = (ratio: number) => {
         this.slideSpeedAlterRatio = ratio
@@ -2937,8 +2962,9 @@ export class Escaper extends EscaperMake {
         }
 
         const baseValue = RAbsBJ(this.slideSpeedBase)
+        const speed = this.isSlideSpeedAltered() ? this.getAlteredSlideSpeed() : this.slideSpeed
 
-        return (baseValue > 0 ? RAbsBJ(this.slideSpeed) / baseValue : 1) * this.slideSpeedAlterRatio
+        return baseValue > 0 ? RAbsBJ(speed) / baseValue : this.slideSpeedAlterRatio
     }
 
     getTextTag = () => this.textTag

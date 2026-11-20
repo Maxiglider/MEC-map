@@ -1430,9 +1430,9 @@ export const initExecuteCommandMake_monsters = () => {
         group,
         argDescription: '<monsterLabel> [on|off] [ratio=<ratio>] [duration=<duration>] [heroEffect=<model>]',
         description:
-            'Touching a monster of this type no longer kills: it multiplies the slide speed of the hero by <ratio> for <duration> seconds. ' +
+            'Touching a monster of this type no longer kills: for <duration> seconds, the hero slides at <ratio> times the base slide speed of the terrain it is on (or of -setSlideSpeed). ' +
             `ratio: from 0 to ${MAX_SLIDE_SPEED_ALTER_RATIO}, but not 1, which would change nothing. ` +
-            `duration: over 0 and up to ${MAX_SLIDE_SPEED_ALTER_DURATION} seconds, 2 by default; touched again meanwhile, it starts again. ` +
+            `duration: over 0 and up to ${MAX_SLIDE_SPEED_ALTER_DURATION} seconds, 2 by default. ` +
             'heroEffect: an effect over the head of the hero while it lasts.',
         cb: ({ cmd, nbParam, param1, param2 }, escaper) => {
             if (nbParam < 1) {

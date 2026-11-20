@@ -78,8 +78,8 @@ export const IMPROVED_SHELL_DEFAULT_SPEED = 800
 
 /**
  * Touching a monster of the type alters the slide speed of the hero for a while rather than killing it
- * (-setMonsterAlterSlideSpeed): ratio, what its speed is multiplied by, on top of the speed control; duration, in
- * seconds. Turned off, its settings are kept. The effect over the head of the hero altered.
+ * (-setMonsterAlterSlideSpeed): ratio, the share of the base slide speed of the terrain under it the hero slides at,
+ * whatever the speed control gave it; duration, in seconds. Turned off, its settings are kept. The effect over the head of the hero altered.
  */
 export type SlideSpeedAlteration = {
     enabled: boolean
