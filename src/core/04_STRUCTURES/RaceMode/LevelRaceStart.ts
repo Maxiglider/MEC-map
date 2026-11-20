@@ -1,5 +1,6 @@
 import { createTimer } from 'Utils/mapUtils'
 import { Timer } from 'w3ts'
+import { globals } from '../../../../globals'
 import { ChangeTerrainType } from '../../07_TRIGGERS/Modify_terrain_Functions/Modify_terrain_functions'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
 import type { Level } from '../Level/Level'
@@ -79,7 +80,8 @@ export class LevelRaceStart {
         resetRaceSkills()
         this.areSkillsPending = true
 
-        this.countdown = getRaceModeLevelStartTimer()
+        // level 0 as a hub (-setHub) is no race: no countdown, no death terrain, the skills at once
+        this.countdown = globals.isHub && this.level.getId() === 0 ? 0 : getRaceModeLevelStartTimer()
 
         // a timer of 0: nothing to lay, the race starts at once
         const deathTerrain = getRaceModeDeathTerrain()

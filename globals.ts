@@ -30,6 +30,11 @@ export const globals: {
      */
     autoSpawnHeroes: boolean
     /**
+     * Whether level 0 is a hub rather than a real level (-setHub, saved by -smic): the hints under the start zone stand
+     * at level 1's, and the race mode lays no countdown nor death terrain at level 0's start
+     */
+    isHub: boolean
+    /**
      * Added to every mortar area as MEC judges the heroes (gameData.mortarAreaShift, saved by -smic): for a map made
      * for heroes of another collision than MEC's, its shells reach them as far as they used to
      */
@@ -109,6 +114,7 @@ export const globals: {
     coopModeActive: true,
     coopModeChoice: true,
     autoSpawnHeroes: true,
+    isHub: false,
     mortarAreaShift: 0,
     lifeBonusMessageDuration: 3,
     terrainSaveMobTransparency: 60,

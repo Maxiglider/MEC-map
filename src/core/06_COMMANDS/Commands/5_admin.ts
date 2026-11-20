@@ -81,6 +81,7 @@ import { SaveMapInCache } from '../../07_TRIGGERS/Save_map_in_gamecache/SaveMapI
 import { ReinitTerrains } from '../../07_TRIGGERS/Triggers_to_modify_terrains/Reinit_terrains'
 import { ReinitTerrainsPositions } from '../../07_TRIGGERS/Triggers_to_modify_terrains/Reinit_terrains_position_Change_variations_and_ut_at_beginning'
 import { AfkMode } from '../../08_GAME/Afk_mode/Afk_mode'
+import { refreshStartZoneHints } from '../../08_GAME/Init_game/Start_zone_hints'
 import { setCoopModeActive } from '../../08_GAME/Mode_coop/creation_dialogue'
 import { Globals } from '../../09_From_old_Worldedit_triggers/globals_variables_and_triggers'
 import { MEC_core_API } from '../../API/MEC_core_API'
@@ -154,6 +155,35 @@ export const initExecuteCommandMax = () => {
                 globals.autoSpawnHeroes
                     ? 'auto spawn of the heroes on: they appear by themselves at the start of the game'
                     : 'auto spawn of the heroes off: they wait for MEC_core.spawnHeroes()'
+            )
+            return true
+        },
+    })
+
+    //-setHub [<boolean>]   --> whether level 0 is a hub rather than a real level (saved by -smic)
+    registerCommand({
+        name: 'setHub',
+        alias: [],
+        group,
+        argDescription: '[<boolean>]',
+        description:
+            "Whether level 0 is a hub rather than a real level (off by default). On, the hints written under the start zone stand under level 1's, and the race mode lays no countdown at level 0's start. Without a param, tells the current setting. Saved by -smic.",
+        cb: ({ nbParam, param1 }, escaper) => {
+            if (nbParam === 0) {
+                Text.P(escaper.getPlayer(), 'Hub is ' + (globals.isHub ? 'on' : 'off'))
+                return true
+            }
+            if (nbParam !== 1 || !IsBoolString(param1)) {
+                return USAGE
+            }
+            globals.isHub = S2B(param1)
+            // the hints move to the start zone of the first real level
+            refreshStartZoneHints()
+            Text.mkP(
+                escaper.getPlayer(),
+                globals.isHub
+                    ? 'hub on: level 0 is a hub, level 1 is the first real level'
+                    : 'hub off: level 0 is the first real level'
             )
             return true
         },

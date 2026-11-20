@@ -4,7 +4,8 @@ import { Natives } from '../../wc3_natives_unsecured/Natives'
 /**
  * Two lines of text on the ground, centered under the start zone of the first level, for every player: how to get
  * the follow mouse mode, and, while the slide speed control is on, how to use it. Shown only while the first level
- * is being played: hidden at its end, shown again when it starts again.
+ * is being played: hidden at its end, shown again when it starts again. The first level is level 0, or level 1 when
+ * level 0 is a hub (-setHub).
  *
  * The text tags are made once, the same on every machine, and only moved, rewritten or hidden afterwards. A text tag
  * is drawn from its left end, so a line is centered by an estimate of its width: close enough to read as centered.
@@ -22,6 +23,9 @@ const SPACE_BETWEEN_TAGS = 16
 
 const lines: { followMouse?: texttag; slideSpeedControl?: texttag } = {}
 
+/** The level the hints stand under: the first real one, level 1 when level 0 is a hub */
+export const getStartZoneHintsLevelId = () => (globals.isHub ? 1 : 0)
+
 const placeLine = (textTag: texttag, text: string, x: number, y: number) => {
     SetTextTagTextBJ(textTag, text, FONT_SIZE)
     SetTextTagPos(textTag, x, y, 0)
@@ -36,10 +40,10 @@ const makeLine = () => {
 /**
  * Puts the lines where the start zone of the first level is, and shows the second one according to the slide speed
  * control. Called whenever one of those changes: the game start, the first level started or ended, the start zone
- * made again, -slideSpeedControl.
+ * made again, -slideSpeedControl, -setHub.
  */
 export const refreshStartZoneHints = () => {
-    const firstLevel = getUdgLevels()?.get(0)
+    const firstLevel = getUdgLevels()?.get(getStartZoneHintsLevelId())
     const start = firstLevel?.getStart()
 
     if (!start || !firstLevel?.isActivated()) {

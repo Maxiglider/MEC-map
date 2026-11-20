@@ -95,6 +95,10 @@ export class LoadMapFromCache {
                         globals.autoSpawnHeroes = gameData.gameData.autoSpawnHeroes
                     }
 
+                    if (gameData.gameData.isHub !== undefined) {
+                        globals.isHub = gameData.gameData.isHub
+                    }
+
                     if (gameData.gameData.CAN_TURN_IN_AIR !== undefined) {
                         globals.CAN_TURN_IN_AIR = gameData.gameData.CAN_TURN_IN_AIR
                     }
