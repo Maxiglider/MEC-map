@@ -5,6 +5,7 @@ import { ServiceManager } from 'Services'
 import { createTimer } from 'Utils/mapUtils'
 import { getUdgLevels } from '../../../../globals'
 import { Natives } from '../../wc3_natives_unsecured/Natives'
+import { isRaceModeActive } from '../RaceMode/RaceMode'
 
 export const LIVES_PLAYER = Natives.UPlayer(6) //Constants.GREEN
 
@@ -20,6 +21,12 @@ export const initLives = () => {
         })
     }
 
+    /**
+     * Off while the race mode is played: no life is earned nor lost, nothing tells of them, and the boards show none.
+     * The count is kept as it is, still set by a level start or -setLives, for when the race mode is turned off.
+     */
+    const isEnabled = () => !isRaceModeActive()
+
     //lives methods
     const get = () => nb
 
@@ -31,6 +38,10 @@ export const initLives = () => {
         nb = nbLives
         ServiceManager.getService('Multiboard').updateLives(nb)
 
+        if (!isEnabled()) {
+            return true
+        }
+
         if (nbLives > 1) {
             wordLives = ' lives.'
         } else {
@@ -41,6 +52,10 @@ export const initLives = () => {
     }
 
     const add = (n: number) => {
+        if (!isEnabled()) {
+            return
+        }
+
         let wordLives: string
 
         if (n > 1) {
@@ -54,9 +69,13 @@ export const initLives = () => {
     }
 
     const loseALife = () => {
+        if (!isEnabled()) {
+            return
+        }
+
         nb = nb - 1
         ServiceManager.getService('Multiboard').updateLives(nb)
     }
 
-    return { get, setNb, add, loseALife, initLives }
+    return { get, setNb, add, loseALife, initLives, isEnabled }
 }

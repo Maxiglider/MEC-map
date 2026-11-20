@@ -9,11 +9,15 @@ import { Natives } from '../../wc3_natives_unsecured/Natives'
 let udg_gameIsLost = false
 
 export const loseALifeAndRes = (escaperIds: number[]) => {
-    if (getUdgLevels().getLevelProgression() === 'all') {
+    // the lives off (the race mode played): the team revives without losing one, and the game is never lost
+    const areLivesCounted =
+        getUdgLevels().getLevelProgression() === 'all' && ServiceManager.getService('Lives').isEnabled()
+
+    if (areLivesCounted) {
         ServiceManager.getService('Lives').loseALife()
     }
 
-    if (ServiceManager.getService('Lives').get() < 0) {
+    if (areLivesCounted && ServiceManager.getService('Lives').get() < 0) {
         if (!udg_gameIsLost) {
             udg_gameIsLost = true
             DisplayTextToForce(Natives.UGetPlayersAll(), 'You have no more lives !')
@@ -59,7 +63,7 @@ export const loseALifeAndRes = (escaperIds: number[]) => {
 
         MemoryHandler.destroyArray(clonedEscaperIds)
 
-        if (getUdgLevels().getLevelProgression() === 'all') {
+        if (areLivesCounted) {
             Text.A('|cff5c2e2eYou have lost a life ! (' + I2S(ServiceManager.getService('Lives').get()) + ')')
         }
     }

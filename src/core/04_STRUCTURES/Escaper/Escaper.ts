@@ -3780,6 +3780,10 @@ export class Escaper extends EscaperMake {
     }
 
     addLives(numLives: number) {
+        if (!ServiceManager.getService('Lives').isEnabled()) {
+            return
+        }
+
         ServiceManager.getService('Lives').add(numLives)
 
         Text.ForAll_timed_withColorCode(

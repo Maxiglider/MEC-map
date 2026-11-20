@@ -1097,7 +1097,8 @@ export abstract class Monster {
 
     onEscaperReachingThisLifeBonus(escaper: Escaper) {
         const lifeBonus = this.mt?.getLifeBonus()
-        if (!lifeBonus) {
+        // no life to earn while the lives are off (the race mode played): the bonus stays, untaken
+        if (!lifeBonus || !ServiceManager.getService('Lives').isEnabled()) {
             return
         }
 

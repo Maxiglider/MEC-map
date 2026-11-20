@@ -277,9 +277,14 @@ export const initMultiboard = () => {
         updateBoards()
     }
 
+    /** Whether the boards show the lives, which are off while the race mode is played */
+    let areLivesShown = true
+
     const updateLives = (lives: number) => {
-        mb && MultiboardSetItemValueBJ(mb, 1, 1, `${udg_colorCode[6]}Lives: ${lives}`)
-        lb && LeaderboardSetPlayerItemValueBJ(LIVES_PLAYER, lb, lives)
+        areLivesShown = ServiceManager.getService('Lives').isEnabled()
+        const shown = areLivesShown ? I2S(lives) : '-'
+        mb && MultiboardSetItemValueBJ(mb, 1, 1, `${udg_colorCode[6]}Lives: ${shown}`)
+        lb && LeaderboardSetPlayerItemValueBJ(LIVES_PLAYER, lb, areLivesShown ? lives : 0)
     }
 
     const updateGametime = (reinitCheck: boolean) => {
@@ -635,6 +640,11 @@ export const initMultiboard = () => {
         progressionUtils.updateAllPlayerLevelProgressions()
 
         const hasRaceModeChanged = isRaceModeShown !== raceMode.enabled
+
+        // the lives go and come back with the race mode, and with the level progression it is played in
+        if (areLivesShown !== ServiceManager.getService('Lives').isEnabled()) {
+            updateLives(ServiceManager.getService('Lives').get())
+        }
 
         if (hasRaceModeChanged) {
             isRaceModeShown = raceMode.enabled
