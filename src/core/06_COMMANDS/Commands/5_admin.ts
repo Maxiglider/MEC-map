@@ -41,6 +41,7 @@ import {
     getRaceModeLevelStartTimer,
     getRaceModeStartSound,
     RACE_DEFAULT_AUTOREVIVE_DELAY,
+    RACE_DEFAULT_HEROES_ARE_OBSTACLES,
     RACE_DEFAULT_LEVEL_START_TIMER,
     RACE_DEFAULT_SKILL_BANANA_LIFE_TIME,
     RACE_DEFAULT_SKILL_COOLDOWN,
@@ -54,6 +55,7 @@ import {
     RACE_MAX_LEVEL_START_TIMER,
     RACE_MIN_SKILL_SHELL_SPEED,
     raceMode,
+    setRaceHeroesAreObstacles,
     setRaceModeAutoreviveDelay,
     setRaceModeDeathTerrain,
     setRaceModeEnabled,
@@ -237,6 +239,7 @@ export const initExecuteCommandMax = () => {
             'skillBananaCooldown, skillShellCooldown, skillDefenseCooldown <time>|default: in seconds, the cooldown of each skill, the shield having the defense one, ' +
             RACE_DEFAULT_SKILL_COOLDOWN +
             ' by default. ' +
+            'heroesAreObstacles <boolean>|default: whether the heroes block each other as the obstacle monsters block them, sliding or walking, each put back at the edge of the others, off by default. ' +
             'Without a param, tells every setting, cut into pages that -page turns; with a setting alone, tells that one. Applies from the next level start or team revival. Saved by -smic, every setting but enabled only when set',
         cb: ({ nbParam, param1, param2 }, escaper) => {
             const p = escaper.getPlayer()
@@ -340,6 +343,15 @@ export const initExecuteCommandMax = () => {
                 skillBananaCooldown: () => cooldownText(raceMode.skillBananaCooldown),
                 skillShellCooldown: () => cooldownText(raceMode.skillShellCooldown),
                 skillDefenseCooldown: () => cooldownText(raceMode.skillDefenseCooldown),
+                heroesAreObstacles: () =>
+                    defaultOr(
+                        raceMode.heroesAreObstacles !== undefined
+                            ? raceMode.heroesAreObstacles
+                                ? 'on'
+                                : 'off'
+                            : undefined,
+                        RACE_DEFAULT_HEROES_ARE_OBSTACLES ? 'on' : 'off'
+                    ),
             }
 
             const skillSettingText = (setting: string) => 'Race mode ' + setting + ': ' + skillSettings[setting]()
@@ -400,6 +412,13 @@ export const initExecuteCommandMax = () => {
                             return USAGE
                         }
                         setRaceSkillShellCanPierce(isDefault ? undefined : S2B(value))
+                        break
+
+                    case 'heroesAreObstacles':
+                        if (!isDefault && !IsBoolString(value)) {
+                            return USAGE
+                        }
+                        setRaceHeroesAreObstacles(isDefault ? undefined : S2B(value))
                         break
 
                     case 'skillReflectShieldDuration':
@@ -472,6 +491,7 @@ export const initExecuteCommandMax = () => {
                     'skillBananaCooldown',
                     'skillShellCooldown',
                     'skillDefenseCooldown',
+                    'heroesAreObstacles',
                 ]) {
                     lines.push(skillSettingText(setting))
                 }

@@ -1459,6 +1459,11 @@ export class Escaper extends EscaperMake {
                   SinBJ(this.syncedHeroPos.facing)
             : this.getSyncedHeroY()
 
+    /** The height of the hero as every machine agrees: the terrain under getSyncedHeroX, Y and its fly height */
+    getSyncedHeroZ = () =>
+        GetLocZ(this.getSyncedHeroX(), this.getSyncedHeroY()) +
+        (this.isHeroEffectActive ? this.syncedHeroPos.flyHeight : this.hero ? GetUnitFlyHeight(this.hero) : 0)
+
     getSyncedHeroFacing = () =>
         this.isHeroEffectActive ? this.syncedHeroPos.facing : this.hero ? GetUnitFacing(this.hero) : 0
 

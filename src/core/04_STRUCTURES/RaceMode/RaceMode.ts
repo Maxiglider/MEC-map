@@ -25,6 +25,7 @@ export const raceMode: {
     skillBananaCooldown?: number
     skillShellCooldown?: number
     skillDefenseCooldown?: number
+    heroesAreObstacles?: boolean
 } = {
     enabled: false,
     /** undefined: the first death terrain registered, and -smic saves nothing for it */
@@ -71,6 +72,11 @@ export const raceMode: {
     skillBananaCooldown: undefined,
     skillShellCooldown: undefined,
     skillDefenseCooldown: undefined,
+    /**
+     * Whether the heroes block each other as the obstacle monsters block them: sliding or walking, a hero is put back
+     * at the edge of every other one. undefined: RACE_DEFAULT_HEROES_ARE_OBSTACLES
+     */
+    heroesAreObstacles: undefined,
 }
 
 export const RACE_DEFAULT_SKILL_BANANA_LIFE_TIME = 60
@@ -83,6 +89,7 @@ export const RACE_DEFAULT_SKILL_SHELL_CAN_PIERCE = false
 export const RACE_DEFAULT_SKILL_REFLECT_SHIELD_DURATION = 3
 export const RACE_DEFAULT_SKILL_PASSIVE_SHIELD_DURATION = 2
 export const RACE_DEFAULT_SKILL_COOLDOWN = 20
+export const RACE_DEFAULT_HEROES_ARE_OBSTACLES = false
 
 /** A monster type still registered: one removed since it was set is undefined */
 const registeredMonsterType = (monsterType: MonsterType | undefined) =>
@@ -211,6 +218,14 @@ export const RACE_DEFAULT_AUTOREVIVE_DELAY = 1
 /** Played in the all level progression only, never allied nor solo */
 export const isRaceModeActive = () => raceMode.enabled && getUdgLevels().getLevelProgression() === 'all'
 
+/** While the race mode is played, the heroes blocking each other (see SlideObstacles) */
+export const isRaceHeroesAreObstaclesActive = () =>
+    isRaceModeActive() && (raceMode.heroesAreObstacles ?? RACE_DEFAULT_HEROES_ARE_OBSTACLES)
+
+export const setRaceHeroesAreObstacles = (areObstacles: boolean | undefined) => {
+    raceMode.heroesAreObstacles = areObstacles
+}
+
 /** The race mode, coop or solo alike: no revive by another hero, every dead hero revives by itself */
 export const isRaceAutoreviveActive = () => isRaceModeActive()
 
@@ -336,6 +351,7 @@ type RaceModeJson = {
     skillBananaCooldown?: number
     skillShellCooldown?: number
     skillDefenseCooldown?: number
+    heroesAreObstacles?: boolean
 }
 
 export const raceModeToJson = () => {
@@ -358,6 +374,7 @@ export const raceModeToJson = () => {
         skillBananaCooldown: raceMode.skillBananaCooldown,
         skillShellCooldown: raceMode.skillShellCooldown,
         skillDefenseCooldown: raceMode.skillDefenseCooldown,
+        heroesAreObstacles: raceMode.heroesAreObstacles,
     }
 
     return json
@@ -386,6 +403,7 @@ export const raceModeFromJson = (json: RaceModeJson | undefined) => {
         setRaceSkillCooldown('banana', json.skillBananaCooldown)
         setRaceSkillCooldown('shell', json.skillShellCooldown)
         setRaceSkillCooldown('defense', json.skillDefenseCooldown)
+        setRaceHeroesAreObstacles(json.heroesAreObstacles)
         return
     }
 

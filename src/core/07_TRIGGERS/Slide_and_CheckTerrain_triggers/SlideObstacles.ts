@@ -1,5 +1,8 @@
+import { getUdgEscapers } from '../../../../globals'
 import { ServiceManager } from '../../../Services'
+import { Constants } from '../../01_libraries/Constants'
 import type { Escaper } from '../../04_STRUCTURES/Escaper/Escaper'
+import { GetMirrorEscaper } from '../../04_STRUCTURES/Escaper/Escaper_functions'
 import type { HeroHitboxSize, OrientedBox } from '../../04_STRUCTURES/Escaper/HeroHitbox'
 import {
     heroBoxPush,
@@ -18,6 +21,7 @@ import {
     getMonsterWidgetZ,
     isMonsterWidgetStanding,
 } from '../../04_STRUCTURES/Monster/MonsterWidget'
+import { isRaceHeroesAreObstaclesActive } from '../../04_STRUCTURES/RaceMode/RaceMode'
 import type { MutablePoint } from '../../04_STRUCTURES/Region/RectangleRegion'
 
 /**
@@ -34,6 +38,12 @@ import type { MutablePoint } from '../../04_STRUCTURES/Region/RectangleRegion'
  * Asked by the slide wherever the hero is moved: by every machine for a hero that is a unit, from the positions of
  * the monsters every machine has, and by the machine of its player alone for a hero sliding as an effect, which only
  * that machine moves. A hero above or below an obstacle - as high as a contact allows - goes over or under it.
+ *
+ * In the race mode with heroesAreObstacles (-setRaceMode), every other living hero is an obstacle too, its collision
+ * circle or its hitbox. A hero that is a unit reads where every machine agrees the others are (getSyncedHeroX and
+ * friends), so that every machine puts it back at the same place; a hero sliding as an effect, moved by its own
+ * machine alone, reads where that machine sees them. Each one is put back at the edge of the others: two heroes
+ * running into each other both stop against each other.
  */
 
 const queried = {
@@ -158,6 +168,56 @@ const avoidObstacleWithHitbox = (entry: ChunkEntry, unit: widget, point: Mutable
     }
 }
 
+/** The other heroes in the way, in the race mode with heroesAreObstacles: in the order of their ids, the same everywhere */
+const avoidOtherHeroes = (escaper: Escaper) => {
+    const point = queried.point
+    // moved by its own machine alone: where that machine sees the others; else where every machine agrees they are
+    const isLocal = escaper.isHeroAsEffect()
+    const mirror = GetMirrorEscaper(escaper)
+    const escapers = getUdgEscapers()
+
+    for (let i = 0; i < Constants.NB_ESCAPERS; i++) {
+        const other = escapers.get(i)
+
+        if (!other || other === escaper || other === mirror || !other.getHero() || !other.isAlive()) {
+            continue
+        }
+
+        const otherZ = isLocal ? other.getHeroZ() : other.getSyncedHeroZ()
+
+        if (RAbsBJ(queried.heroZ - otherZ) >= queried.unitSize) {
+            continue
+        }
+
+        const otherX = isLocal ? other.getHeroX() : other.getSyncedHeroX()
+        const otherY = isLocal ? other.getHeroY() : other.getSyncedHeroY()
+
+        if (queried.hitbox) {
+            const otherHitbox = other.getHeroHitbox() ?? queried.hitbox
+            heroBoxTouchesRotatedRect(
+                otherX,
+                otherY,
+                isLocal ? other.getHeroFacing() : other.getSyncedHeroFacing(),
+                otherHitbox.width,
+                otherHitbox.height
+            ) && applyPush(point)
+            continue
+        }
+
+        const edge = queried.heroRadius + other.getHeroReach()
+        const dx = point.x - otherX
+        const dy = point.y - otherY
+        const squaredDistance = dx * dx + dy * dy
+
+        // right on its centre, no way out is better than another: the hero is left where it is
+        if (squaredDistance < edge * edge && squaredDistance > 0) {
+            const distance = SquareRoot(squaredDistance)
+            point.x = otherX + (dx / distance) * edge
+            point.y = otherY + (dy / distance) * edge
+        }
+    }
+}
+
 /**
  * Where the step of a sliding hero from fromX, fromY to toX, toY ends among the obstacles. The answer is held by
  * the returned point until the next call.
@@ -173,6 +233,8 @@ export const avoidSlideObstacles = (escaper: Escaper, fromX: number, fromY: numb
     queried.hitbox && setHeroBoxAt(toX, toY, escaper.getHeroFacing(), queried.hitbox)
 
     forEachMonsterAround(fromX, fromY, toX, toY, queried.heroRadius, avoidObstacle)
+
+    isRaceHeroesAreObstaclesActive() && avoidOtherHeroes(escaper)
 
     return queried.point
 }

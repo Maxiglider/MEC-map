@@ -56,6 +56,10 @@ A cast reaches every machine on the same turn, and starts the cooldown of its sk
 
 A unit that killed a hero is told through `RaceSkillKills.ts`, a module importing nothing, called from the death by contact (`InvisUnit_is_getting_damage.ts`). It dies at once, so that it kills nobody else - a dead monster touches nobody, a contact told late by an async hero included - and is removed 2 s later.
 
+## Heroes as obstacles
+
+With `heroesAreObstacles` on, every other living hero is an obstacle while the race mode is played: `avoidSlideObstacles` (`SlideObstacles.ts`), which both the slide and the walk check (`WalkObstacles.ts`) ask, puts the hero back at the edge of every other one, after the obstacle monsters, by their collision circles or their hitboxes. A hero's own mirror is left out. A hero that is a unit is moved on every machine alike, so it reads where every machine agrees the others are (`getSyncedHeroX`, `Y`, `Z`, `Facing`); a hero sliding as an effect, moved by its own machine alone, reads where that machine sees them. Each hero pushes itself out of the others, so two running into each other both stop against each other; none pushes another.
+
 ## Tiles shared with the fire
 
 The tiles held are marked in `BurningTiles`, as the fire's are. So a fire does not take them and never reads them as its sources: the fire reads the slide under them, so a burn terrain used by the race mode does not spread, whatever the order the fires and the race start are set in, a terrain save reloading the sources included. The `-smic` export, a terrain save's capture and a level's tile flood all read the slide each tile really is. A tile a fire already holds when the countdown starts is left to the fire, even when its burn terrain is the race's: the race only gives back the tiles it took itself. A tile painted over during the countdown keeps its new terrain.
@@ -83,3 +87,4 @@ The tiles held are marked in `BurningTiles`, as the fire's are. So a fire does n
 | `skillBananaCooldown <time>\|default`        | In seconds. Default: 20                                                            |
 | `skillShellCooldown <time>\|default`         | In seconds. Default: 20                                                            |
 | `skillDefenseCooldown <time>\|default`       | In seconds, both shields'. Default: 20                                             |
+| `heroesAreObstacles <boolean>\|default`      | The heroes block each other as obstacle monsters do. Default: off                  |
