@@ -53,13 +53,16 @@ import {
  * The skills of the race mode, Mario Kart style: a banana laid behind the hero, a shell thrown in front of it, a shield
  * around it. Each a Warcraft III ability of the map, given to every hero while the race mode is played: 'Aban' for
  * the banana and 'Ashe' for the shell while their monster is set, 'Aref' for the shield. Each its own cooldown, the
- * shield's being skillDefenseCooldown, started at the "Go!" of each race start and again at each use of that skill -
+ * shield's being the defense one, started at the "Go!" of each race start and again at each use of that skill -
  * but the shield's, ready at the "Go!".
  * The banana and the shell only while the hero slides, alive; the shield while it is alive.
  *
  * A passive shield, the ability 'Apsd', sharing the reflect cooldown, is raised for skillPassiveShieldDuration by
  * touching a banana or a shell while that cooldown is not running: no banana nor shell kills its hero meanwhile, and
  * those that go into it die there, as when they kill.
+ *
+ * That shared defense cooldown lasts skillDefenseCooldownFromActive when the reflect shield is cast, and
+ * skillDefenseCooldownFromPassive when the passive shield is raised: whichever started it, both abilities wait for it.
  *
  * The shield lasts skillReflectShieldDuration: no banana nor shell kills its hero meanwhile (see RaceSkillKills). The
  * shells going into it bounce off it as off an obstacle, an improved shell homing in on nobody any more, and the
@@ -262,8 +265,12 @@ export const startRaceSkillsCountdown = (length: number) => {
 const getMonsterOf = (skill: RaceSkill) =>
     skill === 'banana' ? getRaceSkillBananaMonster() : skill === 'shell' ? getRaceSkillShellMonster() : undefined
 
-/** The shield has the defense cooldown */
-const getCooldownOf = (skill: RaceSkill) => getRaceSkillCooldown(skill === 'reflect' ? 'defense' : skill)
+/** Which shield starts the defense cooldown, which both share: its length depends on it */
+type DefenseCooldownFrom = 'active' | 'passive'
+
+/** The shields have the defense cooldown, as long as the shield starting it says */
+const getCooldownOf = (skill: RaceSkill, from: DefenseCooldownFrom = 'active') =>
+    getRaceSkillCooldown(skill !== 'reflect' ? skill : from === 'passive' ? 'defenseFromPassive' : 'defenseFromActive')
 
 const getAbilityId = (ability: RaceAbility) => FourCC(ABILITY_CODES[ability])
 
@@ -365,11 +372,14 @@ const setReady = (escaperId: number, skill: RaceSkill) => {
     }
 }
 
-/** waited: the countdown the skill showed before its cooldown, which the sweep of its button goes on from */
-const startCooldown = (escaper: Escaper, skill: RaceSkill, waited = 0) => {
+/**
+ * waited: the countdown the skill showed before its cooldown, which the sweep of its button goes on from. from: for the
+ * defense, the shield starting its cooldown, which chooses how long it lasts
+ */
+const startCooldown = (escaper: Escaper, skill: RaceSkill, waited = 0, from: DefenseCooldownFrom = 'active') => {
     const escaperId = escaper.getId()
     const state = getState(escaperId)
-    const cooldown = getCooldownOf(skill)
+    const cooldown = getCooldownOf(skill, from)
     const hero = escaper.getHero()
 
     state.cooldownTimers[skill]?.destroy()
@@ -690,12 +700,15 @@ const isPassiveShieldReady = (escaperId: number) => {
     )
 }
 
-/** The touch of a banana or a shell raises the passive shield, starting the reflect cooldown it shares */
+/**
+ * The touch of a banana or a shell raises the passive shield, starting the reflect cooldown it shares, as long as
+ * skillDefenseCooldownFromPassive
+ */
 const raisePassiveShield = (escaperId: number) => {
     const escaper = getUdgEscapers().get(escaperId)
 
     if (escaper && isPassiveShieldReady(escaperId)) {
-        startCooldown(escaper, 'reflect')
+        startCooldown(escaper, 'reflect', 0, 'passive')
         raiseShield(escaper, 'passive')
     }
 }

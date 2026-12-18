@@ -24,7 +24,8 @@ export const raceMode: {
     skillPassiveShieldDuration?: number
     skillBananaCooldown?: number
     skillShellCooldown?: number
-    skillDefenseCooldown?: number
+    skillDefenseCooldownFromActive?: number
+    skillDefenseCooldownFromPassive?: number
     heroesAreObstacles?: boolean
 } = {
     enabled: false,
@@ -66,12 +67,17 @@ export const raceMode: {
     /** In seconds, how long the shield of the passive skill lasts */
     skillPassiveShieldDuration: undefined,
     /**
-     * In seconds, the cooldown of each skill, the defense one ahead of its skill. The skillCooldown of a save made
-     * when one cooldown was shared by the skills is ignored
+     * In seconds, the cooldown of each skill. The skillCooldown of a save made when one cooldown was shared by the
+     * skills is ignored
      */
     skillBananaCooldown: undefined,
     skillShellCooldown: undefined,
-    skillDefenseCooldown: undefined,
+    /**
+     * In seconds, the defense cooldown, which the reflect shield and the passive shield share: its length depends on the
+     * shield that started it, the reflect one cast (FromActive) or the passive one raised by a touch (FromPassive)
+     */
+    skillDefenseCooldownFromActive: undefined,
+    skillDefenseCooldownFromPassive: undefined,
     /**
      * Whether the heroes block each other as the obstacle monsters block them: sliding or walking, a hero is put back
      * at the edge of every other one. undefined: RACE_DEFAULT_HEROES_ARE_OBSTACLES
@@ -108,12 +114,14 @@ export const getRaceSkillReflectShieldDuration = () =>
     raceMode.skillReflectShieldDuration ?? RACE_DEFAULT_SKILL_REFLECT_SHIELD_DURATION
 export const getRaceSkillPassiveShieldDuration = () =>
     raceMode.skillPassiveShieldDuration ?? RACE_DEFAULT_SKILL_PASSIVE_SHIELD_DURATION
-export type RaceSkillWithCooldown = 'banana' | 'shell' | 'defense'
+/** The defense cooldown is shared by both shields, its length set apart for each: the one that starts it chooses */
+export type RaceSkillWithCooldown = 'banana' | 'shell' | 'defenseFromActive' | 'defenseFromPassive'
 
 const COOLDOWN_SETTINGS = {
     banana: 'skillBananaCooldown',
     shell: 'skillShellCooldown',
-    defense: 'skillDefenseCooldown',
+    defenseFromActive: 'skillDefenseCooldownFromActive',
+    defenseFromPassive: 'skillDefenseCooldownFromPassive',
 } as const
 
 export const getRaceSkillCooldown = (skill: RaceSkillWithCooldown) =>
@@ -350,7 +358,8 @@ type RaceModeJson = {
     skillPassiveShieldDuration?: number
     skillBananaCooldown?: number
     skillShellCooldown?: number
-    skillDefenseCooldown?: number
+    skillDefenseCooldownFromActive?: number
+    skillDefenseCooldownFromPassive?: number
     heroesAreObstacles?: boolean
 }
 
@@ -373,7 +382,8 @@ export const raceModeToJson = () => {
         skillPassiveShieldDuration: raceMode.skillPassiveShieldDuration,
         skillBananaCooldown: raceMode.skillBananaCooldown,
         skillShellCooldown: raceMode.skillShellCooldown,
-        skillDefenseCooldown: raceMode.skillDefenseCooldown,
+        skillDefenseCooldownFromActive: raceMode.skillDefenseCooldownFromActive,
+        skillDefenseCooldownFromPassive: raceMode.skillDefenseCooldownFromPassive,
         heroesAreObstacles: raceMode.heroesAreObstacles,
     }
 
@@ -402,7 +412,8 @@ export const raceModeFromJson = (json: RaceModeJson | undefined) => {
         setRaceSkillPassiveShieldDuration(json.skillPassiveShieldDuration)
         setRaceSkillCooldown('banana', json.skillBananaCooldown)
         setRaceSkillCooldown('shell', json.skillShellCooldown)
-        setRaceSkillCooldown('defense', json.skillDefenseCooldown)
+        setRaceSkillCooldown('defenseFromActive', json.skillDefenseCooldownFromActive)
+        setRaceSkillCooldown('defenseFromPassive', json.skillDefenseCooldownFromPassive)
         setRaceHeroesAreObstacles(json.heroesAreObstacles)
         return
     }

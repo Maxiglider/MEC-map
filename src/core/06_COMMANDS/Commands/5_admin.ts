@@ -236,9 +236,12 @@ export const initExecuteCommandMax = () => {
             'skillPassiveShieldDuration <time>|default: in seconds, how long the passive shield lasts, ' +
             RACE_DEFAULT_SKILL_PASSIVE_SHIELD_DURATION +
             ' by default: with the ability Apsd, raised by touching a banana or a shell while the defense cooldown it shares is not running, and destroying the bananas and shells instead of pushing them. ' +
-            'skillBananaCooldown, skillShellCooldown, skillDefenseCooldown <time>|default: in seconds, the cooldown of each skill, the shield having the defense one, ' +
+            'skillBananaCooldown, skillShellCooldown <time>|default: in seconds, the cooldown of each skill, ' +
             RACE_DEFAULT_SKILL_COOLDOWN +
             ' by default. ' +
+            'skillDefenseCooldownFromActive, skillDefenseCooldownFromPassive <time>|default: in seconds, the defense cooldown both shields share, as long as the first when the shield is cast and as the second when the passive shield is raised, ' +
+            RACE_DEFAULT_SKILL_COOLDOWN +
+            ' by default each. ' +
             'heroesAreObstacles <boolean>|default: whether the heroes block each other as the obstacle monsters block them, sliding or walking, each put back at the edge of the others, off by default. ' +
             'Without a param, tells every setting, cut into pages that -page turns; with a setting alone, tells that one. Applies from the next level start or team revival. Saved by -smic, every setting but enabled only when set',
         cb: ({ nbParam, param1, param2 }, escaper) => {
@@ -263,7 +266,7 @@ export const initExecuteCommandMax = () => {
             const tellStartSound = () => Text.mkP(p, startSoundText())
 
             const autoreviveDelayText = () =>
-                'Race mode autorevive delay (coop): ' +
+                'Race mode autorevive delay: ' +
                 (raceMode.autoreviveDelay !== undefined
                     ? R2S(raceMode.autoreviveDelay) + ' s'
                     : 'default (' + R2S(RACE_DEFAULT_AUTOREVIVE_DELAY) + ' s)')
@@ -342,7 +345,8 @@ export const initExecuteCommandMax = () => {
                     ),
                 skillBananaCooldown: () => cooldownText(raceMode.skillBananaCooldown),
                 skillShellCooldown: () => cooldownText(raceMode.skillShellCooldown),
-                skillDefenseCooldown: () => cooldownText(raceMode.skillDefenseCooldown),
+                skillDefenseCooldownFromActive: () => cooldownText(raceMode.skillDefenseCooldownFromActive),
+                skillDefenseCooldownFromPassive: () => cooldownText(raceMode.skillDefenseCooldownFromPassive),
                 heroesAreObstacles: () =>
                     defaultOr(
                         raceMode.heroesAreObstacles !== undefined
@@ -439,7 +443,8 @@ export const initExecuteCommandMax = () => {
 
                     case 'skillBananaCooldown':
                     case 'skillShellCooldown':
-                    case 'skillDefenseCooldown':
+                    case 'skillDefenseCooldownFromActive':
+                    case 'skillDefenseCooldownFromPassive':
                         if (!isDefault && !isTime(value)) {
                             return USAGE
                         }
@@ -448,7 +453,9 @@ export const initExecuteCommandMax = () => {
                                 ? 'banana'
                                 : setting === 'skillShellCooldown'
                                   ? 'shell'
-                                  : 'defense',
+                                  : setting === 'skillDefenseCooldownFromActive'
+                                    ? 'defenseFromActive'
+                                    : 'defenseFromPassive',
                             isDefault ? undefined : S2R(value)
                         )
                         break
@@ -490,7 +497,8 @@ export const initExecuteCommandMax = () => {
                     'skillPassiveShieldDuration',
                     'skillBananaCooldown',
                     'skillShellCooldown',
-                    'skillDefenseCooldown',
+                    'skillDefenseCooldownFromActive',
+                    'skillDefenseCooldownFromPassive',
                     'heroesAreObstacles',
                 ]) {
                     lines.push(skillSettingText(setting))
@@ -567,7 +575,7 @@ export const initExecuteCommandMax = () => {
                         return USAGE
                     }
                     setRaceModeAutoreviveDelay(param2 === 'default' ? undefined : S2R(param2))
-                    Text.mkP(p, 'race mode autorevive delay (coop): ' + R2S(getRaceModeAutoreviveDelay()) + ' s')
+                    Text.mkP(p, 'race mode autorevive delay: ' + R2S(getRaceModeAutoreviveDelay()) + ' s')
                     return true
             }
 
